@@ -6,6 +6,9 @@ constexpr uint8_t DEFAULT_ID = 0x80;
 inline bool valid(uint8_t id) { return id == 0x80 || id == 0x84; }
 inline uint8_t alternate(uint8_t id) { return id == 0x84 ? 0x80 : 0x84; }
 inline uint16_t memoryOffset(uint8_t id) { return id == 0x84 ? 0xC8 : 0; }
+// Pompe à chaleur (observé sur une TEAMAO 4 SWELL, identifiant 0x84, firmware 36.05.0111) : mode ECS codé
+// autrement, pas de consommations en 0x7AE0 / 0xA063, état de la PAC dans 0x7B70-0x7BD2.
+inline bool heatPump(uint8_t id) { return id == 0x84; }
 
 // Date reçue en BCD : YY MM DD hh mm ss (années 2000 à 2099).
 inline bool validDate(const uint8_t* bytes) {

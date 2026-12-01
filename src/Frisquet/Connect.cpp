@@ -212,6 +212,11 @@ bool Connect::applyInformation(const byte* data, size_t length, const uint32_t* 
 
 // A02E contient l'octet d'état chaudière puis le jour de semaine, comme dans
 // le bloc A029 des satellites. Ne pas interpréter le mot entier comme l'état.
+bool Connect::applyPac(const byte* data, size_t length, uint16_t words) {
+    const size_t prefix = sizeof(FrisquetRadio::RadioTrameHeader) + 1;
+    return data && length >= prefix + words * 2U && data[prefix - 1] == words * 2U;
+}
+
 bool Connect::applyBoilerStatus(const byte* data, size_t length) {
     const size_t prefix = sizeof(FrisquetRadio::RadioTrameHeader) + 1;
     if (!data || length != prefix + 2 || data[prefix - 1] != 2) return false;
@@ -329,7 +334,25 @@ bool Connect::setModeECS(const String& modeECS) {
     return _chaudiere.setModeECS(modeECS);
 }
 
+// Octet de mode ECS (0xA0FC) écrit par la box Connect sur une pompe à chaleur.
+static const struct { uint8_t brut; Chaudiere::MODE_ECS mode; } MODES_ECS_PAC[] = {
+    {0xB9, Chaudiere::MODE_ECS::MAX}, {0x99, Chaudiere::MODE_ECS::ECO},
+    {0x91, Chaudiere::MODE_ECS::ECOPLUS}, {0x81, Chaudiere::MODE_ECS::STOP},
+};
+
 void Connect::setModeECSFromRaw(uint8_t rawModeECS) {
+    if (BoilerIdentity::heatPump(getConfig().boilerId())) {
+        for (const auto& m : MODES_ECS_PAC) {
+            if (m.brut == rawModeECS) {
+                info("[CONNECT] modeECS PAC reçu brut=0x%02X", rawModeECS);
+                setModeECS(m.mode);
+                return;
+            }
+        }
+        error("[CONNECT] modeECS PAC inconnu : 0x%02X", rawModeECS);
+        setModeECS(MODE_ECS::INCONNU);
+        return;
+    }
     _modeECSFrameBits = rawModeECS & 0x81;
     uint8_t masked = rawModeECS & 0x7E;
     info("[CONNECT] modeECS reçu brut=0x%02X, masqué=0x%02X, bits trame=0x%02X", rawModeECS, masked, _modeECSFrameBits);
@@ -337,6 +360,12 @@ void Connect::setModeECSFromRaw(uint8_t rawModeECS) {
 }
 
 uint8_t Connect::encodeModeECSForSend() {
+    if (BoilerIdentity::heatPump(getConfig().boilerId())) {
+        for (const auto& m : MODES_ECS_PAC) {
+            if (m.mode == getModeECS()) return m.brut;
+        }
+        return 0;
+    }
     return ((uint8_t)getModeECS() & 0x7E) | _modeECSFrameBits;
 }
 
@@ -765,10 +794,11 @@ void Connect::loop() {
 
     // Une collecte initiale, y compris dans les fenêtres réservées ; pas de
     // rattrapage en rafale après un échec ou une annulation de configuration.
+    const bool pac = BoilerIdentity::heatPump(getConfig().boilerId());
     if (_initialReadPending) {
         // Rester en attente jusqu'à la fin : une annulation doit permettre
         // de recommencer avec le réseau et l'association courants.
-        startReads(ReadKind::Firmware, ReadKind::Ecs);
+        startReads(ReadKind::Firmware, pac ? ReadKind::PacDivers : ReadKind::Ecs);
         return;
     }
     if (RadioSchedule::quietWindow(RadioSchedule::clockSeconds())) return;
@@ -779,8 +809,17 @@ void Connect::loop() {
         startReads(ReadKind::Information, ReadKind::Status);
         return;
     }
+    // PAC : état toutes les 5 min (x4:00, x9:00), compteurs et réglages toutes les 10 min (x5:00).
+    if (pac && _pacSchedule.due(300, 240)) {
+        startReads(ReadKind::PacEtat, ReadKind::PacEtat);
+        return;
+    }
+    if (pac && _pacCompletSchedule.due(600, 300)) {
+        startReads(ReadKind::PacCompteurs, ReadKind::PacDivers);
+        return;
+    }
     // Créneaux horaires distincts pour les lectures moins fréquentes.
-    if (_consommationSchedule.due(3600, 300)) {
+    if (!pac && _consommationSchedule.due(3600, 300)) {
         startReads(ReadKind::Consumption, ReadKind::PreviousAnnual);
         return;
     }
@@ -805,6 +844,10 @@ void Connect::startReads(ReadKind first, ReadKind last) {
         case ReadKind::Status: info("[CONNECT] Récupération du statut chaudière..."); break;
         case ReadKind::Consumption: info("[CONNECT] Récupération des consommations..."); break;
         case ReadKind::Ecs: info("[CONNECT] Récupération du mode ECS..."); break;
+        case ReadKind::PacEtat:
+        case ReadKind::PacCompteurs: debug("[CONNECT] Lecture des blocs PAC..."); break;
+        case ReadKind::PacReglages:
+        case ReadKind::PacDivers:
         case ReadKind::Annual:
         case ReadKind::PreviousAnnual:
         case ReadKind::None: break;
@@ -826,6 +869,12 @@ void Connect::pollReads() {
         // peut occuper la radio pendant les 100 ms d'intervalle.
         if (radio().busy() || _modeEcsCommandPending || static_cast<int32_t>(millis() - _readDeadline) < 0
             || radio().hasPendingPacket()) return;
+        if (BoilerIdentity::heatPump(getConfig().boilerId()) && lectureConsommation(_readKind)) {
+            // Pas de consommations sur une PAC : 0x7AE0 y contient le mode ECS et des réglages.
+            _readKind = static_cast<ReadKind>(static_cast<uint8_t>(_readKind) + 1);
+            _readAttempts = 0;
+            return;
+        }
         uint16_t address = 0, words = 0;
         switch (_readKind) {
             case ReadKind::Firmware: address = 0x7541; words = 2; break;
@@ -835,6 +884,10 @@ void Connect::pollReads() {
             case ReadKind::Annual: address = 0xA063; words = 0x18; break;
             case ReadKind::PreviousAnnual: address = 0xA07B; words = 0x18; break;
             case ReadKind::Ecs: address = 0xA0FC; words = 1; break;
+            case ReadKind::PacEtat: address = 0x7B70; words = 0x1C; break;
+            case ReadKind::PacCompteurs: address = 0x7B8C; words = 0x1C; break;
+            case ReadKind::PacReglages: address = 0x7BA8; words = 0x14; break;
+            case ReadKind::PacDivers: address = 0x7BC4; words = 0x0F; break;
             case ReadKind::None: return;
         }
         FrisquetRadio::RadioTrameHeader request;
@@ -872,6 +925,10 @@ void Connect::pollReads() {
             case ReadKind::Annual: success = setConsommationAnnuelle(data, length); break;
             case ReadKind::PreviousAnnual: success = setConsommationAnnuelle(data, length, true); break;
             case ReadKind::Ecs: success = applyEcs(data, length); break;
+            case ReadKind::PacEtat: success = applyPac(data, length, 0x1C); break;
+            case ReadKind::PacCompteurs: success = applyPac(data, length, 0x1C); break;
+            case ReadKind::PacReglages: success = applyPac(data, length, 0x14); break;
+            case ReadKind::PacDivers: success = applyPac(data, length, 0x0F); break;
             case ReadKind::None: return;
         }
     }
@@ -901,12 +958,16 @@ void Connect::completeRead(bool success, int16_t result) {
             case ReadKind::Status: break;
             case ReadKind::PreviousAnnual: break;
             case ReadKind::Firmware: break;
+            case ReadKind::PacEtat:
+            case ReadKind::PacCompteurs:
+            case ReadKind::PacReglages:
+            case ReadKind::PacDivers: break;
             case ReadKind::None: return;
         }
         // Une commande ECS arrivée pendant la lecture publiera son résultat
         // après envoi ; ne pas intercaler ici le mode antérieur à cette commande.
         // L'année précédente ne modifie aucune valeur MQTT.
-        if (_readKind != ReadKind::Firmware && _readKind != ReadKind::PreviousAnnual
+        if (_readKind != ReadKind::Firmware && _readKind != ReadKind::PreviousAnnual && _readKind < ReadKind::PacEtat
             && !(_readKind == ReadKind::Ecs && _modeEcsCommandPending)) publishMqtt();
     } else {
         switch (_readKind) {
@@ -935,6 +996,13 @@ void Connect::completeRead(bool success, int16_t result) {
                 error(initial ? "[CONNECT] Échec de la récupération initiale du mode ECS."
                     : "[CONNECT] Récupération impossible");
                 break;
+            case ReadKind::PacEtat:
+            case ReadKind::PacCompteurs:
+            case ReadKind::PacReglages:
+            case ReadKind::PacDivers:
+                error("[CONNECT] Échec de la lecture du bloc PAC %u (code=%d).",
+                    static_cast<unsigned>(_readKind) - static_cast<unsigned>(ReadKind::PacEtat), result);
+                break;
             case ReadKind::None: return;
         }
     }
@@ -955,6 +1023,8 @@ void Connect::completeRead(bool success, int16_t result) {
             _temperatureSchedules[2].due(600, 480);
             _consommationSchedule.due(3600, 300);
             _ecsSchedule.due(3600, 420);
+            _pacSchedule.due(300, 240);
+            _pacCompletSchedule.due(600, 300);
         }
     }
 }

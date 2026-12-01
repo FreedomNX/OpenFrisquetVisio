@@ -66,6 +66,9 @@ public:
     Chaudiere(MqttManager& mqtt, Config& cfg) : _mqtt(mqtt), _cfg(cfg), _pac(mqtt) {}
 
     // Les entités de la PAC sont déclarées dès que l'identifiant 0x84 est connu (configuration ou première réponse).
+    // Pompe à chaleur (identifiant 0x84) : pas de brûleur, de fumées ni de consommation gaz.
+    bool estPac() const { return BoilerIdentity::heatPump(_cfg.boilerId()); }
+
     PompeAChaleur& pac() {
         if (!_pac.active() && _device && BoilerIdentity::heatPump(_cfg.boilerId())) _pac.begin(*_device);
         return _pac;

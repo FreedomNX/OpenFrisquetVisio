@@ -35,6 +35,9 @@ public:
     void appliquer(uint16_t adresse, const byte* donnees, uint16_t mots);
     bool mot(uint16_t adresse, uint16_t& valeur) const;
 
+    // Objet JSON {id: valeur} des valeurs connues (nombre, booléen, texte ; null si pas de sonde) pour le portail.
+    String json() const;
+
 private:
     MqttManager& _mqtt;
     bool _active = false;

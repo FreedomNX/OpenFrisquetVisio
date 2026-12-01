@@ -281,6 +281,11 @@ void verifierStatutChaudiereConnect() {
             assert(publications.at("frisquet/pac/pacTemperatureBallonEcs") == "52.5");
             assert(publications.at("frisquet/pac/pacFrequenceCompresseur") == "30");
             assert(publications.at("frisquet/pac/pacCourant") == "2");
+            const std::string json = banc.chaudiere.pac().json();
+            assert(json.find("\"pacCompresseur\":true") != std::string::npos);
+            assert(json.find("\"pacModeEcs\":\"Stop\"") != std::string::npos);
+            assert(json.find("\"pacTemperatureTampon\":23.4") != std::string::npos);
+            assert(banc.chaudiere.estPac());
         } else {
             for (const auto& p : publications) assert(p.first.find("frisquet/pac/") != 0);
         }

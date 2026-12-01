@@ -105,3 +105,26 @@ void PompeAChaleur::appliquer(uint16_t adresse, const byte* donnees, uint16_t mo
         if (_mqtt.publishState(_entites[i], t)) _publie[i] = t;
     }
 }
+
+String PompeAChaleur::json() const {
+    String out = "{";
+    bool premier = true;
+    for (size_t i = 0; i < NB_VALEURS; ++i) {
+        const Valeur& v = VALEURS[i];
+        const String t = texte(v);
+        if (!t.length()) continue;
+        String valeur;
+        if (v.decodage == D::BitHaut || v.decodage == D::BitBas) valeur = t == "ON" ? "true" : "false";
+        else if (t == "None") valeur = "null";
+        else if (v.decodage == D::ModeEcs) valeur = "\"" + t + "\"";
+        else valeur = t;
+        if (!premier) out += ",";
+        out += "\"";
+        out += v.id;
+        out += "\":";
+        out += valeur;
+        premier = false;
+    }
+    out += "}";
+    return out;
+}

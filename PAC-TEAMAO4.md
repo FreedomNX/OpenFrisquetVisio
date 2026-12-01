@@ -22,8 +22,8 @@ départ chauffage. 523 mots lus, 139 ont bougé au moins une fois.
 
 | Statut | Lignes du tableau |
 |---|---|
-| ✅ confirmé | 49 |
-| 🟢 probable | 21 |
+| ✅ confirmé | 50 |
+| 🟢 probable | 20 |
 | 🟡 hypothèse | 12 |
 | ❔ inconnu (bouge) | 12 |
 | ➖ constant non identifié ou vide | 29 |
@@ -74,15 +74,15 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7AAB`–`7AAC` | sondes absentes | t10 | `04F6` | ✅ | |
 | `7AAD` | = `7B7E` | t10 | `00AF` | 🟡 | |
 | `7AB2` | `1A00` ou `1C00` (passe à `1C` avec la demande de chauffe) | | `1A00` | ❔ | |
-| `7AB3` | **demande de chauffe Z1** = bit 6 (`0x4000`) ; bit 0 du mot bas ? | bit | `4001` | ✅ | `pacDemandeChauffeZ1` |
+| `7AB3` | **demande de chauffe Z1** = bit 6 (`0x4000`) ; bit 0 du mot bas ? | bit | `4001` | ✅ | `pacDemandeChauffeZ1` (Connect actif) |
 | `7ABA` | ambiante Z1 reçue du satellite | t10 | `00BF` = 19,1 | ✅ | zone 1 |
 | `7ABB`–`7ABC` | ambiantes Z2, Z3 (pas de zone) | t10 | `04F6` | ✅ | |
-| `7ABD` | **consigne d'eau Z1** (loi d'eau) | t10 | `00E1` = 22,5 | ✅ | `pacConsigneEauZ1`, consigne de départ Z1 |
+| `7ABD` | **consigne d'eau Z1** (loi d'eau) | t10 | `00E1` = 22,5 | ✅ | consigne de départ Z1 (Connect actif) |
 | `7ABE`–`7ABF` | consignes d'eau Z2, Z3 (défaut 19,8) | t10 | `00C6` | 🟢 | |
 | `7AC0` | consigne Z1 reçue du satellite | t10 | `008C` = 14,0 | ✅ | zone 1 |
 | `7AC3` | température extérieure | t10 | `0059` = 8,9 | ✅ | extérieure |
 | `7AC4` | ballon ECS (champ « ECS » de la chaudière) | t10 | `0208` | ✅ | température ECS |
-| `7AC5` | **départ de la PAC** (sortie condenseur ; champ « CDC » de la chaudière) | t10 | `00F3` | 🟢 | `pacTemperatureDepart` |
+| `7AC5` | **départ de la PAC** (sortie condenseur ; champ « CDC » de la chaudière) | t10 | `00F3` | 🟢 | non publié (copie de `7B78`) |
 | `7AC6` | tampon (champ « départ Z1 ») | t10 | `00EA` | ✅ | départ Z1 |
 | `7AC7`–`7AC8` | départs Z2, Z3 | t10 | `04F6` | ✅ | |
 | `7AC9` | sonde côté frigorigène ? (= `7B7E`) | t10 | `00AF` | 🟡 | |
@@ -104,13 +104,13 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7B70` | bit 0 **compresseur** (reste à 1 ~2 min après l'arrêt), bit 1 **circulateur**, bit 3 **production ECS** ; octet bas `02` | bits | `0302` | ✅ | `pacCompresseur`, `pacCirculateur`, `pacEcsEnCours`, état PAC |
 | `7B71` | sorties : `0x40` circulateur, `0x04` ECS (et non « temps de réchauffage ») | bits bas | `0044` | ✅ | |
 | `7B72` | ? | | `0080` | ➖ | |
-| `7B73` | **mode ECS appliqué** : `E0` Max, `60` Eco, `40` Eco+, `00` Stop | b | `00E0` | ✅ | `pacModeEcs` |
+| `7B73` | **mode ECS appliqué** : `E0` Max, `60` Eco, `40` Eco+, `00` Stop ; ~5 min après l'écriture de `A0FC` | b | `00E0` | ✅ | `pacModeEcs` ; mode ECS en Connect passif |
 | `7B74` | **débit condenseur** (L/h) | entier | `03D2` = 978 | ✅ | `pacDebitCondenseur` |
 | `7B75` | **tampon** (= sonde de départ chauffage − 1,7 °C) | t10 | `00EA` = 23,4 | ✅ | `pacTemperatureTampon` |
 | `7B76` | ballon ECS bas (pas de sonde) | t10 | `04F6` | ✅ | |
 | `7B77` | **consigne tampon** = loi d'eau ; 34,57 − 1,574 × T ext (r = −0,995), 19,8 circuit arrêté | t10 | `00E7` = 23,1 | ✅ | `pacConsigneTampon` |
-| `7B78` | départ de la PAC | t10 | `00F6` | 🟢 | |
-| `7B79` | **ballon ECS** | t10 | `020D` = 52,5 | ✅ | `pacTemperatureBallonEcs` |
+| `7B78` | **départ de la PAC** (sortie condenseur) | t10 | `00F6` | 🟢 | `pacTemperatureDepart` |
+| `7B79` | **ballon ECS** | t10 | `020D` = 52,5 | ✅ | température ECS (entité commune) |
 | `7B7A` | ? | | `0000` | ➖ | |
 | `7B7B` | **consigne de départ** : = `7B77` en chauffage, 65,0 en ECS, 5,0 circuit arrêté | t10 | `00E7` | ✅ | `pacConsigneDepart` |
 | `7B7C`, `7B7D` | sondes d'eau côté PAC | t10 | `00FA`, `00D7` | ❔ | |
@@ -143,7 +143,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7BA3` | consigne d'eau (= `7B77`) | t10 | | 🟢 | |
 | `7BA4` | 19,8 °C | t10 | `00C6` | ➖ | |
 | `7BA5` | consigne Z1 | t10 | `008C` | ✅ | |
-| `7BA7` | extérieure (lissée ?) | t10 | | 🟢 | |
+| `7BA7` | **température extérieure** (= `A029`) | t10 | `0059` = 8,9 | ✅ | température extérieure (entité commune) |
 
 ## 0x7BA8 – 0x7BBB : réglages et compteurs
 
@@ -160,7 +160,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7BB5` | 10 / 20 (= `7955`) | h / b | `0A14` | ➖ | |
 | `7BB6` | ? | | `0033` | ➖ | |
 | `7BB7` | compteur du jour (0 → 11 le 01/12) | entier | | 🟡 | |
-| `7BB9` | **minutes de production ECS du jour** (6, 26, 46, 57 pendant la chauffe de 22:07-23:08) | entier | `0039` | 🟢 | |
+| `7BB9` | **minutes de production ECS du jour** (6, 26, 46, 57 pendant la chauffe de 22:07-23:08, 0 à minuit) | entier | `0039` | 🟢 | |
 | `7BBB` | ? | | `6390` | ➖ | |
 
 ## 0x7BC4 – 0x7BFB : divers

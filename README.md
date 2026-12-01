@@ -537,6 +537,8 @@ existante. Sur PAC, les entités propres au gaz (températures CDC et fumées,
 puissances instantanées, consommations) ne sont pas déclarées et leur découverte est
 retirée de Home Assistant ; l'état et l'anomalie s'appellent « État PAC » et
 « Anomalie PAC », le mode ECS propose Max, Eco, Eco+ et Stop.
+La carte mémoire relevée sur la TEAMAO 4 (mots décodés et inconnus) est dans
+[`PAC-TEAMAO4.md`](PAC-TEAMAO4.md).
 
 #### 🔹 Connect virtuel actif
 1. Sur la chaudière : **lancer l’association Connect**  

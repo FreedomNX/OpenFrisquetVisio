@@ -1,0 +1,209 @@
+# Carte mémoire d'une pompe à chaleur Frisquet (TEAMAO 4 SWELL)
+
+Relevé sur une **TEAMAO 4 SWELL 8 kW** (régulation Eco Radio System Visio, firmware PAC
+**36.05.0111**, identifiant radio **0x84**), du 30/11 au 01/12/2026, par écoute de la box Connect,
+lectures au nom du satellite, essais (consigne, ambiante, mode, mode ECS) et recoupements avec
+l'écran de la PAC, le cloud Frisquet, une prise de mesure électrique et une sonde posée sur le
+départ chauffage. 523 mots lus, 139 ont bougé au moins une fois.
+
+## Conventions
+
+- **Codage** : `t10` = dixièmes de °C signés (`0x04F6` = 127,0 = pas de sonde) ; `entier` ;
+  `h` / `b` = octet haut / bas ; `bit N` = bit de l'octet haut sauf mention ; `BCD` = chiffres
+  décimaux en hexadécimal ; `horloge` = secondes depuis 1970 en heure locale, mot bas d'abord.
+- **Statut** : ✅ confirmé (recoupé avec une mesure ou un essai) · 🟢 probable (cohérent sur deux
+  jours, une seule preuve) · 🟡 hypothèse · ❔ inconnu, la valeur bouge · ➖ constante non identifiée.
+- **Publié** : identifiant de l'entité publiée par ce firmware (`<base>/pac/…` ou entité chaudière
+  existante). Les numéros de série ne sont pas reproduits ici.
+- Les valeurs isolées et incohérentes viennent de réponses mal associées pendant l'écoute ; elles
+  sont ignorées.
+
+## Résumé
+
+| Statut | Lignes du tableau |
+|---|---|
+| ✅ confirmé | 49 |
+| 🟢 probable | 21 |
+| 🟡 hypothèse | 12 |
+| ❔ inconnu (bouge) | 12 |
+| ➖ constant non identifié ou vide | 29 |
+
+**Encore inconnus parmi les mots qui bougent** : `7AB2`/`7ACE`, `7AB3` bit 0, `7B7C`, `7B7D`, `7B80`,
+`7B81`, `7B82` octet haut, `7B83`, `7B8B`, `7BA8`, `7BAD`, `7BB3`, `7BB7`, bloc `A03E`-`A044`.
+**Pas encore localisés** : pente de la loi d'eau (candidat `7943` octet haut), influence d'ambiance,
+dégivrage en cours, appoint en cours, propreté du filtre, température de consigne ECS.
+
+## 0x7534 – 0x7543 : identité
+
+| Adresse | Contenu | Codage | Exemple | Statut | Publié |
+|---|---|---|---|---|---|
+| `7534`–`7540` | vide | | `0000` | ➖ | |
+| `7541`–`7542` | version du firmware de la PAC | BCD | `3605 0111` = 36.05.0111 | ✅ | version (lecture initiale) |
+| `7543` | ? | | `0015` | ➖ | |
+
+## 0x791C – 0x7963 : associations et réglages
+
+| Adresse | Contenu | Codage | Exemple | Statut | Publié |
+|---|---|---|---|---|---|
+| `791C`–`791E` | appareils associés : (`CE`, `08`) satellite Z1, (`F2`, `7E`) box Connect | octets | `CE00 CE08 F27E` | ✅ | |
+| `791F`–`792C` | emplacements d'association libres | | `FFFF` | 🟢 | |
+| `7931` | ? | | `3602` | ➖ | |
+| `793A`–`793B` | date et heure (une date à venir, minuit) : rôle inconnu | horloge | | 🟡 | |
+| `793E`–`7942` | ? | | `3CFF 8783 9626 2000 0002` | ➖ | |
+| `7943` | circuit 1 : octet haut `4C` = 2 bits de type + `0x0C` (pente × 10 = 1,2 ?) ; octet bas `EA` ? | h / b | `4CEA` | 🟡 | |
+| `7944` | circuit 1 : départ mini / départ maxi (°C) | h / b | `1432` = 20 / 50 | ✅ | `pacDepartMiniZ1`, `pacDepartMaxiZ1` (copie `7BAA`) |
+| `7945` | circuit 1 : `C0` = régulation « température extérieure seule » ? | h / b | `C001` | 🟡 | |
+| `7946`–`7948` | circuit 2 (mêmes champs, valeurs par défaut) | | `8B0F 143C 0001` | 🟢 | |
+| `7949`–`794B`, `794C`–`794E` | circuits 3 et 4 (défaut : mini 20, maxi 60) | | `4B0F 143C 0001` | 🟢 | |
+| `794F`–`7953` | ? | | `4847 0040 0005 3328 3601` | ➖ | |
+| `7954` | −5,0 °C (point de bivalence ?) | t10 | `FFCE` | 🟡 | |
+| `7955` | 10 / 20 | h / b | `0A14` | ➖ | |
+| `7956`–`7957` | ? | | `5CC7 1200` | ➖ | |
+| `7958`–`795E` | numéro de série | ASCII | — | ✅ | |
+| `7960`–`7963` | ? | | `6464 6464 01E7 3404` | ➖ | |
+
+## 0x7AA8 – 0x7B17 : vue « chaudière » de la PAC (disposition chaudière 0x79E0 + 0xC8)
+
+Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit que `0x7AE0`.
+
+| Adresse | Contenu | Codage | Exemple | Statut | Publié |
+|---|---|---|---|---|---|
+| `7AA8` | température du ballon ECS (= `7B79`) | t10 | `0208` = 52,0 | 🟢 | |
+| `7AA9` | départ PAC (= `7B78`) | t10 | `00F6` | 🟢 | |
+| `7AAA` | tampon (= `7B75`) | t10 | `00EA` | 🟢 | |
+| `7AAB`–`7AAC` | sondes absentes | t10 | `04F6` | ✅ | |
+| `7AAD` | = `7B7E` | t10 | `00AF` | 🟡 | |
+| `7AB2` | `1A00` ou `1C00` (passe à `1C` avec la demande de chauffe) | | `1A00` | ❔ | |
+| `7AB3` | **demande de chauffe Z1** = bit 6 (`0x4000`) ; bit 0 du mot bas ? | bit | `4001` | ✅ | `pacDemandeChauffeZ1` |
+| `7ABA` | ambiante Z1 reçue du satellite | t10 | `00BF` = 19,1 | ✅ | zone 1 |
+| `7ABB`–`7ABC` | ambiantes Z2, Z3 (pas de zone) | t10 | `04F6` | ✅ | |
+| `7ABD` | **consigne d'eau Z1** (loi d'eau) | t10 | `00E1` = 22,5 | ✅ | `pacConsigneEauZ1`, consigne de départ Z1 |
+| `7ABE`–`7ABF` | consignes d'eau Z2, Z3 (défaut 19,8) | t10 | `00C6` | 🟢 | |
+| `7AC0` | consigne Z1 reçue du satellite | t10 | `008C` = 14,0 | ✅ | zone 1 |
+| `7AC3` | température extérieure | t10 | `0059` = 8,9 | ✅ | extérieure |
+| `7AC4` | ballon ECS (champ « ECS » de la chaudière) | t10 | `0208` | ✅ | température ECS |
+| `7AC5` | **départ de la PAC** (sortie condenseur ; champ « CDC » de la chaudière) | t10 | `00F3` | 🟢 | `pacTemperatureDepart` |
+| `7AC6` | tampon (champ « départ Z1 ») | t10 | `00EA` | ✅ | départ Z1 |
+| `7AC7`–`7AC8` | départs Z2, Z3 | t10 | `04F6` | ✅ | |
+| `7AC9` | sonde côté frigorigène ? (= `7B7E`) | t10 | `00AF` | 🟡 | |
+| `7ACA`–`7ACD` | fumées, puissances (sans objet sur PAC) | | `0000` | ✅ | non publiés sur PAC |
+| `7ACE` | = `7AB2` (champ « pression » de la chaudière : faux sur PAC) | | `1A00` | ❔ | non publié |
+| `7ACF` | = `7AB3` (champ « mode de fonctionnement ») | | `4001` | ✅ | non publié |
+| `7ADE`–`7ADF` | horloge de la PAC | horloge | `D33E 6B0E` | ✅ | |
+| `7AE0` | mode ECS (copie de `A0FC`) | b | `0081` = Stop | 🟢 | |
+| `7AE1`–`7AE6` | copie des réglages des circuits 1, 3, 4 | | `4CEA 1432 4B0F 143C …` | 🟢 | |
+| `7AE7` | ? | | `0703` | ➖ | |
+| `7AE9`–`7AEA` | copies de `7955` et `7954` | | `0A14 FFCE` | 🟢 | |
+| `7AF8`–`7AFB` | copie de `7BE0`–`7BE3` | | `0308 2700 027E 2101` | 🟢 | |
+| `7AFC`–`7B17` | vide | | `FFFF` | ➖ | |
+
+## 0x7B70 – 0x7B8B : état (lu par la box toutes les 3 min)
+
+| Adresse | Contenu | Codage | Exemple | Statut | Publié |
+|---|---|---|---|---|---|
+| `7B70` | bit 0 **compresseur** (reste à 1 ~2 min après l'arrêt), bit 1 **circulateur**, bit 3 **production ECS** ; octet bas `02` | bits | `0302` | ✅ | `pacCompresseur`, `pacCirculateur`, `pacEcsEnCours`, état PAC |
+| `7B71` | sorties : `0x40` circulateur, `0x04` ECS (et non « temps de réchauffage ») | bits bas | `0044` | ✅ | |
+| `7B72` | ? | | `0080` | ➖ | |
+| `7B73` | **mode ECS appliqué** : `E0` Max, `60` Eco, `40` Eco+, `00` Stop | b | `00E0` | ✅ | `pacModeEcs` |
+| `7B74` | **débit condenseur** (L/h) | entier | `03D2` = 978 | ✅ | `pacDebitCondenseur` |
+| `7B75` | **tampon** (= sonde de départ chauffage − 1,7 °C) | t10 | `00EA` = 23,4 | ✅ | `pacTemperatureTampon` |
+| `7B76` | ballon ECS bas (pas de sonde) | t10 | `04F6` | ✅ | |
+| `7B77` | **consigne tampon** = loi d'eau ; 34,57 − 1,574 × T ext (r = −0,995), 19,8 circuit arrêté | t10 | `00E7` = 23,1 | ✅ | `pacConsigneTampon` |
+| `7B78` | départ de la PAC | t10 | `00F6` | 🟢 | |
+| `7B79` | **ballon ECS** | t10 | `020D` = 52,5 | ✅ | `pacTemperatureBallonEcs` |
+| `7B7A` | ? | | `0000` | ➖ | |
+| `7B7B` | **consigne de départ** : = `7B77` en chauffage, 65,0 en ECS, 5,0 circuit arrêté | t10 | `00E7` | ✅ | `pacConsigneDepart` |
+| `7B7C`, `7B7D` | sondes d'eau côté PAC | t10 | `00FA`, `00D7` | ❔ | |
+| `7B7E` | sonde qui refroidit vite à l'arrêt (liquide frigorigène ?) | t10 | `00FF` | 🟡 | |
+| `7B7F` | deux températures en °C entiers (compresseur ?), 100/100 en ECS, refroidissent lentement à l'arrêt | h / b | `262A` = 38 / 42 | 🟢 | |
+| `7B80` | deux petits compteurs (0–11), changent avec les phases du cycle | h / b | `0501` | ❔ | |
+| `7B81` | octet haut signé (régulation ?), octet bas compteur | h / b | `0005` | ❔ | |
+| `7B82` | octet bas **fréquence du compresseur** (Hz) ; octet haut 0 / 27 / 40 / 70 | h / b | `291E` = 41 / 30 Hz | 🟢 (bas) ❔ (haut) | `pacFrequenceCompresseur` |
+| `7B83` | octet haut 45–97 (chute en marche : basse pression ?), octet bas 144 à l'arrêt (détendeur ?) | h / b | `6120` | ❔ | |
+| `7B84`–`7B89` | ? | | `0000` | ➖ | |
+| `7B8A` | **courant absorbé** (A, entier) | entier | `0014` = 20 | ✅ | `pacCourant` |
+| `7B8B` | drapeaux (`08xx` circulateur en marche, `000D` débit nul) — pas la tension secteur | | `08CD` | ❔ | |
+
+## 0x7B8C – 0x7BA7 : horloge et compteurs du jour
+
+| Adresse | Contenu | Codage | Exemple | Statut | Publié |
+|---|---|---|---|---|---|
+| `7B8C`–`7B8D` | horloge de la PAC | horloge | | ✅ | |
+| `7B8E` | **chaleur produite chauffage du jour** (kWh, remis à 0 à minuit) | entier | `0005` | 🟢 | `pacChaleurChauffageJour` |
+| `7B8F` | **chaleur produite ECS du jour** | entier | `0003` | 🟢 | `pacChaleurEcsJour` |
+| `7B90` | **électricité chauffage du jour** (kWh, tronqué) | entier | `0001` | ✅ | `pacElectriciteChauffageJour` |
+| `7B91` | **électricité ECS du jour** | entier | `0003` | ✅ | `pacElectriciteEcsJour` |
+| `7B92`–`7B96` | compteurs du jour inutilisés (refroidissement, appoint ?) | | `0000` | ➖ | |
+| `7B97` | compteur du jour, = `7B91` le 30/11 (appoint ECS ?) | entier | `0003` | 🟡 | |
+| `7B98`–`7B9E` | ? | | `0000`, `4000` | ➖ | |
+| `7B9F` | 19,8 °C (consigne par défaut) | t10 | `00C6` | ➖ | |
+| `7BA0` | **extérieure arrondie au degré** (pilote l'arrêt du chauffage) | t10 | `0050` = 8,0 | ✅ | `pacTemperatureExterieureMoyenne` |
+| `7BA1` | ambiante Z1 | t10 | | ✅ | |
+| `7BA2` | ambiante Z2 | t10 | `04F6` | ✅ | |
+| `7BA3` | consigne d'eau (= `7B77`) | t10 | | 🟢 | |
+| `7BA4` | 19,8 °C | t10 | `00C6` | ➖ | |
+| `7BA5` | consigne Z1 | t10 | `008C` | ✅ | |
+| `7BA7` | extérieure (lissée ?) | t10 | | 🟢 | |
+
+## 0x7BA8 – 0x7BBB : réglages et compteurs
+
+| Adresse | Contenu | Codage | Exemple | Statut | Publié |
+|---|---|---|---|---|---|
+| `7BA8` | drapeaux ; bit `0x20` retombé après la calibration du 01/12 11:01 | | `0461` → `0441` | ❔ | |
+| `7BA9`–`7BAA` | copie des réglages du circuit 1 (`7943`–`7944`) | | `4CEA 1432` | ✅ | départs mini / maxi |
+| `7BAB`–`7BAC` | copie d'un circuit par défaut | | `4B0F 143C` | 🟢 | |
+| `7BAD` | `07FB` → `0700` en même temps que `7BA8` | | | ❔ | |
+| `7BAE` | **pression du circuit** (centièmes de bar) | entier | `0082` = 1,30 | ✅ | pression |
+| `7BAF`–`7BB2` | ? | | `50C0 0380 25DA 1C00` | ➖ | |
+| `7BB3` | bouge pendant l'ECS (`6200` → `6040` → `61D8`) | | | ❔ | |
+| `7BB4` | −5,0 °C (= `7954`) | t10 | `FFCE` | 🟡 | |
+| `7BB5` | 10 / 20 (= `7955`) | h / b | `0A14` | ➖ | |
+| `7BB6` | ? | | `0033` | ➖ | |
+| `7BB7` | compteur du jour (0 → 11 le 01/12) | entier | | 🟡 | |
+| `7BB9` | **minutes de production ECS du jour** (6, 26, 46, 57 pendant la chauffe de 22:07-23:08) | entier | `0039` | 🟢 | |
+| `7BBB` | ? | | `6390` | ➖ | |
+
+## 0x7BC4 – 0x7BFB : divers
+
+| Adresse | Contenu | Codage | Exemple | Statut | Publié |
+|---|---|---|---|---|---|
+| `7BC4`–`7BCB` | vide | | `0000` | ➖ | |
+| `7BCC`, `7BCD`, `7BD0` | constants sur deux jours (compteurs de longue durée ?) | entier | 4177, 3391, 2457 | ➖ | |
+| `7BD2` | ? | | `00E6` | ➖ | |
+| `7BD3`–`7BDF` | ? (souvent `0000` / `4000`) | | | ➖ | |
+| `7BE0`–`7BE3` | table des appareils (`08` satellite, `7E` Connect) | octets | `0308 2700 027E 2101` | 🟡 | |
+| `7BF0`–`7BF4` | ? | | `3404 FF01 6502 0000 0116` | ➖ | |
+| `7BF5` | compteur (`36` → `37` lors de la calibration du 01/12 11:01 ?) | entier | `0037` | 🟡 | |
+
+## 0x9C40 – 0x9C57, 0xA029 – 0xA09B, 0xA0F0 – 0xA103, 0xA154 – 0xA16B
+
+| Adresse | Contenu | Codage | Exemple | Statut | Publié |
+|---|---|---|---|---|---|
+| `9C54`–`9C57` | date et heure, état et jour (copie de `A02B`–`A02E`) | BCD | | ✅ | |
+| `A029` | température extérieure | t10 | | ✅ | extérieure |
+| `A02B`–`A02D` | date et heure | BCD | `26 12 01 22 07 48` | ✅ | |
+| `A02E` | **état** : `28` chauffage actif, `20` chauffage arrêté par la PAC (au-dessus d'environ 8,8 °C dehors, reprise sous 7 °C), `24` hors gel contact sec ; octet bas = jour | h / b | `2802` | ✅ | état et anomalie PAC |
+| `A02F` | ambiante Z1 (écrite par le satellite) | t10 | | ✅ | zone 1 |
+| `A030` | consigne Z1 | t10 | | ✅ | zone 1 |
+| `A031` | mode Z1 (`05` confort, `00` réduit, `10` hors gel, `2x` auto / dérogation) | b | | ✅ | zone 1 |
+| `A034` | ambiante Z2 | t10 | `04F6` | ✅ | |
+| `A039`–`A03C` | ? | | `4000` | ➖ | |
+| `A03E`–`A044` | bloc proche d'une zone : `A043` suit l'extérieure (r = 0,95), `A044` = consigne 14 / 15 | t10 | | ❔ | |
+| `A045`–`A048` | date, heure, état (copie) | BCD | | ✅ | |
+| `A05D`–`A05E` | champs chaudière sans objet | | `00C6 04F6` | ➖ | |
+| `A063`–`A08B` | consommations mensuelles de la chaudière : vides sur PAC | | `0000` | ✅ | non lues sur PAC |
+| `A095`, `A097`, `A099`, `A09B` | 1760, 16, 1980, 19 | entier | | ➖ | |
+| `A0FC` | **mode ECS** écrit par la box : `B9` Max, `99` Eco, `91` Eco+, `81` Stop (écrit ~10 s après l'API) | b | `0081` | ✅ | mode ECS |
+| `A0FD`–`A103` | numéro de série | ASCII | — | ✅ | |
+| `A154`–`A16B` | mémoire du satellite Z1 : réglages Confort / Réduit / Hors gel ((v+50)/10 °C), sélecteur, options, programme 7 × 6 octets | octets | `5A7D 5A06 0100 …` | ✅ | zone 1 |
+
+## Comportements observés
+
+- **Loi d'eau** (mode « température extérieure seule ») : `7B77` = 34,57 − 1,574 × T ext ; ni l'ambiante ni
+  la consigne envoyées par le satellite ne la changent. Une ambiante sous la consigne lève la demande de
+  chauffe (`7AB3` bit 6) et le compresseur démarre dans les 3 minutes.
+- **Arrêt du chauffage par la PAC** : `A02E` passe à `20`, `7B7B` à 5,0, circulateur coupé, au passage du
+  satellite quand l'extérieure dépasse environ 8,8 °C ; reprise sous 7,0 °C.
+- **Cycles courts** : la moitié des marches durent 3 min 15 – 3 min 30.
+- **Calibration probable** (01/12 11:01) : 2 min sous la veille électrique, débit de 1716 L/h circulateur
+  « arrêté », puis `7BF5` + 1, `7BA8` bit `0x20` et `7B8B` bit `0x40` à 0.

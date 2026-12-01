@@ -529,10 +529,14 @@ condenseur, températures et consignes du tampon et du ballon ECS, consigne de d
 fréquence du compresseur, courant, énergies produites et consommées du jour
 (chauffage et ECS, kWh entiers remis à zéro à minuit), température extérieure
 moyenne, départs mini et maxi de la zone 1, demande de chauffe et consigne d'eau de
-la zone 1. En Connect passif, elles viennent des lectures de la box (`0x7B70` toutes
-les 3 min, `0x7B8C`, `0x7BA8`, `0x7BC4`) ; en Connect actif, le module lit ces blocs
-et `0x7AA8` toutes les 5 à 10 min. La pression du circuit (`0x7BAE`) alimente
-l'entité Pression existante.
+la zone 1, température de départ de la PAC (sortie du condenseur, `0x7AC5`). En
+Connect passif, elles viennent des lectures de la box (`0x7B70` toutes les 3 min,
+`0x7B8C`, `0x7BA8`, `0x7BC4`) ; en Connect actif, le module lit ces blocs et `0x7AA8`
+toutes les 5 à 10 min. La pression du circuit (`0x7BAE`) alimente l'entité Pression
+existante. Sur PAC, les entités propres au gaz (températures CDC et fumées,
+puissances instantanées, consommations) ne sont pas déclarées et leur découverte est
+retirée de Home Assistant ; l'état et l'anomalie s'appellent « État PAC » et
+« Anomalie PAC », le mode ECS propose Max, Eco, Eco+ et Stop.
 
 #### 🔹 Connect virtuel actif
 1. Sur la chaudière : **lancer l’association Connect**  

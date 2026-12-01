@@ -90,8 +90,8 @@ void Satellite::loop() {
         return;
     }
 
-    // Sans Connect : :03 et :08 de chaque tranche, hors créneaux des satellites.
-    if (this->getId() == ID_ZONE_1 && !cdcGereeParConnect
+    // Sans Connect : :03 et :08 de chaque tranche, hors créneaux des satellites. Pas de corps de chauffe sur PAC.
+    if (this->getId() == ID_ZONE_1 && !cdcGereeParConnect && !_chaudiere.estPac()
         && (_cdcSchedules[0].due(600, 180) || _cdcSchedules[1].due(600, 480))) {
         info("[SATELLITE Z%d] Récupération de la température CDC...", getNumeroZone());
         if (recupererTemperatureCDC()) {
@@ -191,7 +191,8 @@ bool Satellite::recupererInfosChaudiere() {
     size_t length = 0;
     int16_t err;
 
-    info("[Satellite %d] Récupération des informations chaudière.", _zone.getNumeroZone());
+    info("[Satellite %d] Récupération des informations %s.", _zone.getNumeroZone(),
+         BoilerIdentity::name(getConfig().boilerId()));
     
     uint8_t retry = 0;
     do {

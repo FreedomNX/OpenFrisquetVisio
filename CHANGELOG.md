@@ -12,6 +12,16 @@
   box ; en Connect actif, le module lit lui-même les blocs `0x7B70`, `0x7AA8`,
   `0x7B8C`, `0x7BA8` et `0x7BC4`. Le mode ECS utilise les codes de la PAC (`B9` Max,
   `99` Eco, `91` Eco+, `81` Stop) et les consommations chaudière ne sont plus lues.
+- Sur pompe à chaleur, les entités propres au gaz (température CDC et fumées,
+  puissances instantanées, consommations de la veille et de l'année) ne sont plus
+  déclarées et Home Assistant les supprime, y compris quand l'identifiant `0x84`
+  n'est connu qu'après le démarrage. L'état et l'anomalie s'appellent « État PAC »
+  et « Anomalie PAC » (mêmes entités, historique conservé), le mode ECS ne propose
+  que Max, Eco, Eco+ et Stop. Du bloc d'informations, seuls les zones, la
+  température extérieure et celle du ballon ECS sont gardés ; la température de
+  départ de la PAC (sortie du condenseur) remplace celle du corps de chauffe.
+  Aucune consommation n'est collectée ni historisée, et les satellites virtuels ne
+  lisent plus de température CDC.
 
 ### Corrections
 

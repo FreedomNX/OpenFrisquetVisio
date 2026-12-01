@@ -286,8 +286,18 @@ void verifierStatutChaudiereConnect() {
             assert(json.find("\"pacModeEcs\":\"Stop\"") != std::string::npos);
             assert(json.find("\"pacTemperatureTampon\":23.4") != std::string::npos);
             assert(banc.chaudiere.estPac());
+            // Bloc Information (0x7ABA) : départ de la PAC, sans corps de chauffe ni grandeurs gaz.
+            assert(publications.count("frisquet/pac/pacTemperatureDepart"));
+            for (const auto& p : publications) {
+                assert(p.first.find("frisquet/chaudiere/temperatureCDC") != 0);
+                assert(p.first.find("frisquet/chaudiere/temperatureFumees") != 0);
+                assert(p.first.find("frisquet/chaudiere/puissanceInstantanee") != 0);
+                assert(p.first.find("frisquet/chaudiere/consommation") != 0);
+            }
         } else {
             for (const auto& p : publications) assert(p.first.find("frisquet/pac/") != 0);
+            assert(publications.at("frisquet/chaudiere/temperatureCDC") == "0.00");
+            assert(publications.at("frisquet/chaudiere/puissanceInstantaneeChauffage") == "0.00");
         }
         setTime(0, 3, 0, 21, 11, 26);
         collecter(initiales + 2, 0x28);
@@ -303,6 +313,98 @@ void verifierStatutChaudiereConnect() {
         reception = {0x7E, boiler, 0xAC, 0x51, 0x81, 3, 2, 0x29, 6};
         assert(passif.connect.onReceive(requete.data(), requete.size()));
         assert(publications.at(topic) == "ON" && emissions.empty());
+    }
+}
+
+const char* const ENTITES_GAZ[] = {"temperatureCDC", "temperatureFumees", "puissanceInstantaneeECS",
+    "puissanceInstantaneeChauffage", "consommationChauffage", "consommationECS", "consommationAnnuelleChauffage",
+    "consommationAnnuelleECS"};
+
+String configuration(const char* composant, const char* id) {
+    return String("homeassistant/") + composant + "/openFrisquetVisio/" + id + "/config";
+}
+
+// Entités de la machine : noms, options ECS, entités gaz déclarées (chaudière) ou retirées (PAC).
+void verifierEntitesMachine(bool pac) {
+    for (const char* id : ENTITES_GAZ)
+        assert(publications.at(configuration("sensor", id)).empty() == pac);
+    // Entités de la PAC : jamais déclarées sur chaudière, retirées si l'identifiant redevient 0x80.
+    const auto depart = publications.find(configuration("sensor", "pacTemperatureDepart"));
+    assert(pac ? !depart->second.empty() : depart == publications.end() || depart->second.empty());
+    assert(lireJson(publications.at(configuration("sensor", "etatChaudiere")))["name"]
+        == (pac ? "État PAC" : "État chaudière"));
+    assert(lireJson(publications.at(configuration("binary_sensor", "anomalieChaudiere")))["name"]
+        == (pac ? "Anomalie PAC" : "Anomalie chaudière"));
+    const auto ecs = lireJson(publications.at(configuration("select", "modeECS")));
+    assert(ecs["options"].size() == (pac ? 4U : 6U));
+    if (pac) assert(ecs["options"][2] == "Eco+" && ecs["options"][3] == "Stop");
+}
+
+void verifierProfilPac() {
+    {
+        Banc banc;
+        banc.config.useConnect(true); banc.config.useConnectPassive(true);
+        banc.config.boilerId(0x84);
+        banc.connect.setIdAssociation(0xAC);
+        initialiser(banc.z1, Zone::CONNECT);
+        initialiser(banc.z2, Zone::CONNECT);
+        initialiser(banc.z3, Zone::CONNECT);
+        banc.chaudiere.begin();
+        verifierEntitesMachine(true);
+        // Les variantes « Horaires » n'existent pas sur la PAC.
+        assert(!banc.chaudiere.setModeECS(String("Eco Horaires")) && !banc.chaudiere.setModeECS(String("Eco+ Horaires")));
+        assert(banc.chaudiere.setModeECS(String("Eco+")) && banc.chaudiere.getModeECS() == Chaudiere::ECOPLUS);
+
+        // Informations 2 passives (0x7AC4) : ballon ECS et départs gardés, départ de la PAC à part, le reste ignoré.
+        Trame requete = {0x84, 0x7E, 0xAC, 0x51, 1, 3, 0x7A, 0xC4, 0, 0x1C};
+        reception.assign(7 + 56, 0);
+        const Trame entete = {0x7E, 0x84, 0xAC, 0x51, 0x81, 3, 56};
+        std::copy(entete.begin(), entete.end(), reception.begin());
+        auto mot = [](size_t i, uint16_t v) { reception[i] = v >> 8; reception[i + 1] = v & 0xFF; };
+        mot(7, 525); mot(9, 315); mot(11, 235); mot(13, 0x04F6); mot(15, 0x04F6);
+        mot(19, 900); mot(21, 20); mot(23, 30); mot(27, 0x1A00); mot(29, 0x4001);
+        assert(banc.connect.onReceive(requete.data(), requete.size()));
+        assert(banc.chaudiere.getTemperatureECS() == 52.5f && banc.z1.getTemperatureDepart() == 23.5f);
+        assert(isnan(banc.chaudiere.getTemperatureCDC()) && isnan(banc.chaudiere.getTemperatureFumees()));
+        assert(isnan(banc.chaudiere.getPuissanceInstantaneeECS()) && isnan(banc.chaudiere.getPression()));
+        assert(banc.chaudiere.getModeFonctionnementRaw() == 0xFFFF);
+        assert(publications.at("frisquet/pac/pacTemperatureDepart") == "31.5");
+        assert(publications.at("frisquet/chaudiere/temperatureECS") == "52.50");
+        assert(!publications.count("frisquet/chaudiere/pression"));
+        for (const char* id : ENTITES_GAZ) assert(!publications.count(String("frisquet/chaudiere/") + id));
+
+        // Pas de consommation : 0x7AE0 contient autre chose, 0xA063 n'a pas de sens.
+        requete = {0x84, 0x7E, 0xAC, 0x52, 1, 3, 0x7A, 0xE0, 0, 0x1C};
+        reception = {0x7E, 0x84, 0xAC, 0x52, 0x81, 3, 56};
+        reception.resize(7 + 56, 0x11);
+        tempsMs = 7200000;
+        setTime(12, 0, 0, 21, 11, 26);
+        assert(!banc.connect.onReceive(requete.data(), requete.size()));
+        requete = {0x84, 0x7E, 0xAC, 0x53, 1, 3, 0xA0, 0x63, 0, 0x18};
+        reception = {0x7E, 0x84, 0xAC, 0x53, 0x81, 3, 48};
+        reception.resize(7 + 48, 0x11);
+        assert(!banc.connect.onReceive(requete.data(), requete.size()));
+        assert(banc.chaudiere.getConsommationChauffage() == -1 && banc.chaudiere.getConsommationAnnuelleChauffage() == -1);
+        assert(!banc.chaudiere.historiqueEnAttente() && !banc.connect.getConsommationsMensuelles().disponibles);
+        banc.chaudiere.publishMqtt();
+        for (const char* id : ENTITES_GAZ) assert(!publications.count(String("frisquet/chaudiere/") + id));
+    }
+    {
+        // Identifiant appris après begin() (association, première réponse radio) : les entités suivent.
+        Banc banc;
+        banc.chaudiere.begin();
+        verifierEntitesMachine(false);
+        banc.chaudiere.setTemperatureCDC(60);
+        banc.config.boilerId(0x84);
+        banc.chaudiere.publishMqtt();
+        verifierEntitesMachine(true);
+        assert(!publications.count("frisquet/chaudiere/temperatureCDC"));
+        assert(banc.chaudiere.pac().active());
+        banc.config.boilerId(0x80);
+        banc.chaudiere.publishMqtt();
+        verifierEntitesMachine(false);
+        assert(publications.at("frisquet/chaudiere/temperatureCDC") == "60.00");
+        assert(!banc.chaudiere.pac().active() && banc.chaudiere.pac().json() == "{}");
     }
 }
 
@@ -1068,6 +1170,7 @@ void verifierModeInconnuAccuse() {
 
 int main(int argc, char** argv) {
     verifierStatutChaudiereConnect();
+    verifierProfilPac();
     assert(argc == 2);
     verifierCaptures(argv[1]);
     verifierLectureArchiveVide();

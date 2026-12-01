@@ -126,6 +126,17 @@ int main() {
             assert(device.entities.at(id)==&entity);
         }
     }
+    // An entity retired then declared again (boiler identity corrected) is not deleted on reconnect.
+    {
+        std::map<String,String> retained; Manager manager(retained); MqttDevice device;
+        MqttEntity gas; gas.id="temperatureCDC"; gas.component="sensor";
+        manager.removeEntityDiscovery(device,gas);
+        assert(manager._removedDiscoveryTopics.size()==1 && !device.entities.count("temperatureCDC"));
+        manager.registerEntity(device,gas);
+        assert(manager._removedDiscoveryTopics.empty() && device.entities.at("temperatureCDC")==&gas);
+        manager._mqtt.allowConnect=true; manager.reconnect();
+        assert(retained.at("homeassistant/sensor/openFrisquetVisio/temperatureCDC/config")=="config");
+    }
     // Custom discovery domains must also be preserved by the cleanup overload.
     std::map<String,String> retained; Manager manager(retained); MqttDevice device;
     MqttEntity custom; custom.id="temperature"; custom.domain="custom"; custom.component="number";

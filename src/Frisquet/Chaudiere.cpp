@@ -7,16 +7,17 @@ void Chaudiere::begin(std::function<void(const String&)> modeEcsCommandCb) {
     info("[CHAUDIERE][MQTT] Initialisation des entités.");
 
     MqttDevice* device = _mqtt.getDevice("openFrisquetVisio");
+    _device = device;
+    _profilPac = estPac();
+    nommer();
 
     _mqttEntities.etatChaudiere.id = "etatChaudiere";
-    _mqttEntities.etatChaudiere.name = "État chaudière";
     _mqttEntities.etatChaudiere.component = "sensor";
     _mqttEntities.etatChaudiere.stateTopic = MqttTopic(MqttManager::compose({device->baseTopic, "chaudiere", "etatChaudiere"}), 0, true);
     _mqttEntities.etatChaudiere.set("icon", "mdi:tune-variant");
     _mqtt.registerEntity(*device, _mqttEntities.etatChaudiere, true);
 
     _mqttEntities.anomalieChaudiere.id = "anomalieChaudiere";
-    _mqttEntities.anomalieChaudiere.name = "Anomalie chaudière";
     _mqttEntities.anomalieChaudiere.component = "binary_sensor";
     _mqttEntities.anomalieChaudiere.stateTopic = MqttTopic(MqttManager::compose({device->baseTopic, "chaudiere", "anomalieChaudiere"}), 0, true);
     _mqttEntities.anomalieChaudiere.set("device_class", "problem");
@@ -47,7 +48,7 @@ void Chaudiere::begin(std::function<void(const String&)> modeEcsCommandCb) {
     _mqttEntities.tempCDC.set("device_class", "temperature");
     _mqttEntities.tempCDC.set("state_class", "measurement");
     _mqttEntities.tempCDC.set("unit_of_measurement", "°C");
-    _mqtt.registerEntity(*device, _mqttEntities.tempCDC, true);
+    declarerGaz(_mqttEntities.tempCDC);
 
     _mqttEntities.tempFumees.id = "temperatureFumees";
     _mqttEntities.tempFumees.name = "Température fumées";
@@ -56,7 +57,7 @@ void Chaudiere::begin(std::function<void(const String&)> modeEcsCommandCb) {
     _mqttEntities.tempFumees.set("device_class", "temperature");
     _mqttEntities.tempFumees.set("state_class", "measurement");
     _mqttEntities.tempFumees.set("unit_of_measurement", "°C");
-    _mqtt.registerEntity(*device, _mqttEntities.tempFumees, true);
+    declarerGaz(_mqttEntities.tempFumees);
 
     _mqttEntities.tempExterieure.id = "temperatureExterieure";
     _mqttEntities.tempExterieure.name = "Température extérieure";
@@ -79,7 +80,7 @@ void Chaudiere::begin(std::function<void(const String&)> modeEcsCommandCb) {
     _mqttEntities.puissanceInstantaneeECS.set("device_class", "power");
     _mqttEntities.puissanceInstantaneeECS.set("state_class", "measurement");
     _mqttEntities.puissanceInstantaneeECS.set("unit_of_measurement", "kW");
-    _mqtt.registerEntity(*device, _mqttEntities.puissanceInstantaneeECS, true);
+    declarerGaz(_mqttEntities.puissanceInstantaneeECS);
 
     _mqttEntities.puissanceInstantaneeChauffage.id = "puissanceInstantaneeChauffage";
     _mqttEntities.puissanceInstantaneeChauffage.name = "Puissance instantanée Chauffage";
@@ -88,7 +89,7 @@ void Chaudiere::begin(std::function<void(const String&)> modeEcsCommandCb) {
     _mqttEntities.puissanceInstantaneeChauffage.set("device_class", "power");
     _mqttEntities.puissanceInstantaneeChauffage.set("state_class", "measurement");
     _mqttEntities.puissanceInstantaneeChauffage.set("unit_of_measurement", "kW");
-    _mqtt.registerEntity(*device, _mqttEntities.puissanceInstantaneeChauffage, true);
+    declarerGaz(_mqttEntities.puissanceInstantaneeChauffage);
 
     auto declarerConsommationVeille = [&](MqttEntity& entite, PublicationVeille& publication,
                                           const char* id, const char* nom) {
@@ -107,7 +108,7 @@ void Chaudiere::begin(std::function<void(const String&)> modeEcsCommandCb) {
             "{{ as_datetime(value_json.date_consommation_estimee).replace(tzinfo=now().tzinfo).isoformat() }}");
         entite.set("json_attributes_template",
             "{{ {'date_consommation_estimee': value_json.date_consommation_estimee} | tojson }}");
-        _mqtt.registerEntity(*device, entite, true);
+        declarerGaz(entite);
     };
     declarerConsommationVeille(_mqttEntities.consommationChauffage, _publicationChauffage,
                               "consommationChauffage", "Consommation chauffage (veille)");
@@ -123,7 +124,7 @@ void Chaudiere::begin(std::function<void(const String&)> modeEcsCommandCb) {
     _mqttEntities.consommationAnnuelleChauffage.set("device_class", "energy");
     _mqttEntities.consommationAnnuelleChauffage.set("state_class", "total_increasing");
     _mqttEntities.consommationAnnuelleChauffage.set("unit_of_measurement", "kWh");
-    _mqtt.registerEntity(*device, _mqttEntities.consommationAnnuelleChauffage, true);
+    declarerGaz(_mqttEntities.consommationAnnuelleChauffage);
 
     _mqttEntities.consommationAnnuelleECS.id = "consommationAnnuelleECS";
     _mqttEntities.consommationAnnuelleECS.name = "Consommation ECS (année)";
@@ -132,7 +133,7 @@ void Chaudiere::begin(std::function<void(const String&)> modeEcsCommandCb) {
     _mqttEntities.consommationAnnuelleECS.set("device_class", "energy");
     _mqttEntities.consommationAnnuelleECS.set("state_class", "total_increasing");
     _mqttEntities.consommationAnnuelleECS.set("unit_of_measurement", "kWh");
-    _mqtt.registerEntity(*device, _mqttEntities.consommationAnnuelleECS, true);
+    declarerGaz(_mqttEntities.consommationAnnuelleECS);
 
     _mqttEntities.modeECS.id = "modeECS";
     _mqttEntities.modeECS.name = "Mode ECS";
@@ -141,7 +142,6 @@ void Chaudiere::begin(std::function<void(const String&)> modeEcsCommandCb) {
     _mqttEntities.modeECS.commandTopic = MqttTopic(MqttManager::compose({device->baseTopic, "chaudiere", "modeECS", "set"}), 0, true);
     _mqttEntities.modeECS.set("icon", "mdi:tune-variant");
     _mqttEntities.modeECS.set("entity_category", "config");
-    _mqttEntities.modeECS.setRaw("options", R"(["Max","Eco","Eco Horaires","Eco+", "Eco+ Horaires", "Stop"])");
     _mqtt.registerEntity(*device, _mqttEntities.modeECS, true);
 
     if (modeEcsCommandCb) {
@@ -158,11 +158,49 @@ void Chaudiere::begin(std::function<void(const String&)> modeEcsCommandCb) {
     _mqttEntities.pression.set("unit_of_measurement", "bar");
     _mqtt.registerEntity(*device, _mqttEntities.pression, true);
 
-    _device = device;
-    pac();
+    appliquerProfil();
+}
+
+// Noms et options qui dépendent de la machine. Les identifiants d'entité restent ceux de la chaudière
+// pour conserver l'historique de Home Assistant.
+void Chaudiere::nommer() {
+    _mqttEntities.etatChaudiere.name = _profilPac ? "État PAC" : "État chaudière";
+    _mqttEntities.anomalieChaudiere.name = _profilPac ? "Anomalie PAC" : "Anomalie chaudière";
+    // La PAC n'a pas de variantes « Horaires » du mode ECS.
+    _mqttEntities.modeECS.setRaw("options", _profilPac ? R"(["Max","Eco","Eco+","Stop"])"
+        : R"(["Max","Eco","Eco Horaires","Eco+", "Eco+ Horaires", "Stop"])");
+}
+
+// Entités propres au gaz (corps de chauffe, fumées, puissances, consommations) : sur PAC, leur découverte
+// est retirée pour que Home Assistant les supprime.
+void Chaudiere::declarerGaz(MqttEntity& entite) {
+    if (_profilPac) _mqtt.removeEntityDiscovery(*_device, entite);
+    else _mqtt.registerEntity(*_device, entite, true);
+}
+
+// L'identifiant peut n'être connu qu'après begin() (association, première réponse radio) : les entités
+// suivent alors la machine réellement présente.
+void Chaudiere::appliquerProfil() {
+    if (!_device) return;
+    if (_profilPac != estPac()) {
+        _profilPac = estPac();
+        info("[CHAUDIERE][MQTT] Entités adaptées à la %s.", BoilerIdentity::name(_cfg.boilerId()));
+        nommer();
+        _mqtt.registerEntity(*_device, _mqttEntities.etatChaudiere, true);
+        _mqtt.registerEntity(*_device, _mqttEntities.anomalieChaudiere, true);
+        _mqtt.registerEntity(*_device, _mqttEntities.modeECS, true);
+        for (MqttEntity* entite : {&_mqttEntities.tempCDC, &_mqttEntities.tempFumees,
+                                   &_mqttEntities.puissanceInstantaneeECS, &_mqttEntities.puissanceInstantaneeChauffage,
+                                   &_mqttEntities.consommationChauffage, &_mqttEntities.consommationECS,
+                                   &_mqttEntities.consommationAnnuelleChauffage, &_mqttEntities.consommationAnnuelleECS})
+            declarerGaz(*entite);
+    }
+    if (_profilPac && !_pac.active()) _pac.begin(*_device);
+    else if (!_profilPac && _pac.active()) _pac.arreter(*_device);
 }
 
 void Chaudiere::publishMqtt() {
+    appliquerProfil();
     _mqtt.publishState(_mqttEntities.etatChaudiere, getNomEtatChaudiere());
     _mqtt.publishState(_mqttEntities.anomalieChaudiere, !etatChaudiereConnu() ? "None" : getEtatChaudiere().anomalieDetecte() ? "ON" : "OFF");
 
@@ -174,14 +212,24 @@ void Chaudiere::publishMqtt() {
         _mqtt.publishState(_mqttEntities.tempECS, "None");
     }
     _mqtt.publishAvailability(_mqttEntities.tempECS, temperatureEcsDisponible);
+    if (!_cfg.useSondeExterieure() && !isnan(getTemperatureExterieure())) {
+        _mqtt.publishState(_mqttEntities.tempExterieure, getTemperatureExterieure());
+    }
+    if (!_profilPac) publierGaz();
+
+    publishModeEcs();
+
+    if (!isnan(getPression())) {
+        _mqtt.publishState(_mqttEntities.pression, getPression());
+    }
+}
+
+void Chaudiere::publierGaz() {
     if (!isnan(getTemperatureCDC())) {
         _mqtt.publishState(_mqttEntities.tempCDC, getTemperatureCDC());
     }
     if (!isnan(getTemperatureFumees())) {
         _mqtt.publishState(_mqttEntities.tempFumees, getTemperatureFumees());
-    }
-    if (!_cfg.useSondeExterieure() && !isnan(getTemperatureExterieure())) {
-        _mqtt.publishState(_mqttEntities.tempExterieure, getTemperatureExterieure());
     }
     if (!isnan(getPuissanceInstantaneeECS())) {
         _mqtt.publishState(_mqttEntities.puissanceInstantaneeECS, getPuissanceInstantaneeECS());
@@ -202,12 +250,6 @@ void Chaudiere::publishMqtt() {
         && _lastPubConsommationAnnuelleECS != getConsommationAnnuelleECS()
         && _mqtt.publishState(_mqttEntities.consommationAnnuelleECS, (float)getConsommationAnnuelleECS(), 0)) {
         _lastPubConsommationAnnuelleECS = getConsommationAnnuelleECS();
-    }
-
-    publishModeEcs();
-
-    if (!isnan(getPression())) {
-        _mqtt.publishState(_mqttEntities.pression, getPression());
     }
 }
 
@@ -344,9 +386,9 @@ bool Chaudiere::setModeECS(const String& modeECS) {
         setModeECS(MODE_ECS::ECO);
     } else if (modeECS.equalsIgnoreCase("Eco+")) {
         setModeECS(MODE_ECS::ECOPLUS);
-    } else if (modeECS.equalsIgnoreCase("Eco Horaires")) {
+    } else if (!estPac() && modeECS.equalsIgnoreCase("Eco Horaires")) {
         setModeECS(MODE_ECS::ECO_HORAIRES);
-    } else if (modeECS.equalsIgnoreCase("Eco+ Horaires")) {
+    } else if (!estPac() && modeECS.equalsIgnoreCase("Eco+ Horaires")) {
         setModeECS(MODE_ECS::ECOPLUS_HORAIRES);
     } else if (modeECS.equalsIgnoreCase("Stop")) {
         setModeECS(MODE_ECS::STOP);

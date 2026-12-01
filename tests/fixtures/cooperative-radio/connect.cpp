@@ -191,7 +191,8 @@ int main() {
         }
         assert(model._connect._readKind == Kind::None && !model._radio.busy());
         assert(model._zone1.ambient == 21.5f && model.boiler.heat == (pac ? -999 : 456));
-        assert(model.boiler.pacModel.blocs == (pac ? 5U : 0U));
+        // Sur PAC, le bloc Information alimente aussi PompeAChaleur (départ de la PAC en 0x7AC5).
+        assert(model.boiler.pacModel.blocs == (pac ? 6U : 0U));
         assert(model.boiler.statusKnown && model.boiler.boilerStatus == 0x29);
     }
 
@@ -221,7 +222,7 @@ int main() {
 
     // Réponse au-delà de la première fenêtre de 408 ms, sur la première ou
     // la dernière émission autorisée. Les services progressent et la lecture
-    // suivante utilise la bonne échelle de puissance pour les deux chaudières.
+    // suivante utilise la bonne échelle de puissance ; sur PAC, il n'y a pas de puissance.
     for (byte boiler : {0x80, 0x84}) {
         for (unsigned transmission : {1U, 5U}) {
             App delayedVersion;
@@ -247,7 +248,10 @@ int main() {
             put(power.data, 43, 30);
             m._radio.packets.push_back(power);
             delayedVersion.loop();
-            assert(m.boiler.powerEcs == 20.0f && m.boiler.powerHeat == 30.0f);
+            if (boiler == 0x84)
+                assert(m.boiler.powerEcs == -999 && m.boiler.powerHeat == -999 && m.boiler.pacModel.blocs == 1);
+            else
+                assert(m.boiler.powerEcs == 20.0f && m.boiler.powerHeat == 30.0f);
             assert(delayedVersion._ota.calls == clockMs / 10 &&
                    delayedVersion.portal.calls == delayedVersion._ota.calls &&
                    delayedVersion._mqtt.calls == delayedVersion._ota.calls);

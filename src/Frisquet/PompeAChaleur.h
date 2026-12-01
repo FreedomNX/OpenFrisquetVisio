@@ -9,7 +9,7 @@
 // (firmware 36.05.0111) en écoutant la box Connect et en les recoupant avec l'écran de la PAC et un
 // compteur électrique. Les blocs viennent des lectures de la box (mode passif) ou du module (mode actif) :
 // 0x7B70 x28 état et températures, 0x7B8C x28 horloge et compteurs du jour, 0x7BA8 x20 réglages,
-// 0x7AA8 x28 zone 1 vue par la PAC (lu seulement par le module).
+// 0x7AA8 x28 zone 1 vue par la PAC (lu seulement par le module), 0x7ABA x28 bloc Information du Connect.
 class PompeAChaleur {
 public:
     enum class Decodage : uint8_t { Dixiemes, Entier, OctetHaut, OctetBas, BitHaut, BitBas, Centiemes, ModeEcs };
@@ -29,6 +29,8 @@ public:
     PompeAChaleur(MqttManager& mqtt) : _mqtt(mqtt) {}
 
     void begin(MqttDevice& device);
+    // Identifiant corrigé en chaudière : retire les entités de Home Assistant et oublie les valeurs.
+    void arreter(MqttDevice& device);
     bool active() const { return _active; }
 
     // Mots lus à partir de `adresse` (octets de données de la réponse, poids fort d'abord).

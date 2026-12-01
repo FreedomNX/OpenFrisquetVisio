@@ -89,7 +89,9 @@ struct Chaudiere {
     void publishPression() {}
     struct Pac {
         unsigned blocs = 0;
-        void appliquer(uint16_t, const byte*, uint16_t) { ++blocs; }
+        uint16_t adresse = 0, mots = 0;
+        const byte* donnees = nullptr;
+        void appliquer(uint16_t a, const byte* d, uint16_t n) { ++blocs; adresse = a; donnees = d; mots = n; }
         bool mot(uint16_t, uint16_t&) const { return false; }
     } pacModel;
     Pac& pac() { return pacModel; }

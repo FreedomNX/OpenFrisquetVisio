@@ -31,6 +31,9 @@ const PompeAChaleur::Valeur VALEURS[] = {
     // 0x7AA8 : zone 1 vue par la PAC
     {"pacDemandeChauffeZ1", "Demande de chauffe Z1", 0x7AB3, D::BitHaut, 6, nullptr, "heat", nullptr, false},
     {"pacConsigneEauZ1", "Consigne d'eau Z1", 0x7ABD, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
+    // 0x7ABA : bloc Information du Connect (0x79F2 + 0xC8) ; là où la chaudière a son corps de chauffe, la PAC
+    // donne la température de l'eau à la sortie du condenseur.
+    {"pacTemperatureDepart", "Température départ PAC", 0x7AC5, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
 };
 constexpr size_t NB_VALEURS = sizeof(VALEURS) / sizeof(VALEURS[0]);
 constexpr uint16_t PAS_DE_SONDE = 0x04F6;
@@ -55,6 +58,13 @@ void PompeAChaleur::begin(MqttDevice& device) {
         if (v.diagnostic) e.set("entity_category", "diagnostic");
         _mqtt.registerEntity(device, e, true);
     }
+}
+
+void PompeAChaleur::arreter(MqttDevice& device) {
+    for (MqttEntity& e : _entites) _mqtt.removeEntityDiscovery(device, e);
+    _memoire.clear();
+    _publie.assign(_publie.size(), String());
+    _active = false;
 }
 
 bool PompeAChaleur::mot(uint16_t adresse, uint16_t& valeur) const {

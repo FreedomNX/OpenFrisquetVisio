@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "Frisquet/BoilerFirmware.h"
+#include "Frisquet/BoilerIdentity.h"
 using byte = uint8_t;
 constexpr int RADIOLIB_ERR_NONE = 0;
 constexpr uint8_t ID_CHAUDIERE = 0x80;
@@ -11,8 +12,14 @@ struct FrisquetRadio {
     struct RadioTrameHeader { byte bytes[6]; };
 
 };
+struct Config {
+    uint8_t boiler = 0x80;
+    uint8_t boilerId() const { return boiler; }
+};
 struct Connect {
     BoilerFirmware _boilerFirmware;
+    Config cfg;
+    Config& getConfig() { return cfg; }
     bool setVersionFirmware(const byte* response, size_t length);
 };
 
@@ -64,5 +71,8 @@ int main() {
     memcpy(oldResponse+7,oldVersion,4);
     assert(passive.setVersionFirmware(oldResponse,sizeof(oldResponse)));
     assert(passive._boilerFirmware.power(200)==20.0f);
+    // PAC : même lecture de version, sans puissances à interpréter.
+    Connect pac; pac.cfg.boiler=0x84;
+    assert(pac.setVersionFirmware(captured,sizeof(captured)) && pac._boilerFirmware.build==11);
     puts("OK: firmware BCD, threshold 19.02.0000, power scales, passive capture 19.02.0011, preserved known version and invalid/failed responses");
 }

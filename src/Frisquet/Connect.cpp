@@ -115,7 +115,8 @@ bool Connect::recevoirConfirmation(const FrisquetRadio::RadioTrameHeader& h, con
         || envoi.generationRadio != radio().operationGeneration()
         || !(envoi.messages[h.idMessage / 8] & (1U << (h.idMessage % 8)))
         || !zone.reconnaitreReglages(donnees + 1, taille - 1)) return false;
-    info("[CONNECT] Zone %d : commande confirmée par la chaudière.", zone.getNumeroZone());
+    info("[CONNECT] Zone %d : commande confirmée par la %s.", zone.getNumeroZone(),
+         BoilerIdentity::name(getConfig().boilerId()));
     return true;
 }
 
@@ -127,10 +128,12 @@ bool Connect::setVersionFirmware(const byte* response, size_t length) {
 
     // Une lecture quotidienne invalide ne remplace pas une version déjà connue.
     _boilerFirmware = version;
-    info("[CONNECT] Firmware chaudière %02u.%02u.%04u : puissances %s.",
+    // Les puissances instantanées n'existent que sur chaudière.
+    const bool pac = BoilerIdentity::heatPump(getConfig().boilerId());
+    info("[CONNECT] Firmware %s %02u.%02u.%04u%s%s.", BoilerIdentity::name(getConfig().boilerId()),
          static_cast<unsigned>(_boilerFirmware.major), static_cast<unsigned>(_boilerFirmware.minor),
-         static_cast<unsigned>(_boilerFirmware.build),
-         _boilerFirmware.directPower() ? "en kW directs" : "divisées par 10");
+         static_cast<unsigned>(_boilerFirmware.build), pac ? "" : " : puissances ",
+         pac ? "" : _boilerFirmware.directPower() ? "en kW directs" : "divisées par 10");
     return true;
 }
 
@@ -198,6 +201,13 @@ bool Connect::applyInformation(const byte* data, size_t length, const uint32_t* 
         setTemperatureExterieure(buff.temperatureExterieure.toFloat());
     }
     setTemperatureECS(buff.temperatureECS.toFloat());
+    if (BoilerIdentity::heatPump(getConfig().boilerId())) {
+        // PAC : à la place du corps de chauffe, le départ de la PAC (0x7AC5), décodé par PompeAChaleur.
+        // Fumées, puissances et mode de fonctionnement sans signification ; pression fausse (la vraie est
+        // en 0x7BAE).
+        _chaudiere.pac().appliquer(0x79F2 + getConfig().boilerMemoryOffset(), data + prefix, buff.longueurDonnees / 2);
+        return true;
+    }
     setTemperatureCDC(buff.temperatureCDC.toFloat());
     _chaudiere.setTemperatureFumees(buff.temperatureFumees.toFloat()/2);
     _chaudiere.setPuissanceInstantaneeECS(_boilerFirmware.power(
@@ -450,8 +460,8 @@ bool Connect::envoyerModeECS() {
 bool Connect::handlePassiveReadResponse(uint16_t adresseMemoire, const byte* buff, size_t length) {
     // PAC : blocs lus par la box Connect (0x7B70, 0x7B8C, 0x7BA8, 0x7BC4).
     const size_t prefixe = sizeof(FrisquetRadio::RadioTrameHeader) + 1;
-    if (BoilerIdentity::heatPump(getConfig().boilerId()) && length > prefixe
-        && adresseMemoire >= 0x7B70 && adresseMemoire < 0x7BFC) {
+    const bool pac = BoilerIdentity::heatPump(getConfig().boilerId());
+    if (pac && length > prefixe && adresseMemoire >= 0x7B70 && adresseMemoire < 0x7BFC) {
         return applyPac(adresseMemoire, buff, length, buff[prefixe - 1] / 2);
     }
     if (adresseMemoire == 0xA02E) {
@@ -470,6 +480,11 @@ bool Connect::handlePassiveReadResponse(uint16_t adresseMemoire, const byte* buf
     auto addrIsInformations2 = adresseMemoire == addrInformations2 || adresseMemoire == (addrInformations2 + 0x00C8);
     auto addrIsConsommation = adresseMemoire == addrConsommation || adresseMemoire == (addrConsommation + 0x00C8);
     auto addrIsDate = adresseMemoire == addrDate;
+
+    // Pas de consommations sur une PAC : 0x7AE0 contient autre chose, 0xA063 et 0xA07B n'ont pas de sens.
+    if (pac && (addrIsConsommation || adresseMemoire == addrConsommationAnnuelle || adresseMemoire == 0xA07B)) {
+        return false;
+    }
 
     if (adresseMemoire == 0x7541) {
         return setVersionFirmware(buff, length);
@@ -523,6 +538,8 @@ bool Connect::handlePassiveReadResponse(uint16_t adresseMemoire, const byte* buf
         if(resp.temperatureExterieure.toFloat() != 129) {
             setTemperatureExterieure(resp.temperatureExterieure.toFloat());
         }
+        // PAC : 0x7AA8, zone 1 vue par la PAC.
+        if (pac) _chaudiere.pac().appliquer(adresseMemoire, buff + prefixLength, resp.longueurDonnees / 2);
         // Les mesures suivantes ne sont pas couvertes par cette lecture.
 
         _lastRecuperationTemperatures = millis();
@@ -564,17 +581,22 @@ bool Connect::handlePassiveReadResponse(uint16_t adresseMemoire, const byte* buf
             || resp.longueurDonnees > length - prefixLength) return false;
 
         setTemperatureECS(resp.temperatureECS.toFloat());
-        setTemperatureCDC(resp.temperatureCDC.toFloat());
         getZone1().setTemperatureDepart(resp.temperatureDepartZ1.toFloat());
         getZone2().setTemperatureDepart(resp.temperatureDepartZ2.toFloat());
         getZone3().setTemperatureDepart(resp.temperatureDepartZ3.toFloat());
-        _chaudiere.setTemperatureFumees(resp.temperatureFumees.toFloat() / 2);
-        _chaudiere.setPuissanceInstantaneeECS(_boilerFirmware.power(
-            uint16_t(resp.puissanceInstantaneeECS.bytes[0]) << 8 | resp.puissanceInstantaneeECS.bytes[1]));
-        _chaudiere.setPuissanceInstantaneeChauffage(_boilerFirmware.power(
-            uint16_t(resp.puissanceInstantaneeChauffage.bytes[0]) << 8 | resp.puissanceInstantaneeChauffage.bytes[1]));
-        setPression(resp.pression.toFloat());
-        _chaudiere.setModeFonctionnement(resp.modeFonctionnement.toUInt16());
+        if (pac) {
+            // Comme applyInformation : départ de la PAC par PompeAChaleur, le reste sans signification.
+            _chaudiere.pac().appliquer(adresseMemoire, buff + prefixLength, resp.longueurDonnees / 2);
+        } else {
+            setTemperatureCDC(resp.temperatureCDC.toFloat());
+            _chaudiere.setTemperatureFumees(resp.temperatureFumees.toFloat() / 2);
+            _chaudiere.setPuissanceInstantaneeECS(_boilerFirmware.power(
+                uint16_t(resp.puissanceInstantaneeECS.bytes[0]) << 8 | resp.puissanceInstantaneeECS.bytes[1]));
+            _chaudiere.setPuissanceInstantaneeChauffage(_boilerFirmware.power(
+                uint16_t(resp.puissanceInstantaneeChauffage.bytes[0]) << 8 | resp.puissanceInstantaneeChauffage.bytes[1]));
+            setPression(resp.pression.toFloat());
+            _chaudiere.setModeFonctionnement(resp.modeFonctionnement.toUInt16());
+        }
 
         _lastRecuperationTemperatures = millis();
         publishMqtt();
@@ -742,7 +764,8 @@ bool Connect::onReceive(byte* donnees, size_t length) {
                     zone.saveConfig();
                     zone.publishMqtt();
                 } else {
-                    info("[CONNECT] Zone %d : commande confirmée par la relecture A154 de la chaudière.", zone.getNumeroZone());
+                    info("[CONNECT] Zone %d : commande confirmée par la relecture A154 de la %s.", zone.getNumeroZone(),
+                         BoilerIdentity::name(getConfig().boilerId()));
                 }
             }
 
@@ -843,7 +866,9 @@ void Connect::startReads(ReadKind first, ReadKind last) {
     switch (first) {
         case ReadKind::Firmware: info("[CONNECT] Récupération initiale des informations..."); break;
         case ReadKind::Information: info("[CONNECT] Récupération des températures..."); break;
-        case ReadKind::Status: info("[CONNECT] Récupération du statut chaudière..."); break;
+        case ReadKind::Status:
+            info("[CONNECT] Récupération du statut %s...", BoilerIdentity::name(getConfig().boilerId()));
+            break;
         case ReadKind::Consumption: info("[CONNECT] Récupération des consommations..."); break;
         case ReadKind::Ecs: info("[CONNECT] Récupération du mode ECS..."); break;
         case ReadKind::PacEtat:
@@ -982,14 +1007,17 @@ void Connect::completeRead(bool success, int16_t result) {
     } else {
         switch (_readKind) {
             case ReadKind::Firmware:
-                error("[CONNECT] Version chaudière indisponible ou invalide (code=%d) : puissances divisées par 10.", result);
+                error("[CONNECT] Version %s indisponible ou invalide (code=%d)%s.",
+                      BoilerIdentity::name(getConfig().boilerId()), result,
+                      BoilerIdentity::heatPump(getConfig().boilerId()) ? "" : " : puissances divisées par 10");
                 break;
             case ReadKind::Information:
                 error(initial ? "[CONNECT] Échec de la récupération initiale des températures."
                     : "[CONNECT] Échec de la récupération des températures.");
                 break;
             case ReadKind::Status:
-                error("[CONNECT] Statut chaudière A02E indisponible ; état précédent conservé.");
+                error("[CONNECT] Statut %s A02E indisponible ; état précédent conservé.",
+                      BoilerIdentity::name(getConfig().boilerId()));
                 break;
             case ReadKind::Consumption:
                 error(initial ? "[CONNECT] Échec de la récupération initiale des consommations."

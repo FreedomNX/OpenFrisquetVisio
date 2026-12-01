@@ -406,6 +406,28 @@ void verifierProfilPac() {
         assert(!publications.count("frisquet/chaudiere/pression"));
         for (const char* id : ENTITES_GAZ) assert(!publications.count(String("frisquet/chaudiere/") + id));
 
+        // Réponse passive dont la taille ne correspond pas à la demande (réponse mal associée) : ignorée.
+        auto lecturePac = [&](byte id, uint16_t adresse, byte octets) {
+            Trame demande = {0x84, 0x7E, 0xAC, id, 1, 3, byte(adresse >> 8), byte(adresse), 0, 0x1C};
+            reception = {0x7E, 0x84, 0xAC, id, 0x81, 3, octets};
+            reception.resize(7 + octets, 0);
+            if (adresse == 0x7B70) reception[7] = 0x03;  // compresseur et circulateur
+            return banc.connect.onReceive(demande.data(), demande.size());
+        };
+        assert(!lecturePac(0x53, 0x7B70, 40));
+        assert(!publications.count("frisquet/pac/pacCompresseur"));
+        // La bonne taille est décodée.
+        assert(lecturePac(0x54, 0x7B70, 56));
+        assert(publications.at("frisquet/pac/pacCompresseur") == "ON");
+        // Broker redémarré sans persistance : à la reconnexion, toutes les valeurs connues sont republiées,
+        // même celles d'un autre bloc que celui reçu.
+        courtierDisponible = false;
+        assert(lecturePac(0x55, 0x7B70, 56));
+        courtierDisponible = true;
+        publications.clear();
+        assert(lecturePac(0x56, 0x7B8C, 56));
+        assert(publications.at("frisquet/pac/pacCompresseur") == "ON");
+
         // Pas de consommation : 0x7AE0 contient autre chose, 0xA063 n'a pas de sens.
         requete = {0x84, 0x7E, 0xAC, 0x52, 1, 3, 0x7A, 0xE0, 0, 0x1C};
         reception = {0x7E, 0x84, 0xAC, 0x52, 0x81, 3, 56};

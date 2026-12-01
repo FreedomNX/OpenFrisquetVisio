@@ -43,6 +43,7 @@ public:
 private:
     MqttManager& _mqtt;
     bool _active = false;
+    bool _mqttConnecte = false;
     std::map<uint16_t, uint16_t> _memoire;
     // Dimensionnés une fois dans begin() : MqttDevice garde l'adresse de chaque entité.
     std::vector<MqttEntity> _entites;

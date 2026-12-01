@@ -197,7 +197,8 @@ bool Connect::applyInformation(const byte* data, size_t length, const uint32_t* 
     getZone3().setTemperatureConsigneDepart(buff.temperatureConsigneDepartZ3.toFloat());
 
 
-    if(buff.temperatureExterieure.toFloat() != 129) {
+    // Sur PAC, l'extérieure vient de 0x7BA7 (lu aussi en Connect passif) : une seule source.
+    if(buff.temperatureExterieure.toFloat() != 129 && !BoilerIdentity::heatPump(getConfig().boilerId())) {
         setTemperatureExterieure(buff.temperatureExterieure.toFloat());
     }
     setTemperatureECS(buff.temperatureECS.toFloat());
@@ -451,6 +452,11 @@ bool Connect::envoyerModeECS() {
     } payload;
     
     payload.modeECS = encodeModeECSForSend();
+    if (BoilerIdentity::heatPump(getConfig().boilerId()) && payload.modeECS == 0) {
+        // Mode sans équivalent sur PAC (« Horaires », inconnu) : ne rien écrire en 0xA0FC.
+        error("[CONNECT] Mode ECS sans équivalent sur PAC, envoi annulé.");
+        return false;
+    }
     info("[CONNECT] modeECS envoyé=0x%02X (mode=0x%02X, bits trame=0x%02X)", payload.modeECS, (uint8_t)getModeECS(), _modeECSFrameBits);
     
     byte buff[RADIOLIB_SX126X_MAX_PACKET_LENGTH];
@@ -748,6 +754,10 @@ bool Connect::onReceive(byte* donnees, size_t length) {
             saveConfig();
 
             debug("[CONNECT] Réception réponse passive lecture adresse 0x%04X", requete.adresseMemoire.toUInt16());
+            // PAC : une réponse dont la taille ne correspond pas à la demande est ignorée (réponse mal
+            // associée), pour ne pas fausser les compteurs du jour.
+            if (BoilerIdentity::heatPump(getConfig().boilerId())
+                && buffRx[sizeof(header)] != 2 * requete.tailleMemoire.toUInt16()) return false;
             return handlePassiveReadResponse(requete.adresseMemoire.toUInt16(), buffRx, lengthRx);
         }
         return false;

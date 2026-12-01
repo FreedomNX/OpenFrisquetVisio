@@ -39,6 +39,9 @@ for handler in ("void Portal::handleStatus(", "void Portal::handleGetConfig("):
 render = extract(screen, "void LocalScreen::render(")
 pac_page = extract(render, "if (boiler.estPac()) {")
 assert '"PAC - RX ancien" : "PAC"' in pac_page and "Chaudiere" not in pac_page and "Puiss" not in pac_page
+# Le tampon est une valeur de la PAC, pas le départ d'une zone ; le ballon est la température ECS commune.
+assert 'pacTemperature(pac, "pacTemperatureTampon")' in pac_page and "getZone1" not in pac_page
+assert '"Ballon ECS " + number(boiler.getTemperatureECS())' in pac_page
 helpers = screen[screen.index("// Valeur `id` de l'objet JSON de la PAC"):screen.index("void line(")]
 
 program = r'''
@@ -57,12 +60,15 @@ struct String : std::string {
 ''' + helpers + r'''
 int main() {
     const String json = "{\"pacCompresseur\":true,\"pacModeEcs\":\"Eco\",\"pacTemperatureTampon\":34.5,"
-                        "\"pacTemperatureBallonEcs\":null,\"pacFrequenceCompresseur\":48,\"pacConsigneEauZ1\":-2.0}";
+                        "\"pacConsigneTampon\":null,\"pacFrequenceCompresseur\":48,\"pacConsigneDepart\":-2.0}";
     assert(pacValeur(json, "pacCompresseur") == "true");
     assert(pacValeur(json, "pacFrequenceCompresseur") == "48");
     assert(pacValeur(json, "pacModeEcs") == "\"Eco\"");
     assert(pacValeur(json, "pacInconnue") == "");
-    assert(pacValeur(json, "pacConsigneEauZ1") == "-2.0");
+    assert(pacTemperature(json, "pacTemperatureTampon") == "34.5 C");
+    assert(pacTemperature(json, "pacConsigneTampon") == "--");
+    assert(pacTemperature(json, "pacConsigneDepart") == "-2.0 C");
+    assert(pacTemperature(json, "pacInconnue") == "--");
     assert(pacValeur("{}", "pacCompresseur") == "");
     // "pacCompresseur" ne doit pas trouver "pacFrequenceCompresseur".
     assert(pacValeur("{\"pacFrequenceCompresseur\":48}", "pacCompresseur") == "");

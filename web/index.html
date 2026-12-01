@@ -79,7 +79,7 @@
       </div>
       <div class="panel boiler-state"><div class="state-line"><div class="state-icon" data-pac="🌀">🔥</div><div><div class="state-caption" data-pac="État de la PAC">État de la chaudière</div><div class="state-value skeleton" id="boilerState">Chargement…</div></div></div>
         <div class="status-row"><span class="status" id="boilerAnomaly">Anomalie…</span><span class="status" id="hotWaterMode">ECS…</span></div>
-        <div class="status-row" data-machine="pac" hidden><span class="status" id="pacCompresseur">Compresseur…</span><span class="status" id="pacCirculateur">Circulateur…</span><span class="status" id="pacEcsEnCours">Production ECS…</span><span class="status" id="pacDemandeChauffeZ1">Demande Z1…</span></div>
+        <div class="status-row" data-machine="pac" hidden><span class="status" id="pacCompresseur">Compresseur…</span><span class="status" id="pacCirculateur">Circulateur…</span><span class="status" id="pacEcsEnCours">Production ECS…</span></div>
       </div>
     </section>
 
@@ -97,10 +97,9 @@
     <section class="metrics" data-machine="pac" hidden>
       <article class="metric"><div class="metric-icon">🏡</div><div class="metric-label">Température extérieure</div><div class="metric-value skeleton" id="pacOutdoorTemp">—</div><div class="metric-note" id="pacOutdoorSource">PAC</div></article>
       <article class="metric"><div class="metric-icon">📈</div><div class="metric-label">Extérieure moyenne</div><div class="metric-value skeleton" id="pacTemperatureExterieureMoyenne">—</div><div class="metric-note">Moyenne calculée par la PAC</div></article>
-      <article class="metric"><div class="metric-icon">🛢️</div><div class="metric-label">Ballon tampon (départ Z1)</div><div class="metric-value skeleton" id="pacTemperatureTampon">—</div><div class="metric-note" id="pacConsigneTampon">Consigne : —</div></article>
+      <article class="metric"><div class="metric-icon">🛢️</div><div class="metric-label">Ballon tampon</div><div class="metric-value skeleton" id="pacTemperatureTampon">—</div><div class="metric-note" id="pacConsigneTampon">Consigne : —</div></article>
       <article class="metric"><div class="metric-icon">🚿</div><div class="metric-label">Ballon ECS</div><div class="metric-value skeleton" id="pacTemperatureBallonEcs">—</div><div class="metric-note" id="pacModeEcs">Mode ECS appliqué : —</div></article>
-      <article class="metric"><div class="metric-icon">🎯</div><div class="metric-label">Consigne de départ</div><div class="metric-value skeleton" id="pacConsigneDepart">—</div><div class="metric-note">Calculée par la PAC</div></article>
-      <article class="metric"><div class="metric-icon">↕️</div><div class="metric-label">Départ mini / maxi Z1</div><div class="metric-value skeleton" id="pacDepartsZ1">—</div><div class="metric-note">Réglages de la zone 1</div></article>
+      <article class="metric"><div class="metric-icon">🎯</div><div class="metric-label">Consigne de départ PAC</div><div class="metric-value skeleton" id="pacConsigneDepart">—</div><div class="metric-note" id="pacTemperatureDepart">Départ PAC : —</div></article>
       <article class="metric"><div class="metric-icon">💧</div><div class="metric-label">Pression</div><div class="metric-value skeleton" id="pacPression">—</div><div class="metric-note">Circuit de chauffage</div></article>
     </section>
     <div data-machine="pac" hidden>
@@ -176,10 +175,16 @@
     function setText(selector, text){const element=$(selector);if(!element)return;element.textContent=text;element.classList.remove("skeleton")}
     function setStatus(selector,text,tone){const element=$(selector);if(!element)return;element.textContent=text;element.className="status "+(tone||"")}
     function formatUptime(seconds){const total=Math.max(0,Number(seconds||0));const days=Math.floor(total/86400);const hours=Math.floor((total%86400)/3600);const minutes=Math.floor((total%3600)/60);return(days?days+" j ":"")+hours+" h "+String(minutes).padStart(2,"0")}
-    function renderZones(zones){
+    // Sur PAC, ce qu'elle fournit pour la zone (pacDemandeChauffeZ1, pacDepartMiniZ1…), seulement si c'est connu.
+    function valeursPacZone(zone,mesures){
+      const demande=mesures["pacDemandeChauffeZ"+zone.id],mini=mesures["pacDepartMiniZ"+zone.id],maxi=mesures["pacDepartMaxiZ"+zone.id];
+      return (demande==null?"":`<div class="zone-value"><span>Demande de chauffe</span><strong>${demande?"Oui":"Non"}</strong></div>`)
+        +(mini==null&&maxi==null?"":`<div class="zone-value"><span>Départ mini / maxi</span><strong>${paire(mini,maxi,"°C")}</strong></div>`);
+    }
+    function renderZones(zones,mesuresPac=null){
       const container=$("#zones");const enabled=(zones||[]).filter(zone=>zone.enabled);
       if(!enabled.length){container.innerHTML='<div class="empty">Aucune zone de chauffage n’est activée.</div>';return}
-      container.innerHTML=enabled.map(zone=>`<article class="zone"><div class="zone-head"><div class="zone-title"><span>🛋️</span><h3>Zone ${zone.id}</h3></div><span class="mode">${zone.mode||"Inconnu"}${zone.boost&&zone.mode!=="Boost"?" · Boost":""}</span></div><div class="zone-values"><div class="zone-value"><span>Ambiance</span><strong>${value(zone.ambientTemperature,"°C")}</strong></div><div class="zone-value"><span>Consigne</span><strong>${value(zone.setpointTemperature,"°C")}</strong></div><div class="zone-value"><span>Départ</span><strong>${value(zone.flowTemperature,"°C")}</strong></div><div class="zone-value"><span>Consigne départ</span><strong>${value(zone.flowSetpointTemperature,"°C")}</strong></div></div><div class="zone-source">Source : ${zone.source||"inconnue"}</div><suivi-commande-zone data-zone="${zone.id}"></suivi-commande-zone></article>`).join("")
+      container.innerHTML=enabled.map(zone=>`<article class="zone"><div class="zone-head"><div class="zone-title"><span>🛋️</span><h3>Zone ${zone.id}</h3></div><span class="mode">${zone.mode||"Inconnu"}${zone.boost&&zone.mode!=="Boost"?" · Boost":""}</span></div><div class="zone-values"><div class="zone-value"><span>Ambiance</span><strong>${value(zone.ambientTemperature,"°C")}</strong></div><div class="zone-value"><span>Consigne</span><strong>${value(zone.setpointTemperature,"°C")}</strong></div><div class="zone-value"><span>Départ</span><strong>${value(zone.flowTemperature,"°C")}</strong></div><div class="zone-value"><span>Consigne départ</span><strong>${value(zone.flowSetpointTemperature,"°C")}</strong></div>${mesuresPac?valeursPacZone(zone,mesuresPac):""}</div><div class="zone-source">Source : ${zone.source||"inconnue"}</div><suivi-commande-zone data-zone="${zone.id}"></suivi-commande-zone></article>`).join("")
       for(const carte of container.querySelectorAll?.("suivi-commande-zone") || []) {
         const zone=enabled.find(item=>String(item.id)===carte.dataset.zone);
         if(zone?.commande) carte.afficher(zone.commande, async () => {
@@ -212,19 +217,18 @@
     function pastille(selector,actif,enMarche,arret,attente){setStatus(selector,actif==null?attente:actif?enMarche:arret,actif?"ok":"")}
     const paire=(chauffage,ecs,unit)=>chauffage==null&&ecs==null?"—":integer(chauffage,unit)+" / "+integer(ecs,unit);
     const somme=(a,b)=>a==null&&b==null?null:(a??0)+(b??0);
-    function renderHeatPump(mesures,boiler,probe,zone1={}){
+    function renderHeatPump(mesures,boiler,probe){
       pastille("#pacCompresseur",mesures.pacCompresseur,"Compresseur en marche","Compresseur à l’arrêt","Compresseur · en attente");
       pastille("#pacCirculateur",mesures.pacCirculateur,"Circulateur en marche","Circulateur à l’arrêt","Circulateur · en attente");
       pastille("#pacEcsEnCours",mesures.pacEcsEnCours,"Production ECS en cours","Pas de production ECS","Production ECS · en attente");
-      pastille("#pacDemandeChauffeZ1",mesures.pacDemandeChauffeZ1,"Demande de chauffe Z1","Pas de demande de chauffe Z1","Demande Z1 · en attente");
       const sonde=probe.enabled&&probe.temperature!=null;
       setText("#pacOutdoorTemp",value(sonde?probe.temperature:boiler.outdoorTemperature,"°C"));setText("#pacOutdoorSource",sonde?"Sonde extérieure":"PAC");
       setText("#pacTemperatureExterieureMoyenne",value(mesures.pacTemperatureExterieureMoyenne,"°C"));
-      // Sur PAC, le départ de la zone 1 est l'eau du tampon et sa consigne la loi d'eau.
-      setText("#pacTemperatureTampon",value(zone1.flowTemperature,"°C"));setText("#pacConsigneTampon","Consigne : "+value(zone1.flowSetpointTemperature,"°C"));
+      setText("#pacTemperatureTampon",value(mesures.pacTemperatureTampon,"°C"));setText("#pacConsigneTampon","Consigne : "+value(mesures.pacConsigneTampon,"°C"));
+      // Un seul ballon ECS par PAC : sa température est la température ECS commune.
       setText("#pacTemperatureBallonEcs",value(boiler.hotWaterTemperature,"°C"));setText("#pacModeEcs","Mode ECS appliqué : "+(mesures.pacModeEcs||"—"));
-      setText("#pacConsigneDepart",value(mesures.pacConsigneDepart,"°C"));
-      setText("#pacDepartsZ1",paire(mesures.pacDepartMiniZ1,mesures.pacDepartMaxiZ1,"°C"));setText("#pacPression",value(boiler.pressure,"bar",2));
+      setText("#pacConsigneDepart",value(mesures.pacConsigneDepart,"°C"));setText("#pacTemperatureDepart","Départ PAC : "+value(mesures.pacTemperatureDepart,"°C"));
+      setText("#pacPression",value(boiler.pressure,"bar",2));
       setText("#pacFrequenceCompresseur",integer(mesures.pacFrequenceCompresseur,"Hz"));setText("#pacCourant",integer(mesures.pacCourant,"A"));setText("#pacDebitCondenseur",integer(mesures.pacDebitCondenseur,"L/h"));
       setText("#pacChaleurJour",paire(mesures.pacChaleurChauffageJour,mesures.pacChaleurEcsJour,"kWh"));setText("#pacElectriciteJour",paire(mesures.pacElectriciteChauffageJour,mesures.pacElectriciteEcsJour,"kWh"));
       const chaleur=somme(mesures.pacChaleurChauffageJour,mesures.pacChaleurEcsJour),electricite=somme(mesures.pacElectriciteChauffageJour,mesures.pacElectriciteEcsJour);
@@ -241,7 +245,7 @@
       setStatus("#wifiStatus",network.wifiConnected?`Wi‑Fi · ${network.ssid||network.ip||"connecté"}`:"Wi‑Fi déconnecté",network.wifiConnected?"ok":"bad");
       setStatus("#mqttStatus",network.mqttConnected?"MQTT connecté":"MQTT déconnecté",network.mqttConnected?"ok":"warn");setStatus("#uptimeStatus","Actif depuis "+formatUptime(data.uptimeSec),"ok");
       setText("#boilerState",boiler.enabled?(boiler.state||"Inconnu"):"Non configurée");setStatus("#boilerAnomaly",boiler.anomaly==null?"Anomalie · en attente de données":boiler.anomaly?"Anomalie détectée":"Aucune anomalie",boiler.anomaly==null?"":boiler.anomaly?"bad":"ok");setStatus("#hotWaterMode","ECS · "+(boiler.hotWaterMode||"Inconnu"),boiler.hotWaterMode==="Stop"?"warn":"ok");
-      if(pac)renderHeatPump(data.heatPumpValues||{},boiler,probe,(data.zones||[]).find(zone=>zone.id===1)||{});
+      if(pac)renderHeatPump(data.heatPumpValues||{},boiler,probe);
       else{
         renderMonthlyConsumption(boiler.monthlyConsumption);
         renderMonthlyConsumption(boiler.previousYearConsumption,"previousYearConsumption");
@@ -254,7 +258,7 @@
         setText("#gasPeriod","Chauffage / ECS · "+dateGaz);
         const heatingGas=integer(boiler.heatingConsumption,"kWh"),hotWaterGas=integer(boiler.hotWaterConsumption,"kWh");setText("#gasConsumption",heatingGas==="—"&&hotWaterGas==="—"?"—":heatingGas+" / "+hotWaterGas);
       }
-      renderZones(data.zones);$("#lastUpdate").textContent="Mis à jour à "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})
+      renderZones(data.zones,pac?data.heatPumpValues||{}:null);$("#lastUpdate").textContent="Mis à jour à "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})
     }
     let dailyMonth="",dailyController=null;
     function renderDailyConsumption(data){

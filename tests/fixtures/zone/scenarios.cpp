@@ -251,6 +251,15 @@ void verifierStatutChaudiereConnect() {
                     if (adresse == 0xA02E) {assert(octets == 2); reception[7] = etat; reception[8] = 6;}
                     if (adresse == 0xA0FC) reception[8] = 8;
                     if (adresse == 0x7B8C && octets == 56) {reception[7 + 2 * 0x1B] = 0x00; reception[8 + 2 * 0x1B] = 0x59;}
+                    if (adresse == 0x7ABA && octets == 56) {
+                        // Bloc Information de la PAC : consignes de départ Z1-Z3 (0x7ABD-0x7ABF) 22,5 / 27,0 / 24,5,
+                        // départs Z1-Z3 (0x7AC6-0x7AC8) 24,0 / 26,0 / 25,0 °C, propres à chaque zone.
+                        const uint16_t zones[6] = {0x00E1, 0x010E, 0x00F5, 0x00F0, 0x0104, 0x00FA};
+                        for (unsigned k = 0; k < 6; ++k) {
+                            const unsigned i = k < 3 ? 3 + k : 12 + k - 3;
+                            reception[7 + 2 * i] = zones[k] >> 8; reception[8 + 2 * i] = zones[k] & 0xFF;
+                        }
+                    }
                     if (adresse == 0x7B70 && octets == 56) {
                         // Bloc relevé sur une TEAMAO 4 SWELL, compresseur en marche (01/12/2026 10:47).
                         const uint16_t mots[28] = {0x0302, 0x0040, 0x0080, 0x0000, 0x03D2, 0x00EA, 0x04F6,
@@ -277,10 +286,16 @@ void verifierStatutChaudiereConnect() {
             assert(publications.at("frisquet/pac/pacEcsEnCours") == "OFF");
             assert(publications.at("frisquet/pac/pacModeEcs") == "Stop");
             assert(publications.at("frisquet/pac/pacDebitCondenseur") == "978");
-            // Tampon, loi d'eau et ballon portés par les entités communes, aussi en passif.
-            assert(!publications.count("frisquet/pac/pacTemperatureTampon"));
-            assert(banc.z1.getTemperatureDepart() == 23.4f && banc.z1.getTemperatureConsigneDepart() == 23.1f);
+            // Le tampon et sa consigne sont communs à la PAC ; chaque zone garde son départ et sa consigne de
+            // départ (bloc Information). Le ballon (0x7B79) donne la température ECS commune.
+            assert(publications.at("frisquet/pac/pacTemperatureTampon") == "23.4");
+            assert(publications.at("frisquet/pac/pacConsigneTampon") == "23.1");
+            assert(banc.z1.getTemperatureDepart() == 24.0f && banc.z1.getTemperatureConsigneDepart() == 22.5f);
+            assert(banc.z2.getTemperatureDepart() == 26.0f && banc.z2.getTemperatureConsigneDepart() == 27.0f);
+            assert(banc.z3.getTemperatureDepart() == 25.0f && banc.z3.getTemperatureConsigneDepart() == 24.5f);
             assert(banc.chaudiere.getTemperatureECS() == 52.5f);
+            assert(!publications.count("frisquet/pac/pacTemperatureBallonEcs"));
+            assert(!publications.count("frisquet/pac/pacConsigneEauZ1"));
             // Extérieure vue par la PAC (0x7BA7, bloc 0x7B8C) : 8,9 °C.
             assert(banc.chaudiere.getTemperatureExterieure() == 8.9f);
             assert(publications.at("frisquet/pac/pacFrequenceCompresseur") == "30");
@@ -289,6 +304,8 @@ void verifierStatutChaudiereConnect() {
             assert(json.find("\"pacCompresseur\":true") != std::string::npos);
             assert(json.find("\"pacModeEcs\":\"Stop\"") != std::string::npos);
             assert(json.find("\"pacDebitCondenseur\":978") != std::string::npos);
+            assert(json.find("\"pacTemperatureTampon\":23.4") != std::string::npos);
+            assert(json.find("\"pacConsigneTampon\":23.1") != std::string::npos);
             assert(banc.chaudiere.estPac());
             // État 0x29 (fonctionnement) et compresseur en marche dans 0x7B70.
             assert(publications.at("frisquet/chaudiere/etatChaudiere") == "Chauffage");
@@ -339,6 +356,13 @@ void verifierEntitesMachine(bool pac) {
     // Entités de la PAC : jamais déclarées sur chaudière, retirées si l'identifiant redevient 0x80.
     const auto depart = publications.find(configuration("sensor", "pacTemperatureDepart"));
     assert(pac ? !depart->second.empty() : depart == publications.end() || depart->second.empty());
+    // Tampon et sa consigne déclarés ; anciennes entités en double retirées.
+    if (pac) {
+        assert(!publications.at(configuration("sensor", "pacTemperatureTampon")).empty());
+        assert(!publications.at(configuration("sensor", "pacConsigneTampon")).empty());
+        assert(publications.at(configuration("sensor", "pacTemperatureBallonEcs")).empty());
+        assert(publications.at(configuration("sensor", "pacConsigneEauZ1")).empty());
+    }
     assert(lireJson(publications.at(configuration("sensor", "etatChaudiere")))["name"]
         == (pac ? "État PAC" : "État chaudière"));
     assert(lireJson(publications.at(configuration("binary_sensor", "anomalieChaudiere")))["name"]

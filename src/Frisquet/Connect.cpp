@@ -237,14 +237,9 @@ bool Connect::applyPac(uint16_t address, const byte* data, size_t length, uint16
     // L'état affiché sur PAC dépend aussi des bits de 0x7B70 (compresseur, production ECS).
     if (address == 0x7B70) {
         _chaudiere.publishEtat();
-        // Sur PAC, le départ de la zone 1 est l'eau du tampon (0x7B75), sa consigne la loi d'eau (0x7B77),
-        // et la température ECS celle du ballon (0x7B79) : aussi en Connect passif.
-        uint16_t tampon, consigne, ballon;
-        if (pac.mot(0x7B75, tampon) && pac.mot(0x7B77, consigne)) {
-            getZone1().setTemperatureDepart(temperaturePac(tampon));
-            getZone1().setTemperatureConsigneDepart(temperaturePac(consigne));
-            getZone1().publishMqtt();
-        }
+        // Un seul ballon ECS par PAC (0x7B79) : il donne la température ECS, aussi en Connect passif. Le tampon
+        // (0x7B75) et sa consigne (0x7B77) sont communs aux zones, dont les départs viennent du bloc Information.
+        uint16_t ballon;
         if (pac.mot(0x7B79, ballon)) {
             setTemperatureECS(temperaturePac(ballon));
             _chaudiere.publishMqtt();

@@ -27,17 +27,24 @@
   elle-même le chauffage par temps doux).
 - Sur PAC en Connect passif, le mode ECS est connu sans attendre une écriture de la
   box : il vient du mode que la PAC applique (`0x7B73`).
-- Sur PAC, plus de valeurs en double : le tampon et la loi d'eau alimentent le départ
-  et la consigne de départ de la zone 1, le ballon la température ECS, y compris en
-  Connect passif ; la température de départ de la PAC vient de `0x7B78`. En Connect
-  actif, l'état de la PAC est lu trois fois par tranche de 10 minutes.
+- Sur PAC, plus de valeurs en double : le ballon (`0x7B79`, un seul par PAC) donne la
+  température ECS, y compris en Connect passif ; la consigne d'eau de la zone 1 est
+  sa consigne de départ. Le tampon et sa consigne restent des valeurs de la PAC,
+  communes à toutes les zones : le départ et la consigne de départ de chaque zone
+  viennent du bloc d'informations, comme sur chaudière. La température de départ
+  de la PAC vient de `0x7B78`. En Connect actif, l'état de la PAC est lu trois fois
+  par tranche de 10 minutes.
 - Sur PAC, la température extérieure vient de la PAC (`0x7BA7`), aussi en Connect
   passif.
 - Sur PAC, le portail parle de « PAC » et remplace les tuiles gaz (corps de chauffe,
-  fumées, puissances, consommations) par l'état du compresseur, du circulateur, de
-  l'ECS et de la demande Z1, les températures et consignes, le fonctionnement et les
-  énergies du jour avec le COP du jour ; l'écran de la Heltec V3 affiche une page
-  PAC (tampon, ballon ECS, compresseur). Rien ne change sur chaudière.
+  fumées, puissances, consommations) par l'état du compresseur, du circulateur et de
+  l'ECS, les températures et consignes, le fonctionnement et les énergies du jour
+  avec le COP du jour ; l'écran affiche une page PAC (tampon, ballon ECS,
+  compresseur). Rien ne change sur chaudière.
+- Sur PAC, le portail ne montre en commun que ce qui vaut pour toute la PAC ; chaque
+  zone activée (1, 2 ou 3) garde dans sa carte son départ et sa consigne de départ,
+  et la carte de la zone 1 reçoit en plus la demande de chauffe et les départs mini
+  et maxi lus dans la PAC, quand ils sont connus.
 
 ### Corrections
 

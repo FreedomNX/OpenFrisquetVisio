@@ -207,3 +207,8 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 - **Cycles courts** : la moitié des marches durent 3 min 15 – 3 min 30.
 - **Calibration probable** (01/12 11:01) : 2 min sous la veille électrique, débit de 1716 L/h circulateur
   « arrêté », puis `7BF5` + 1, `7BA8` bit `0x20` et `7B8B` bit `0x40` à 0.
+- **Rafraîchissement** : la PAC ne met à jour `0x7B70` qu'environ toutes les 5 minutes (lectures toutes les
+  30 s identiques entre deux mises à jour) ; la box le lit toutes les 3 minutes, le module actif trois fois
+  par tranche de 10 minutes.
+- **Écriture au nom du satellite** : `0xA0FC` (mode ECS) accepté et appliqué en `0x7B73` environ 5 minutes
+  plus tard ; `0x7943` (réglages du circuit 1) refusé (réponse `0x97`, code `02`).

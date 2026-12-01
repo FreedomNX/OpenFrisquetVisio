@@ -226,13 +226,19 @@ bool Connect::applyPac(uint16_t address, const byte* data, size_t length, uint16
     if (!data || !words || length < prefix + words * 2U || data[prefix - 1] != words * 2U) return false;
     auto& pac = _chaudiere.pac();
     pac.appliquer(address, data + prefix, words);
+    // Dixièmes de degré signés ; 0x04F6 (pas de sonde) donne NAN.
+    auto temperaturePac = [](uint16_t mot) { return mot == 0x04F6 ? NAN : static_cast<int16_t>(mot) / 10.0f; };
+    // Extérieure vue par la PAC (0x7BA7 = 0xA029), lue par la box toutes les 10 min : aussi en Connect passif.
+    uint16_t exterieure;
+    if (address <= 0x7BA7 && 0x7BA7 < address + words && pac.mot(0x7BA7, exterieure) && exterieure != 0x04F6) {
+        setTemperatureExterieure(temperaturePac(exterieure));
+        _chaudiere.publishMqtt();
+    }
     // L'état affiché sur PAC dépend aussi des bits de 0x7B70 (compresseur, production ECS).
     if (address == 0x7B70) {
         _chaudiere.publishEtat();
         // Sur PAC, le départ de la zone 1 est l'eau du tampon (0x7B75), sa consigne la loi d'eau (0x7B77),
         // et la température ECS celle du ballon (0x7B79) : aussi en Connect passif.
-        // Dixièmes de degré signés ; 0x04F6 (pas de sonde) donne NAN.
-        auto temperaturePac = [](uint16_t mot) { return mot == 0x04F6 ? NAN : static_cast<int16_t>(mot) / 10.0f; };
         uint16_t tampon, consigne, ballon;
         if (pac.mot(0x7B75, tampon) && pac.mot(0x7B77, consigne)) {
             getZone1().setTemperatureDepart(temperaturePac(tampon));

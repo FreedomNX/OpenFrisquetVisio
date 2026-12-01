@@ -31,6 +31,8 @@
   et la consigne de départ de la zone 1, le ballon la température ECS, y compris en
   Connect passif ; la température de départ de la PAC vient de `0x7B78`. En Connect
   actif, l'état de la PAC est lu trois fois par tranche de 10 minutes.
+- Sur PAC, la température extérieure vient de la PAC (`0x7BA7`), aussi en Connect
+  passif.
 - Sur PAC, le portail parle de « PAC » et remplace les tuiles gaz (corps de chauffe,
   fumées, puissances, consommations) par l'état du compresseur, du circulateur, de
   l'ECS et de la demande Z1, les températures et consignes, le fonctionnement et les

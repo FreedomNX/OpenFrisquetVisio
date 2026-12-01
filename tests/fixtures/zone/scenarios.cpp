@@ -250,6 +250,7 @@ void verifierStatutChaudiereConnect() {
                     if (adresse == 0x7541) {reception[7] = 0x19; reception[8] = 2; reception[10] = 0x11;}
                     if (adresse == 0xA02E) {assert(octets == 2); reception[7] = etat; reception[8] = 6;}
                     if (adresse == 0xA0FC) reception[8] = 8;
+                    if (adresse == 0x7B8C && octets == 56) {reception[7 + 2 * 0x1B] = 0x00; reception[8 + 2 * 0x1B] = 0x59;}
                     if (adresse == 0x7B70 && octets == 56) {
                         // Bloc relevé sur une TEAMAO 4 SWELL, compresseur en marche (01/12/2026 10:47).
                         const uint16_t mots[28] = {0x0302, 0x0040, 0x0080, 0x0000, 0x03D2, 0x00EA, 0x04F6,
@@ -280,6 +281,8 @@ void verifierStatutChaudiereConnect() {
             assert(!publications.count("frisquet/pac/pacTemperatureTampon"));
             assert(banc.z1.getTemperatureDepart() == 23.4f && banc.z1.getTemperatureConsigneDepart() == 23.1f);
             assert(banc.chaudiere.getTemperatureECS() == 52.5f);
+            // Extérieure vue par la PAC (0x7BA7, bloc 0x7B8C) : 8,9 °C.
+            assert(banc.chaudiere.getTemperatureExterieure() == 8.9f);
             assert(publications.at("frisquet/pac/pacFrequenceCompresseur") == "30");
             assert(publications.at("frisquet/pac/pacCourant") == "2");
             const std::string json = banc.chaudiere.pac().json();

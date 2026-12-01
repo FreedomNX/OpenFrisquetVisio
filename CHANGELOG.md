@@ -22,6 +22,11 @@
   départ de la PAC (sortie du condenseur) remplace celle du corps de chauffe.
   Aucune consommation n'est collectée ni historisée, et les satellites virtuels ne
   lisent plus de température CDC.
+  Sur PAC, le portail parle de « PAC » et remplace les tuiles gaz (corps de chauffe,
+  fumées, puissances, consommations) par l'état du compresseur, du circulateur, de
+  l'ECS et de la demande Z1, les températures et consignes, le fonctionnement et les
+  énergies du jour avec le COP du jour ; l'écran de la Heltec V3 affiche une page
+  PAC (tampon, ballon ECS, compresseur). Rien ne change sur chaudière.
 
 ### Corrections
 

@@ -676,6 +676,10 @@ static String moisIso(int numero) {
 }
 
 void Portal::handleHistoriqueVeille() {
+  if (_frisquetManager.chaudiere().estPac()) {
+    _srv.send(404, "text/plain; charset=utf-8", "Pas de consommation gaz sur une pompe à chaleur.");
+    return;
+  }
   int selection = 0;
   if (_srv.hasArg("mois")) {
     const String iso = _srv.arg("mois");
@@ -720,9 +724,10 @@ void Portal::handleDashboard() {
   auto& cfg = _frisquetManager.config();
   auto& chaudiere = _frisquetManager.chaudiere();
   auto etat = chaudiere.getEtatChaudiere();
+  const bool pac = chaudiere.estPac();
 
   String json;
-  json.reserve(3100);
+  json.reserve(3900);
   json = "{\"ok\":true,";
   json += "\"developerMode\":" + String(cfg.developerMode() ? "true" : "false") + ",";
   json += "\"defaultPortalPassword\":" + String(cfg.portalPassword() == "admin" ? "true" : "false") + ",";
@@ -738,6 +743,8 @@ void Portal::handleDashboard() {
 
   const bool chaudiereEnabled = cfg.useConnect()
       || cfg.useSatelliteZ1() || cfg.useSatelliteZ2() || cfg.useSatelliteZ3();
+  json += "\"heatPump\":" + String(pac ? "true" : "false") + ",";
+  if (pac) json += "\"heatPumpValues\":" + chaudiere.pac().json() + ",";
   json += "\"boiler\":{";
   json += "\"enabled\":" + String(chaudiereEnabled ? "true" : "false") + ",";
   json += "\"state\":\"" + jsonEscape(chaudiere.getNomEtatChaudiere()) + "\",";
@@ -745,16 +752,19 @@ void Portal::handleDashboard() {
   json += "\"hotWaterMode\":\"" + jsonEscape(chaudiere.getNomModeECS()) + "\",";
   json += "\"outdoorTemperature\":" + jsonFloat(chaudiere.getTemperatureExterieure()) + ",";
   json += "\"hotWaterTemperature\":" + jsonFloat(chaudiere.getTemperatureECS()) + ",";
-  json += "\"heatingBodyTemperature\":" + jsonFloat(chaudiere.getTemperatureCDC()) + ",";
-  json += "\"flueTemperature\":" + jsonFloat(chaudiere.getTemperatureFumees()) + ",";
-  json += "\"pressure\":" + jsonFloat(chaudiere.getPression(), 2) + ",";
-  json += "\"hotWaterPower\":" + jsonFloat(chaudiere.getPuissanceInstantaneeECS()) + ",";
-  json += "\"heatingPower\":" + jsonFloat(chaudiere.getPuissanceInstantaneeChauffage()) + ",";
-  json += "\"estimatedConsumptionDay\":" + (chaudiere.getJourConsommation() ? String(chaudiere.getJourConsommation()) : String("null")) + ",";
-  json += "\"hotWaterConsumption\":" + jsonIntOrNull(chaudiere.getConsommationECS()) + ",";
-  json += "\"heatingConsumption\":" + jsonIntOrNull(chaudiere.getConsommationChauffage()) + ",";
-  json += "\"monthlyConsumption\":" + jsonConsommationsMensuelles(_frisquetManager.connect().getConsommationsMensuelles());
-  json += ",\"previousYearConsumption\":" + jsonConsommationsMensuelles(_frisquetManager.connect().getConsommationsAnneePrecedente(), true);
+  json += "\"pressure\":" + jsonFloat(chaudiere.getPression(), 2);
+  // Pompe à chaleur : ni corps de chauffe, ni fumées, ni brûleur, ni consommation gaz.
+  if (!pac) {
+    json += ",\"heatingBodyTemperature\":" + jsonFloat(chaudiere.getTemperatureCDC());
+    json += ",\"flueTemperature\":" + jsonFloat(chaudiere.getTemperatureFumees());
+    json += ",\"hotWaterPower\":" + jsonFloat(chaudiere.getPuissanceInstantaneeECS());
+    json += ",\"heatingPower\":" + jsonFloat(chaudiere.getPuissanceInstantaneeChauffage());
+    json += ",\"estimatedConsumptionDay\":" + (chaudiere.getJourConsommation() ? String(chaudiere.getJourConsommation()) : String("null"));
+    json += ",\"hotWaterConsumption\":" + jsonIntOrNull(chaudiere.getConsommationECS());
+    json += ",\"heatingConsumption\":" + jsonIntOrNull(chaudiere.getConsommationChauffage());
+    json += ",\"monthlyConsumption\":" + jsonConsommationsMensuelles(_frisquetManager.connect().getConsommationsMensuelles());
+    json += ",\"previousYearConsumption\":" + jsonConsommationsMensuelles(_frisquetManager.connect().getConsommationsAnneePrecedente(), true);
+  }
   json += "},";
 
   json += "\"outdoorProbe\":{";
@@ -799,6 +809,7 @@ void Portal::handleGetConfig() {
 
   String json = "{";
   json += "\"developerMode\":" + String(_frisquetManager.config().developerMode() ? "true" : "false") + ",";
+  json += "\"heatPump\":" + String(_frisquetManager.chaudiere().estPac() ? "true" : "false") + ",";
 #if defined(OFV_SCREEN_V3)
   const auto& screenCfg = _frisquetManager.config();
   json += "\"displaySupported\":true,";
@@ -1316,7 +1327,8 @@ void Portal::handleStatus() {
   json += "\"uptimeSec\":"     + String(upMs / 1000) + ",";
   json += "\"resetReason\":\"" + jsonEscape(String(resetReason)) + "\",";
   json += "\"freeHeap\":"      + String(freeHeap) + ",";
-  json += "\"minFreeHeap\":"   + String(minFreeHeap);
+  json += "\"minFreeHeap\":"   + String(minFreeHeap) + ",";
+  json += "\"heatPump\":"      + String(_frisquetManager.chaudiere().estPac() ? "true" : "false");
   json += "}";
   _srv.send(200, "application/json; charset=utf-8", json);
 }

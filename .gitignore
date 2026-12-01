@@ -35,6 +35,8 @@ tests/*
 !tests/monthly-consumption.test.mjs
 !tests/daily-consumption.test.mjs
 !tests/boiler-state.test.mjs
+!tests/heat-pump-dashboard.test.mjs
+!tests/test_heat_pump_portal.py
 
 !tests/test_sx1276_radio.py
 

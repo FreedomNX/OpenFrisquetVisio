@@ -11,6 +11,19 @@ constexpr uint8_t ADDRESS = 0x3C, BUTTON = 0;
 String number(float value, const char* unit = " C") {
     return isfinite(value) ? String(value, 1) + unit : String("--");
 }
+// Valeur `id` de l'objet JSON de la PAC, telle qu'écrite (nombre, true/false, null), ou "" si absente.
+String pacValeur(const String& json, const char* id) {
+    const String cle = String("\"") + id + "\":";
+    const int debut = json.indexOf(cle);
+    if (debut < 0) return String();
+    int fin = json.indexOf(',', debut);
+    if (fin < 0) fin = json.indexOf('}', debut);
+    return json.substring(debut + cle.length(), fin);
+}
+String pacTemperature(const String& json, const char* id) {
+    const String v = pacValeur(json, id);
+    return v.length() && v != "null" ? v + " C" : String("--");
+}
 void line(int y, const String& text, bool large = false) {
     Heltec.display->setFont(large ? ArialMT_Plain_16 : ArialMT_Plain_10);
     // Ne pas laisser un texte long déborder de sa ligne sur le petit OLED.
@@ -145,10 +158,19 @@ void LocalScreen::render(uint32_t now) {
         line(34, "Consigne " + number(zone.getTemperatureConsigne()));
         line(49, zone.boostActif() ? "Boost actif" : stale ? "Radio ancienne >15min" : "PRG : page suivante");
     } else if (_page == 4) {
-        line(0, stale ? "Chaudiere - RX ancien" : "Chaudiere");
-        line(12, "ECS " + number(boiler.getTemperatureECS()));
-        line(25, "Chauffage " + number(boiler.getPuissanceInstantaneeChauffage(), " kW"));
-        line(38, "Puiss. ECS " + number(boiler.getPuissanceInstantaneeECS(), " kW"));
+        if (boiler.estPac()) {
+            const String pac = boiler.pac().json();
+            const String compresseur = pacValeur(pac, "pacCompresseur");
+            line(0, stale ? "PAC - RX ancien" : "PAC");
+            line(12, "Tampon " + pacTemperature(pac, "pacTemperatureTampon"));
+            line(25, "Ballon ECS " + pacTemperature(pac, "pacTemperatureBallonEcs"));
+            line(38, "Compresseur " + String(compresseur == "true" ? "ON" : compresseur == "false" ? "OFF" : "--"));
+        } else {
+            line(0, stale ? "Chaudiere - RX ancien" : "Chaudiere");
+            line(12, "ECS " + number(boiler.getTemperatureECS()));
+            line(25, "Chauffage " + number(boiler.getPuissanceInstantaneeChauffage(), " kW"));
+            line(38, "Puiss. ECS " + number(boiler.getPuissanceInstantaneeECS(), " kW"));
+        }
         line(51, !boiler.etatChaudiereConnu() ? "Anomalie : --"
             : boiler.getEtatChaudiere().anomalie ? "Anomalie detectee" : "Anomalie : aucune");
     } else {

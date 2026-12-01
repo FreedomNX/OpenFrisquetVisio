@@ -31,7 +31,7 @@
   <main class="shell">
     <div class="page-head"><div><h1>Paramètres</h1><p>Configuration du réseau, de MQTT et de votre installation Frisquet.</p></div></div>
     <nav class="tabs" aria-label="Sections des paramètres">
-      <button class="tab active" type="button" data-tab="wifi">📶 Wi‑Fi</button><button class="tab" type="button" data-tab="mqtt">🏠 MQTT</button><button class="tab" type="button" data-tab="boiler">🔥 Chaudière</button><button class="tab" type="button" data-tab="system">⚙️ Système</button>
+      <button class="tab active" type="button" data-tab="wifi">📶 Wi‑Fi</button><button class="tab" type="button" data-tab="mqtt">🏠 MQTT</button><button class="tab" type="button" data-tab="boiler" data-pac="🌀 PAC">🔥 Chaudière</button><button class="tab" type="button" data-tab="system">⚙️ Système</button>
     </nav>
     <form id="configForm" autocomplete="off">
       <section class="panel active" data-panel="wifi"><h2>Connexion Wi‑Fi</h2><p class="intro">Paramètres d’accès au réseau local de l’ESP32.</p>
@@ -47,7 +47,7 @@
         <div class="panel-actions"><button class="btn primary" type="submit">Enregistrer et redémarrer</button></div>
       </section>
 
-      <section class="panel" data-panel="boiler"><h2>Configuration chaudière</h2><p class="intro">Modules radio, sonde extérieure et zones de chauffage.</p>
+      <section class="panel" data-panel="boiler"><h2 data-pac="Configuration PAC">Configuration chaudière</h2><p class="intro">Modules radio, sonde extérieure et zones de chauffage.</p>
         <div class="field"><label for="networkID">NetworkID</label><div class="input-row"><input id="networkID" type="text" placeholder="AA:BB:CC:DD"><button class="btn small" type="button" id="btnRecupNetworkID">Récupérer</button></div><span class="hint">Identifiant radio au format AA:BB:CC:DD.</span></div>
         <div class="subsection"><h3>Modules principaux</h3><div class="grid-2"><div class="field"><label for="useConnectMode">Frisquet Connect</label><select id="useConnectMode"><option value="0">Désactivé</option><option value="1">Connect virtuel</option><option value="2">Connect physique — écoute passive</option></select><button class="btn small" type="button" id="btnPairConnect" style="display:none">Associer le Connect</button></div><div class="field"><label for="useSondeMode">Sonde extérieure</label><select id="useSondeMode"><option value="0">Désactivée</option><option value="1">Sonde Frisquet existante</option><option value="2">Sonde virtuelle</option><option value="3">Capteur DS18B20</option></select><button class="btn small" type="button" id="btnPairSondeExt" style="display:none">Associer la sonde</button></div></div></div>
         <div class="subsection" id="weatherSettings" hidden>
@@ -92,7 +92,7 @@
           <button class="btn small" type="button" id="btnLogout">Se déconnecter</button>
         </div>
         <div class="subsection"><h3>Mise à jour du firmware</h3><p class="hint">Sélectionnez le fichier <code>.bin</code> correspondant à votre carte.</p><div class="input-row"><input id="fwFile" type="file" accept=".bin"><button class="btn primary" type="button" id="fwBtn">Mettre à jour</button></div><div class="message" id="fwMsg"></div></div>
-        <div class="subsection"><h3>Mode développeur</h3><label><input id="developerMode" type="checkbox"> Activer le mode développeur</label><p class="hint">Donne accès aux trames radio et à la mémoire chaudière après enregistrement.</p></div>
+        <div class="subsection"><h3>Mode développeur</h3><label><input id="developerMode" type="checkbox"> Activer le mode développeur</label><p class="hint" data-pac="Donne accès aux trames radio et à la mémoire de la PAC après enregistrement.">Donne accès aux trames radio et à la mémoire chaudière après enregistrement.</p></div>
         <div class="subsection" data-developer-only hidden>
           <h3>Réglages radio</h3>
           <div class="field"><label for="radioRxBandwidth">Bande de réception (kHz)</label><select id="radioRxBandwidth" disabled><option value="234.3">234,3 kHz (par défaut)</option></select></div>
@@ -100,7 +100,7 @@
           <p class="hint">Réglages conservés en mémoire et appliqués après enregistrement et redémarrage. Bande par défaut : <span id="radioDefaultRxBandwidth">—</span> kHz.</p>
         </div>
         <div class="panel-actions"><button class="btn primary" type="submit">Enregistrer et redémarrer</button></div>
-        <div class="subsection"><h3>Diagnostic</h3><div class="tools"><a class="tool" href="/logs">📋 Journaux</a><a class="tool" href="/logs-radio" data-developer-only hidden>📡 Trames radio</a><a class="tool" href="/memory" data-developer-only hidden>🧠 Mémoire chaudière</a></div></div>
+        <div class="subsection"><h3>Diagnostic</h3><div class="tools"><a class="tool" href="/logs">📋 Journaux</a><a class="tool" href="/logs-radio" data-developer-only hidden>📡 Trames radio</a><a class="tool" href="/memory" data-developer-only hidden>🧠 <span data-pac="Mémoire PAC">Mémoire chaudière</span></a></div></div>
         <div class="panel-actions"><button class="btn danger" type="button" id="btnReboot">↻ Redémarrer l’appareil</button></div>
       </section>
       <div class="message" id="message"></div>
@@ -117,6 +117,8 @@
     const fieldIds=["wifiHostname","wifiSsid","wifiStatic","wifiIp","wifiGw","wifiMask","wifiDns1","wifiDns2","mqttHost","mqttPort","mqttUser","mqttClientId","mqttBaseTopic","networkID","developerMode","radioRxBandwidth","radioLnaBypass"];
     let configEdited=false;
     function showMessage(text,error=false,target="#message"){const box=$(target);if(!box)return;box.textContent=text;box.className="message show"+(error?" error":"")}
+    // Sur pompe à chaleur, data-pac remplace le libellé ; celui de la chaudière est gardé pour y revenir.
+    function libellesMachine(pac){document.querySelectorAll("[data-pac]").forEach(element=>{element.dataset.chaudiere??=element.textContent;element.textContent=pac?element.dataset.pac:element.dataset.chaudiere})}
     function sessionRestored(){if($('#sessionNotice').hidden)return;$('#sessionNotice').hidden=true;showMessage('Connexion rétablie. Vous pouvez enregistrer vos modifications.')}
     function openTab(name){document.querySelectorAll(".tab").forEach(tab=>tab.classList.toggle("active",tab.dataset.tab===name));document.querySelectorAll(".panel").forEach(panel=>panel.classList.toggle("active",panel.dataset.panel===name));history.replaceState(null,"","#"+name);if(name==="system")loadStatus()}
     function updateStatic(){const enabled=$("#wifiStatic").checked;$("#staticFields").style.display=enabled?"block":"none";["wifiIp","wifiGw","wifiMask","wifiDns1","wifiDns2"].forEach(id=>$("#"+id).disabled=!enabled)}
@@ -189,7 +191,7 @@
     function appendDisplaySettings(data){
       displayFieldIds.forEach(id=>{const el=$("#"+id);if(!el.disabled)data.append(id,el.type==="checkbox"?String(el.checked):el.value)});
     }
-    async function loadConfig(){try{const response=await fetch("/api/config",{cache:"no-store"});if(!response.ok)throw new Error("Chargement refusé");const data=await response.json();loadDisplaySettings(data);loadWeatherSettings(data);const radioEnabled=data.developerMode===true;const bandwidth=$("#radioRxBandwidth");bandwidth.disabled=!radioEnabled;if(radioEnabled){const defaultBandwidth=Number(data.radioDefaultRxBandwidth||234.3);$("#radioDefaultRxBandwidth").textContent=defaultBandwidth.toFixed(1).replace(".",",");bandwidth.replaceChildren();(data.radioRxBandwidths||[234.3]).forEach(value=>{const option=document.createElement("option");option.value=String(value);option.textContent=Number(value).toFixed(1).replace(".",",")+" kHz"+(Number(value)===defaultBandwidth?" (par défaut)":"");bandwidth.appendChild(option)})}const bypassEnabled=radioEnabled&&data.radioBypassSupported===true;$("#radioBypassField").hidden=!bypassEnabled;$("#radioLnaBypass").disabled=!bypassEnabled;fieldIds.forEach(id=>{const el=$("#"+id);if(!el||data[id]===undefined)return;el.type==="checkbox"?el.checked=!!data[id]:el.value=data[id]});showNetworkSecrets(data);$("#useConnectMode").value=!data.useConnect?"0":(data.useConnectPassive?"2":"1");$("#useSondeMode").value=!data.useSondeExt?(data.useSondeExistante?"1":"0"):(data.useDS18B20?"3":"2");[1,2,3].forEach(zone=>{$("#useZoneMode"+zone).value=!data["useZone"+zone]?"0":(data["useSatelliteVirtualZ"+zone]?"2":"1")});document.querySelectorAll("[data-developer-only]").forEach(element=>element.hidden=data.developerMode!==true);updateStatic();updatePairButtons()}catch(error){showMessage("Impossible de charger la configuration.",true)}}
+    async function loadConfig(){try{const response=await fetch("/api/config",{cache:"no-store"});if(!response.ok)throw new Error("Chargement refusé");const data=await response.json();loadDisplaySettings(data);loadWeatherSettings(data);const radioEnabled=data.developerMode===true;const bandwidth=$("#radioRxBandwidth");bandwidth.disabled=!radioEnabled;if(radioEnabled){const defaultBandwidth=Number(data.radioDefaultRxBandwidth||234.3);$("#radioDefaultRxBandwidth").textContent=defaultBandwidth.toFixed(1).replace(".",",");bandwidth.replaceChildren();(data.radioRxBandwidths||[234.3]).forEach(value=>{const option=document.createElement("option");option.value=String(value);option.textContent=Number(value).toFixed(1).replace(".",",")+" kHz"+(Number(value)===defaultBandwidth?" (par défaut)":"");bandwidth.appendChild(option)})}const bypassEnabled=radioEnabled&&data.radioBypassSupported===true;$("#radioBypassField").hidden=!bypassEnabled;$("#radioLnaBypass").disabled=!bypassEnabled;fieldIds.forEach(id=>{const el=$("#"+id);if(!el||data[id]===undefined)return;el.type==="checkbox"?el.checked=!!data[id]:el.value=data[id]});showNetworkSecrets(data);$("#useConnectMode").value=!data.useConnect?"0":(data.useConnectPassive?"2":"1");$("#useSondeMode").value=!data.useSondeExt?(data.useSondeExistante?"1":"0"):(data.useDS18B20?"3":"2");[1,2,3].forEach(zone=>{$("#useZoneMode"+zone).value=!data["useZone"+zone]?"0":(data["useSatelliteVirtualZ"+zone]?"2":"1")});document.querySelectorAll("[data-developer-only]").forEach(element=>element.hidden=data.developerMode!==true);libellesMachine(data.heatPump===true);updateStatic();updatePairButtons()}catch(error){showMessage("Impossible de charger la configuration.",true)}}
     function appendPortalPassword(data){
       const password=$("#portalPassword").value,confirmation=$("#portalPasswordConfirm").value;
       if(!password&&!confirmation)return false;

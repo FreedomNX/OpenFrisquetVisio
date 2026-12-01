@@ -78,6 +78,7 @@ public:
     void publishMqtt();
     void publishModeEcs();
     void publishPression();
+    void publishEtat();
 
     void setTemperatureExterieure(float temperature);
     void setTemperatureECS(float temperature);
@@ -116,6 +117,8 @@ public:
     uint16_t getModeFonctionnementRaw() const { return _modeFonctionnementRaw; }
     String getNomModeFonctionnement() const;
     String getNomEtatChaudiere() const;
+    // PAC : état radio (0xA02E) complété par les bits de 0x7B70 (compresseur, production ECS).
+    String nomEtatPac() const;
     bool etatChaudiereConnu() const { return _etatChaudiereConnu; }
 
     void setPression(float pression);

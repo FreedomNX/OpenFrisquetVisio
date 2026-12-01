@@ -87,6 +87,7 @@ struct Chaudiere {
     void setModeFonctionnement(uint16_t v) { state = v; }
     void setPression(float v) { pressure = v; }
     void publishPression() {}
+    void publishEtat() {}
     struct Pac {
         unsigned blocs = 0;
         uint16_t adresse = 0, mots = 0;

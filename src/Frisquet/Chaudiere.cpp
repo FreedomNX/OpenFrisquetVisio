@@ -292,7 +292,19 @@ String Chaudiere::getNomModeFonctionnement() const {
     }
 }
 
+// L'état 0x20 sur PAC : chauffage arrêté par la PAC elle-même (observé au-dessus d'environ 8,8 °C dehors,
+// reprise sous 7 °C, décision prise au passage du satellite) ; la production ECS reste possible.
+String Chaudiere::nomEtatPac() const {
+    uint16_t etat;
+    const bool connu = _pac.mot(0x7B70, etat);
+    if (connu && (etat >> 8) & 0x08) return "Production ECS";
+    if (etatChaudiereConnu() && !_etatChaudiere.fonctionnement) return "Chauffage arrêté";
+    if (!connu) return etatChaudiereConnu() ? "Fonctionnement" : "Inconnu";
+    return (etat >> 8) & 0x01 ? "Chauffage" : "En attente";
+}
+
 String Chaudiere::getNomEtatChaudiere() const {
+    if (estPac()) return nomEtatPac();
     // Le bit "fonctionnement" du satellite ne reflète que la zone chauffage :
     // pendant une relance ECS il reste à 0. On donne donc la priorité au mode
     // radio (trame Connect) quand il indique une production d'eau chaude.
@@ -397,6 +409,10 @@ bool Chaudiere::setModeECS(const String& modeECS) {
     }
 
     return true;
+}
+
+void Chaudiere::publishEtat() {
+    _mqtt.publishState(_mqttEntities.etatChaudiere, getNomEtatChaudiere());
 }
 
 void Chaudiere::publishPression() {

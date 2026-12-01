@@ -226,6 +226,8 @@ bool Connect::applyPac(uint16_t address, const byte* data, size_t length, uint16
     if (!data || !words || length < prefix + words * 2U || data[prefix - 1] != words * 2U) return false;
     auto& pac = _chaudiere.pac();
     pac.appliquer(address, data + prefix, words);
+    // L'état affiché sur PAC dépend aussi des bits de 0x7B70 (compresseur, production ECS).
+    if (address == 0x7B70) _chaudiere.publishEtat();
     uint16_t pression;
     if (address <= 0x7BAE && 0x7BAE < address + words && pac.mot(0x7BAE, pression) && pression != 0x04F6) {
         _chaudiere.setPression(pression / 100.0f);

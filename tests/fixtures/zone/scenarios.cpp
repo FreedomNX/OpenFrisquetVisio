@@ -286,6 +286,8 @@ void verifierStatutChaudiereConnect() {
             assert(json.find("\"pacModeEcs\":\"Stop\"") != std::string::npos);
             assert(json.find("\"pacTemperatureTampon\":23.4") != std::string::npos);
             assert(banc.chaudiere.estPac());
+            // État 0x29 (fonctionnement) et compresseur en marche dans 0x7B70.
+            assert(publications.at("frisquet/chaudiere/etatChaudiere") == "Chauffage");
             // Bloc Information (0x7ABA) : départ de la PAC, sans corps de chauffe ni grandeurs gaz.
             assert(publications.count("frisquet/pac/pacTemperatureDepart"));
             for (const auto& p : publications) {

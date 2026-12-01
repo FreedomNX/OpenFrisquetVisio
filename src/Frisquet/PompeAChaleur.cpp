@@ -13,9 +13,6 @@ const PompeAChaleur::Valeur VALEURS[] = {
     // 0x7B73 : mode ECS appliqué par la PAC (E0 Max, 60 Eco, 40 Eco+, 00 Stop)
     {"pacModeEcs", "Mode ECS appliqué", 0x7B73, D::ModeEcs, 0, nullptr, nullptr, nullptr, true},
     {"pacDebitCondenseur", "Débit condenseur", 0x7B74, D::Entier, 0, "L/h", "volume_flow_rate", "measurement", false},
-    {"pacTemperatureTampon", "Température tampon", 0x7B75, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
-    {"pacConsigneTampon", "Consigne tampon", 0x7B77, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
-    {"pacTemperatureBallonEcs", "Température ballon ECS", 0x7B79, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
     {"pacConsigneDepart", "Consigne de départ", 0x7B7B, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
     {"pacFrequenceCompresseur", "Fréquence compresseur", 0x7B82, D::OctetBas, 0, "Hz", "frequency", "measurement", true},
     {"pacCourant", "Courant absorbé", 0x7B8A, D::Entier, 0, "A", "current", "measurement", true},
@@ -30,12 +27,14 @@ const PompeAChaleur::Valeur VALEURS[] = {
     {"pacDepartMaxiZ1", "Départ maxi Z1", 0x7BAA, D::OctetBas, 0, "°C", "temperature", nullptr, true},
     // 0x7AA8 : zone 1 vue par la PAC
     {"pacDemandeChauffeZ1", "Demande de chauffe Z1", 0x7AB3, D::BitHaut, 6, nullptr, "heat", nullptr, false},
-    {"pacConsigneEauZ1", "Consigne d'eau Z1", 0x7ABD, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
     // 0x7ABA : bloc Information du Connect (0x79F2 + 0xC8) ; là où la chaudière a son corps de chauffe, la PAC
     // donne la température de l'eau à la sortie du condenseur.
-    {"pacTemperatureDepart", "Température départ PAC", 0x7AC5, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
+    {"pacTemperatureDepart", "Température départ PAC", 0x7B78, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
 };
 constexpr size_t NB_VALEURS = sizeof(VALEURS) / sizeof(VALEURS[0]);
+// Valeurs portées par les entités communes (départ et consigne de départ Z1, température ECS) : anciennes
+// entités PAC en double, dont la découverte est retirée.
+const char* const OBSOLETES[] = {"pacTemperatureTampon", "pacConsigneTampon", "pacTemperatureBallonEcs", "pacConsigneEauZ1"};
 constexpr uint16_t PAS_DE_SONDE = 0x04F6;
 }
 
@@ -57,6 +56,12 @@ void PompeAChaleur::begin(MqttDevice& device) {
         if (v.classeEtat) e.set("state_class", v.classeEtat);
         if (v.diagnostic) e.set("entity_category", "diagnostic");
         _mqtt.registerEntity(device, e, true);
+    }
+    for (const char* id : OBSOLETES) {
+        MqttEntity ancienne;
+        ancienne.id = id;
+        ancienne.component = "sensor";
+        _mqtt.removeEntityDiscovery(device, ancienne);
     }
 }
 

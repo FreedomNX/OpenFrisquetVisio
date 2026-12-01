@@ -202,7 +202,7 @@ bool Connect::applyInformation(const byte* data, size_t length, const uint32_t* 
     }
     setTemperatureECS(buff.temperatureECS.toFloat());
     if (BoilerIdentity::heatPump(getConfig().boilerId())) {
-        // PAC : à la place du corps de chauffe, le départ de la PAC (0x7AC5), décodé par PompeAChaleur.
+        // PAC : le champ « corps de chauffe » (0x7AC5) est le départ de la PAC, publié depuis 0x7B78.
         // Fumées, puissances et mode de fonctionnement sans signification ; pression fausse (la vraie est
         // en 0x7BAE).
         _chaudiere.pac().appliquer(0x79F2 + getConfig().boilerMemoryOffset(), data + prefix, buff.longueurDonnees / 2);
@@ -227,7 +227,23 @@ bool Connect::applyPac(uint16_t address, const byte* data, size_t length, uint16
     auto& pac = _chaudiere.pac();
     pac.appliquer(address, data + prefix, words);
     // L'état affiché sur PAC dépend aussi des bits de 0x7B70 (compresseur, production ECS).
-    if (address == 0x7B70) _chaudiere.publishEtat();
+    if (address == 0x7B70) {
+        _chaudiere.publishEtat();
+        // Sur PAC, le départ de la zone 1 est l'eau du tampon (0x7B75), sa consigne la loi d'eau (0x7B77),
+        // et la température ECS celle du ballon (0x7B79) : aussi en Connect passif.
+        // Dixièmes de degré signés ; 0x04F6 (pas de sonde) donne NAN.
+        auto temperaturePac = [](uint16_t mot) { return mot == 0x04F6 ? NAN : static_cast<int16_t>(mot) / 10.0f; };
+        uint16_t tampon, consigne, ballon;
+        if (pac.mot(0x7B75, tampon) && pac.mot(0x7B77, consigne)) {
+            getZone1().setTemperatureDepart(temperaturePac(tampon));
+            getZone1().setTemperatureConsigneDepart(temperaturePac(consigne));
+            getZone1().publishMqtt();
+        }
+        if (pac.mot(0x7B79, ballon)) {
+            setTemperatureECS(temperaturePac(ballon));
+            _chaudiere.publishMqtt();
+        }
+    }
     // En Connect passif, la box ne relit 0xA0FC qu'à ses propres écritures : le mode ECS vient alors de
     // celui que la PAC applique (0x7B73). En actif, seulement tant qu'il est inconnu, pour ne pas
     // contredire une commande que la PAC n'a pas encore prise en compte.
@@ -848,8 +864,9 @@ void Connect::loop() {
         startReads(ReadKind::Information, ReadKind::Status);
         return;
     }
-    // PAC : état et zone 1 toutes les 5 min (x4:00, x9:00), compteurs et réglages toutes les 10 min (x5:00).
-    if (pac && _pacSchedule.due(300, 240)) {
+    // PAC : état et zone 1 trois fois par tranche de 10 min (x4:00, x6:30, x9:00) ; la PAC ne rafraîchit
+    // 0x7B70 qu'environ toutes les 5 min. Compteurs et réglages toutes les 10 min (x5:00).
+    if (pac && (_pacSchedules[0].due(600, 240) || _pacSchedules[1].due(600, 390) || _pacSchedules[2].due(600, 540))) {
         startReads(ReadKind::PacEtat, ReadKind::PacZone);
         return;
     }
@@ -1076,7 +1093,9 @@ void Connect::completeRead(bool success, int16_t result) {
             _temperatureSchedules[2].due(600, 480);
             _consommationSchedule.due(3600, 300);
             _ecsSchedule.due(3600, 420);
-            _pacSchedule.due(300, 240);
+            _pacSchedules[0].due(600, 240);
+            _pacSchedules[1].due(600, 390);
+            _pacSchedules[2].due(600, 540);
             _pacCompletSchedule.due(600, 300);
         }
     }

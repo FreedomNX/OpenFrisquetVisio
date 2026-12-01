@@ -88,6 +88,7 @@ struct Chaudiere {
     void setPression(float v) { pressure = v; }
     void publishPression() {}
     void publishEtat() {}
+    void publishMqtt() {}
     struct Pac {
         unsigned blocs = 0;
         uint16_t adresse = 0, mots = 0;

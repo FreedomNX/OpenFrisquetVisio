@@ -44,18 +44,19 @@ function dashboard() {
 
 const mesures = {
   pacCompresseur: true, pacCirculateur: false, pacEcsEnCours: false, pacModeEcs: 'Eco',
-  pacDebitCondenseur: 1180, pacTemperatureTampon: 34.5, pacConsigneTampon: 35.0, pacTemperatureBallonEcs: null,
+  pacDebitCondenseur: 1180,
   pacConsigneDepart: 36.2, pacFrequenceCompresseur: 48, pacCourant: 6, pacChaleurChauffageJour: 12,
   pacChaleurEcsJour: 3, pacElectriciteChauffageJour: 4, pacElectriciteEcsJour: 1,
   pacTemperatureExterieureMoyenne: 6.4, pacDepartMiniZ1: 25, pacDepartMaxiZ1: 45, pacDemandeChauffeZ1: true,
-  pacConsigneEauZ1: 34.0, pacValeurAjouteePlusTard: 7,
+  pacValeurAjouteePlusTard: 7,
 };
 const boiler = { enabled: true, state: 'Chauffage', anomaly: false, hotWaterMode: 'Eco',
   outdoorTemperature: 4.5, hotWaterTemperature: 48.2, pressure: 1.52 };
 
 test('sur PAC, le tableau de bord affiche les valeurs de la pompe à chaleur et le COP du jour', () => {
   const d = dashboard();
-  d.render({ heatPump: true, heatPumpValues: mesures, boiler, outdoorProbe: { enabled: false }, zones: [] });
+  d.render({ heatPump: true, heatPumpValues: mesures, boiler, outdoorProbe: { enabled: false },
+    zones: [{ id: 1, enabled: true, flowTemperature: 34.5, flowSetpointTemperature: 35.0 }] });
   const texte = selector => d.el(selector).textContent;
   assert.equal(texte('#pacCompresseur'), 'Compresseur en marche');
   assert.equal(d.el('#pacCompresseur').className, 'status ok');
@@ -68,11 +69,11 @@ test('sur PAC, le tableau de bord affiche les valeurs de la pompe à chaleur et 
   assert.equal(texte('#pacTemperatureExterieureMoyenne'), '6.4 °C');
   assert.equal(texte('#pacTemperatureTampon'), '34.5 °C');
   assert.equal(texte('#pacConsigneTampon'), 'Consigne : 35.0 °C');
-  // Sans sonde de ballon dans le bloc PAC, la température ECS de la chaudière (= ballon) prend le relais.
+  // Sur PAC, la température ECS commune est celle du ballon ; le tampon est le départ de la zone 1.
   assert.equal(texte('#pacTemperatureBallonEcs'), '48.2 °C');
   assert.equal(texte('#pacModeEcs'), 'Mode ECS appliqué : Eco');
   assert.equal(texte('#pacConsigneDepart'), '36.2 °C');
-  assert.equal(texte('#pacConsigneEauZ1'), '34.0 °C');
+  assert.equal(d.el('#pacConsigneEauZ1'), undefined);
   assert.equal(texte('#pacDepartsZ1'), '25 °C / 45 °C');
   assert.equal(texte('#pacPression'), '1.52 bar');
   assert.equal(texte('#pacFrequenceCompresseur'), '48 Hz');

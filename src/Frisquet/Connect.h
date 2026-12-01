@@ -118,7 +118,7 @@ class Connect : public FrisquetDevice {
         RadioSchedule _temperatureSchedules[3];
         RadioSchedule _consommationSchedule;
         RadioSchedule _ecsSchedule;
-        RadioSchedule _pacSchedule, _pacCompletSchedule;
+        RadioSchedule _pacSchedules[3], _pacCompletSchedule;
         bool _initialReadPending = true;
         // Pac* : blocs lus par la box Connect sur une pompe à chaleur (0x7B70, 0x7B8C, 0x7BA8, 0x7BC4), plus 0x7AA8 (zone 1 vue par la PAC : ambiante et
         // consigne reçues, consigne d'eau, demande de chauffe). Décodés par

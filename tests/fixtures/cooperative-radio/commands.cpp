@@ -33,7 +33,7 @@ struct Connect {
     bool _initialReadPending = false;
     uint32_t _lastRecuperationTemperatures = 0, _lastRecuperationConsommation = 0,
              _lastRecuperationModeECS = 0, _lastEnvoiZone = 0;
-    RadioSchedule _temperatureSchedules[3], _consommationSchedule, _ecsSchedule, _pacSchedule, _pacCompletSchedule;
+    RadioSchedule _temperatureSchedules[3], _consommationSchedule, _ecsSchedule, _pacSchedules[3], _pacCompletSchedule;
     Zone _zone1, _zone2, _zone3;
     enum class ReadKind { Firmware, Information, Status, Consumption, Annual, PreviousAnnual, Ecs,
                           PacEtat, PacZone, PacCompteurs, PacReglages, PacDivers, None };

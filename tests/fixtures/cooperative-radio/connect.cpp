@@ -191,7 +191,7 @@ int main() {
         }
         assert(model._connect._readKind == Kind::None && !model._radio.busy());
         assert(model._zone1.ambient == 21.5f && model.boiler.heat == (pac ? -999 : 456));
-        // Sur PAC, le bloc Information alimente aussi PompeAChaleur (départ de la PAC en 0x7AC5).
+        // Sur PAC, le bloc Information alimente aussi PompeAChaleur (le départ de la PAC vient de 0x7B78).
         assert(model.boiler.pacModel.blocs == (pac ? 6U : 0U));
         assert(model.boiler.statusKnown && model.boiler.boilerStatus == 0x29);
     }

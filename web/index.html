@@ -97,10 +97,9 @@
     <section class="metrics" data-machine="pac" hidden>
       <article class="metric"><div class="metric-icon">🏡</div><div class="metric-label">Température extérieure</div><div class="metric-value skeleton" id="pacOutdoorTemp">—</div><div class="metric-note" id="pacOutdoorSource">PAC</div></article>
       <article class="metric"><div class="metric-icon">📈</div><div class="metric-label">Extérieure moyenne</div><div class="metric-value skeleton" id="pacTemperatureExterieureMoyenne">—</div><div class="metric-note">Moyenne calculée par la PAC</div></article>
-      <article class="metric"><div class="metric-icon">🛢️</div><div class="metric-label">Ballon tampon</div><div class="metric-value skeleton" id="pacTemperatureTampon">—</div><div class="metric-note" id="pacConsigneTampon">Consigne : —</div></article>
+      <article class="metric"><div class="metric-icon">🛢️</div><div class="metric-label">Ballon tampon (départ Z1)</div><div class="metric-value skeleton" id="pacTemperatureTampon">—</div><div class="metric-note" id="pacConsigneTampon">Consigne : —</div></article>
       <article class="metric"><div class="metric-icon">🚿</div><div class="metric-label">Ballon ECS</div><div class="metric-value skeleton" id="pacTemperatureBallonEcs">—</div><div class="metric-note" id="pacModeEcs">Mode ECS appliqué : —</div></article>
       <article class="metric"><div class="metric-icon">🎯</div><div class="metric-label">Consigne de départ</div><div class="metric-value skeleton" id="pacConsigneDepart">—</div><div class="metric-note">Calculée par la PAC</div></article>
-      <article class="metric"><div class="metric-icon">🛋️</div><div class="metric-label">Consigne d’eau Z1</div><div class="metric-value skeleton" id="pacConsigneEauZ1">—</div><div class="metric-note">Zone 1 vue par la PAC</div></article>
       <article class="metric"><div class="metric-icon">↕️</div><div class="metric-label">Départ mini / maxi Z1</div><div class="metric-value skeleton" id="pacDepartsZ1">—</div><div class="metric-note">Réglages de la zone 1</div></article>
       <article class="metric"><div class="metric-icon">💧</div><div class="metric-label">Pression</div><div class="metric-value skeleton" id="pacPression">—</div><div class="metric-note">Circuit de chauffage</div></article>
     </section>
@@ -213,7 +212,7 @@
     function pastille(selector,actif,enMarche,arret,attente){setStatus(selector,actif==null?attente:actif?enMarche:arret,actif?"ok":"")}
     const paire=(chauffage,ecs,unit)=>chauffage==null&&ecs==null?"—":integer(chauffage,unit)+" / "+integer(ecs,unit);
     const somme=(a,b)=>a==null&&b==null?null:(a??0)+(b??0);
-    function renderHeatPump(mesures,boiler,probe){
+    function renderHeatPump(mesures,boiler,probe,zone1={}){
       pastille("#pacCompresseur",mesures.pacCompresseur,"Compresseur en marche","Compresseur à l’arrêt","Compresseur · en attente");
       pastille("#pacCirculateur",mesures.pacCirculateur,"Circulateur en marche","Circulateur à l’arrêt","Circulateur · en attente");
       pastille("#pacEcsEnCours",mesures.pacEcsEnCours,"Production ECS en cours","Pas de production ECS","Production ECS · en attente");
@@ -221,9 +220,10 @@
       const sonde=probe.enabled&&probe.temperature!=null;
       setText("#pacOutdoorTemp",value(sonde?probe.temperature:boiler.outdoorTemperature,"°C"));setText("#pacOutdoorSource",sonde?"Sonde extérieure":"PAC");
       setText("#pacTemperatureExterieureMoyenne",value(mesures.pacTemperatureExterieureMoyenne,"°C"));
-      setText("#pacTemperatureTampon",value(mesures.pacTemperatureTampon,"°C"));setText("#pacConsigneTampon","Consigne : "+value(mesures.pacConsigneTampon,"°C"));
-      setText("#pacTemperatureBallonEcs",value(mesures.pacTemperatureBallonEcs??boiler.hotWaterTemperature,"°C"));setText("#pacModeEcs","Mode ECS appliqué : "+(mesures.pacModeEcs||"—"));
-      setText("#pacConsigneDepart",value(mesures.pacConsigneDepart,"°C"));setText("#pacConsigneEauZ1",value(mesures.pacConsigneEauZ1,"°C"));
+      // Sur PAC, le départ de la zone 1 est l'eau du tampon et sa consigne la loi d'eau.
+      setText("#pacTemperatureTampon",value(zone1.flowTemperature,"°C"));setText("#pacConsigneTampon","Consigne : "+value(zone1.flowSetpointTemperature,"°C"));
+      setText("#pacTemperatureBallonEcs",value(boiler.hotWaterTemperature,"°C"));setText("#pacModeEcs","Mode ECS appliqué : "+(mesures.pacModeEcs||"—"));
+      setText("#pacConsigneDepart",value(mesures.pacConsigneDepart,"°C"));
       setText("#pacDepartsZ1",paire(mesures.pacDepartMiniZ1,mesures.pacDepartMaxiZ1,"°C"));setText("#pacPression",value(boiler.pressure,"bar",2));
       setText("#pacFrequenceCompresseur",integer(mesures.pacFrequenceCompresseur,"Hz"));setText("#pacCourant",integer(mesures.pacCourant,"A"));setText("#pacDebitCondenseur",integer(mesures.pacDebitCondenseur,"L/h"));
       setText("#pacChaleurJour",paire(mesures.pacChaleurChauffageJour,mesures.pacChaleurEcsJour,"kWh"));setText("#pacElectriciteJour",paire(mesures.pacElectriciteChauffageJour,mesures.pacElectriciteEcsJour,"kWh"));
@@ -241,7 +241,7 @@
       setStatus("#wifiStatus",network.wifiConnected?`Wi‑Fi · ${network.ssid||network.ip||"connecté"}`:"Wi‑Fi déconnecté",network.wifiConnected?"ok":"bad");
       setStatus("#mqttStatus",network.mqttConnected?"MQTT connecté":"MQTT déconnecté",network.mqttConnected?"ok":"warn");setStatus("#uptimeStatus","Actif depuis "+formatUptime(data.uptimeSec),"ok");
       setText("#boilerState",boiler.enabled?(boiler.state||"Inconnu"):"Non configurée");setStatus("#boilerAnomaly",boiler.anomaly==null?"Anomalie · en attente de données":boiler.anomaly?"Anomalie détectée":"Aucune anomalie",boiler.anomaly==null?"":boiler.anomaly?"bad":"ok");setStatus("#hotWaterMode","ECS · "+(boiler.hotWaterMode||"Inconnu"),boiler.hotWaterMode==="Stop"?"warn":"ok");
-      if(pac)renderHeatPump(data.heatPumpValues||{},boiler,probe);
+      if(pac)renderHeatPump(data.heatPumpValues||{},boiler,probe,(data.zones||[]).find(zone=>zone.id===1)||{});
       else{
         renderMonthlyConsumption(boiler.monthlyConsumption);
         renderMonthlyConsumption(boiler.previousYearConsumption,"previousYearConsumption");

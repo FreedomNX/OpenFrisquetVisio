@@ -27,6 +27,10 @@
   elle-même le chauffage par temps doux).
 - Sur PAC en Connect passif, le mode ECS est connu sans attendre une écriture de la
   box : il vient du mode que la PAC applique (`0x7B73`).
+- Sur PAC, plus de valeurs en double : le tampon et la loi d'eau alimentent le départ
+  et la consigne de départ de la zone 1, le ballon la température ECS, y compris en
+  Connect passif ; la température de départ de la PAC vient de `0x7B78`. En Connect
+  actif, l'état de la PAC est lu trois fois par tranche de 10 minutes.
 - Sur PAC, le portail parle de « PAC » et remplace les tuiles gaz (corps de chauffe,
   fumées, puissances, consommations) par l'état du compresseur, du circulateur, de
   l'ECS et de la demande Z1, les températures et consignes, le fonctionnement et les

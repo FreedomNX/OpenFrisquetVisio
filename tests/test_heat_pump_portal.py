@@ -62,10 +62,7 @@ int main() {
     assert(pacValeur(json, "pacFrequenceCompresseur") == "48");
     assert(pacValeur(json, "pacModeEcs") == "\"Eco\"");
     assert(pacValeur(json, "pacInconnue") == "");
-    assert(pacTemperature(json, "pacTemperatureTampon") == "34.5 C");
-    assert(pacTemperature(json, "pacTemperatureBallonEcs") == "--");
-    assert(pacTemperature(json, "pacConsigneEauZ1") == "-2.0 C");
-    assert(pacTemperature(json, "pacConsigneTampon") == "--");
+    assert(pacValeur(json, "pacConsigneEauZ1") == "-2.0");
     assert(pacValeur("{}", "pacCompresseur") == "");
     // "pacCompresseur" ne doit pas trouver "pacFrequenceCompresseur".
     assert(pacValeur("{\"pacFrequenceCompresseur\":48}", "pacCompresseur") == "");

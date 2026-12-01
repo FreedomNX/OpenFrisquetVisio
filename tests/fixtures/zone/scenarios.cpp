@@ -276,15 +276,16 @@ void verifierStatutChaudiereConnect() {
             assert(publications.at("frisquet/pac/pacEcsEnCours") == "OFF");
             assert(publications.at("frisquet/pac/pacModeEcs") == "Stop");
             assert(publications.at("frisquet/pac/pacDebitCondenseur") == "978");
-            assert(publications.at("frisquet/pac/pacTemperatureTampon") == "23.4");
-            assert(publications.at("frisquet/pac/pacConsigneTampon") == "23.1");
-            assert(publications.at("frisquet/pac/pacTemperatureBallonEcs") == "52.5");
+            // Tampon, loi d'eau et ballon portés par les entités communes, aussi en passif.
+            assert(!publications.count("frisquet/pac/pacTemperatureTampon"));
+            assert(banc.z1.getTemperatureDepart() == 23.4f && banc.z1.getTemperatureConsigneDepart() == 23.1f);
+            assert(banc.chaudiere.getTemperatureECS() == 52.5f);
             assert(publications.at("frisquet/pac/pacFrequenceCompresseur") == "30");
             assert(publications.at("frisquet/pac/pacCourant") == "2");
             const std::string json = banc.chaudiere.pac().json();
             assert(json.find("\"pacCompresseur\":true") != std::string::npos);
             assert(json.find("\"pacModeEcs\":\"Stop\"") != std::string::npos);
-            assert(json.find("\"pacTemperatureTampon\":23.4") != std::string::npos);
+            assert(json.find("\"pacDebitCondenseur\":978") != std::string::npos);
             assert(banc.chaudiere.estPac());
             // État 0x29 (fonctionnement) et compresseur en marche dans 0x7B70.
             assert(publications.at("frisquet/chaudiere/etatChaudiere") == "Chauffage");
@@ -372,7 +373,8 @@ void verifierProfilPac() {
         assert(isnan(banc.chaudiere.getTemperatureCDC()) && isnan(banc.chaudiere.getTemperatureFumees()));
         assert(isnan(banc.chaudiere.getPuissanceInstantaneeECS()) && isnan(banc.chaudiere.getPression()));
         assert(banc.chaudiere.getModeFonctionnementRaw() == 0xFFFF);
-        assert(publications.at("frisquet/pac/pacTemperatureDepart") == "31.5");
+        // Le départ de la PAC est publié depuis 0x7B78 (lu toutes les 3 min), pas depuis ce bloc.
+        assert(!publications.count("frisquet/pac/pacTemperatureDepart"));
         assert(publications.at("frisquet/chaudiere/temperatureECS") == "52.50");
         assert(!publications.count("frisquet/chaudiere/pression"));
         for (const char* id : ENTITES_GAZ) assert(!publications.count(String("frisquet/chaudiere/") + id));

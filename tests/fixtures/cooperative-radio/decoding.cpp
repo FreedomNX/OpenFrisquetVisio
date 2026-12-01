@@ -68,7 +68,7 @@ int main() {
     }
     assert(m.z1.ambient == 21.5f && m.z1.setpoint == 20.5f);
 
-    // PAC (0x84) : même bloc à 0x7ABA. Zones, extérieure et ballon ECS gardés ; le départ de la PAC (0x7AC5)
+    // PAC (0x84) : même bloc à 0x7ABA. Zones, extérieure et ballon ECS gardés ; le champ « CDC » (0x7AC5, départ de la PAC publié depuis 0x7B78)
     // va à PompeAChaleur ; corps de chauffe, fumées, puissances, pression et mode de fonctionnement ignorés.
     Model pac;
     pac.cfg.boiler = 0x84;

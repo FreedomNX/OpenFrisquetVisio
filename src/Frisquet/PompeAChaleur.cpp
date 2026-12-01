@@ -1,0 +1,107 @@
+#include "PompeAChaleur.h"
+#include "../Logs.h"
+
+namespace {
+using D = PompeAChaleur::Decodage;
+
+// Seules les valeurs recoupées (écran de la PAC, cloud Frisquet, compteur électrique, essais) sont publiées.
+const PompeAChaleur::Valeur VALEURS[] = {
+    // 0x7B70 : octet haut = bits d'état
+    {"pacCompresseur", "Compresseur", 0x7B70, D::BitHaut, 0, nullptr, "running", nullptr, false},
+    {"pacCirculateur", "Circulateur", 0x7B70, D::BitHaut, 1, nullptr, "running", nullptr, false},
+    {"pacEcsEnCours", "Production ECS en cours", 0x7B70, D::BitHaut, 3, nullptr, "heat", nullptr, false},
+    // 0x7B73 : mode ECS appliqué par la PAC (E0 Max, 60 Eco, 40 Eco+, 00 Stop)
+    {"pacModeEcs", "Mode ECS appliqué", 0x7B73, D::ModeEcs, 0, nullptr, nullptr, nullptr, true},
+    {"pacDebitCondenseur", "Débit condenseur", 0x7B74, D::Entier, 0, "L/h", "volume_flow_rate", "measurement", false},
+    {"pacTemperatureTampon", "Température tampon", 0x7B75, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
+    {"pacConsigneTampon", "Consigne tampon", 0x7B77, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
+    {"pacTemperatureBallonEcs", "Température ballon ECS", 0x7B79, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
+    {"pacConsigneDepart", "Consigne de départ", 0x7B7B, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
+    {"pacFrequenceCompresseur", "Fréquence compresseur", 0x7B82, D::OctetBas, 0, "Hz", "frequency", "measurement", true},
+    {"pacCourant", "Courant absorbé", 0x7B8A, D::Entier, 0, "A", "current", "measurement", true},
+    // 0x7B8C : compteurs du jour en kWh entiers, remis à zéro à minuit (heure de la PAC)
+    {"pacChaleurChauffageJour", "Chaleur produite chauffage (jour)", 0x7B8E, D::Entier, 0, "kWh", "energy", "total_increasing", false},
+    {"pacChaleurEcsJour", "Chaleur produite ECS (jour)", 0x7B8F, D::Entier, 0, "kWh", "energy", "total_increasing", false},
+    {"pacElectriciteChauffageJour", "Électricité chauffage (jour)", 0x7B90, D::Entier, 0, "kWh", "energy", "total_increasing", false},
+    {"pacElectriciteEcsJour", "Électricité ECS (jour)", 0x7B91, D::Entier, 0, "kWh", "energy", "total_increasing", false},
+    {"pacTemperatureExterieureMoyenne", "Température extérieure moyenne", 0x7BA0, D::Dixiemes, 0, "°C", "temperature", "measurement", true},
+    // 0x7BA8 : copie des réglages du circuit 1 (0x7943-0x7944)
+    {"pacDepartMiniZ1", "Départ mini Z1", 0x7BAA, D::OctetHaut, 0, "°C", "temperature", nullptr, true},
+    {"pacDepartMaxiZ1", "Départ maxi Z1", 0x7BAA, D::OctetBas, 0, "°C", "temperature", nullptr, true},
+    // 0x7AA8 : zone 1 vue par la PAC
+    {"pacDemandeChauffeZ1", "Demande de chauffe Z1", 0x7AB3, D::BitHaut, 6, nullptr, "heat", nullptr, false},
+    {"pacConsigneEauZ1", "Consigne d'eau Z1", 0x7ABD, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
+};
+constexpr size_t NB_VALEURS = sizeof(VALEURS) / sizeof(VALEURS[0]);
+constexpr uint16_t PAS_DE_SONDE = 0x04F6;
+}
+
+void PompeAChaleur::begin(MqttDevice& device) {
+    info("[PAC][MQTT] Initialisation des entités de la pompe à chaleur.");
+    _active = true;
+    _entites.resize(NB_VALEURS);
+    _publie.resize(NB_VALEURS);
+    for (size_t i = 0; i < NB_VALEURS; ++i) {
+        const Valeur& v = VALEURS[i];
+        MqttEntity& e = _entites[i];
+        const bool binaire = v.decodage == D::BitHaut || v.decodage == D::BitBas;
+        e.id = v.id;
+        e.name = v.nom;
+        e.component = binaire ? "binary_sensor" : "sensor";
+        e.stateTopic = MqttTopic(MqttManager::compose({device.baseTopic, "pac", v.id}), 0, true);
+        if (v.unite) e.set("unit_of_measurement", v.unite);
+        if (v.classe) e.set("device_class", v.classe);
+        if (v.classeEtat) e.set("state_class", v.classeEtat);
+        if (v.diagnostic) e.set("entity_category", "diagnostic");
+        _mqtt.registerEntity(device, e, true);
+    }
+}
+
+bool PompeAChaleur::mot(uint16_t adresse, uint16_t& valeur) const {
+    auto it = _memoire.find(adresse);
+    if (it == _memoire.end()) return false;
+    valeur = it->second;
+    return true;
+}
+
+String PompeAChaleur::texte(const Valeur& v) const {
+    uint16_t w;
+    if (!mot(v.adresse, w)) return String();
+    char b[16];
+    switch (v.decodage) {
+        case D::Dixiemes:
+            if (w == PAS_DE_SONDE) return "None";
+            return dtostrf(static_cast<int16_t>(w) / 10.0, 0, 1, b);
+        case D::Entier: return String(w);
+        case D::OctetHaut: return String(w >> 8);
+        case D::OctetBas: return String(w & 0xFF);
+        case D::BitHaut: return ((w >> 8) >> v.bit) & 1 ? "ON" : "OFF";
+        case D::BitBas: return ((w & 0xFF) >> v.bit) & 1 ? "ON" : "OFF";
+        case D::Centiemes: return dtostrf(w / 100.0, 0, 2, b);
+        case D::ModeEcs:
+            switch (w & 0xFF) {
+                case 0xE0: return "Max";
+                case 0x60: return "Eco";
+                case 0x40: return "Eco+";
+                case 0x00: return "Stop";
+                default:
+                    snprintf(b, sizeof(b), "0x%02X", w & 0xFF);
+                    return b;
+            }
+    }
+    return String();
+}
+
+void PompeAChaleur::appliquer(uint16_t adresse, const byte* donnees, uint16_t mots) {
+    if (!_active || !donnees) return;
+    for (uint16_t k = 0; k < mots; ++k) {
+        _memoire[adresse + k] = static_cast<uint16_t>(donnees[2 * k] << 8 | donnees[2 * k + 1]);
+    }
+    for (size_t i = 0; i < NB_VALEURS; ++i) {
+        const Valeur& v = VALEURS[i];
+        if (v.adresse < adresse || v.adresse >= adresse + mots) continue;
+        const String t = texte(v);
+        if (!t.length() || t == _publie[i]) continue;
+        if (_mqtt.publishState(_entites[i], t)) _publie[i] = t;
+    }
+}

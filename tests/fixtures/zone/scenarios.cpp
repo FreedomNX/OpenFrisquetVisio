@@ -250,6 +250,15 @@ void verifierStatutChaudiereConnect() {
                     if (adresse == 0x7541) {reception[7] = 0x19; reception[8] = 2; reception[10] = 0x11;}
                     if (adresse == 0xA02E) {assert(octets == 2); reception[7] = etat; reception[8] = 6;}
                     if (adresse == 0xA0FC) reception[8] = 8;
+                    if (adresse == 0x7B70 && octets == 56) {
+                        // Bloc relevé sur une TEAMAO 4 SWELL, compresseur en marche (01/12/2026 10:47).
+                        const uint16_t mots[28] = {0x0302, 0x0040, 0x0080, 0x0000, 0x03D2, 0x00EA, 0x04F6,
+                            0x00E7, 0x00F6, 0x020D, 0x0000, 0x00E7, 0x00FA, 0x00D7, 0x00FF, 0x262A, 0x0501,
+                            0x0005, 0x291E, 0x6120, 0, 0, 0, 0, 0, 0, 0x0002, 0x08CD};
+                        for (unsigned k = 0; k < 28; ++k) {
+                            reception[7 + 2 * k] = mots[k] >> 8; reception[8 + 2 * k] = mots[k] & 0xFF;
+                        }
+                    }
                     traite = emissions.size();
                 }
                 if (emissions.size() == objectif && reception.empty() && !banc.radio.busy()) return;
@@ -257,10 +266,26 @@ void verifierStatutChaudiereConnect() {
             }
             assert(false && "collecte Connect non terminée");
         };
-        collecter(7, 0x29);
+        // Collecte initiale : 7 lectures sur chaudière, 9 sur PAC (0x84 : sans consommations, avec ses 5 blocs).
+        const unsigned initiales = boiler == 0x84 ? 9 : 7;
+        collecter(initiales, 0x29);
         assert(banc.chaudiere.etatChaudiereConnu() && publications.at(topic) == "ON");
+        if (boiler == 0x84) {
+            assert(publications.at("frisquet/pac/pacCompresseur") == "ON");
+            assert(publications.at("frisquet/pac/pacCirculateur") == "ON");
+            assert(publications.at("frisquet/pac/pacEcsEnCours") == "OFF");
+            assert(publications.at("frisquet/pac/pacModeEcs") == "Stop");
+            assert(publications.at("frisquet/pac/pacDebitCondenseur") == "978");
+            assert(publications.at("frisquet/pac/pacTemperatureTampon") == "23.4");
+            assert(publications.at("frisquet/pac/pacConsigneTampon") == "23.1");
+            assert(publications.at("frisquet/pac/pacTemperatureBallonEcs") == "52.5");
+            assert(publications.at("frisquet/pac/pacFrequenceCompresseur") == "30");
+            assert(publications.at("frisquet/pac/pacCourant") == "2");
+        } else {
+            for (const auto& p : publications) assert(p.first.find("frisquet/pac/") != 0);
+        }
         setTime(0, 3, 0, 21, 11, 26);
-        collecter(9, 0x28);
+        collecter(initiales + 2, 0x28);
         assert(publications.at(topic) == "OFF");
 
         Banc passif;

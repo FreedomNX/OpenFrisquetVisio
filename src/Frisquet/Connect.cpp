@@ -210,12 +210,22 @@ bool Connect::applyInformation(const byte* data, size_t length, const uint32_t* 
     return true;
 }
 
+// Blocs propres à la PAC (0x7AA8, 0x7B70-0x7BFB) : décodés par PompeAChaleur ; 0x7BAE = pression en centièmes de bar.
+bool Connect::applyPac(uint16_t address, const byte* data, size_t length, uint16_t words) {
+    const size_t prefix = sizeof(FrisquetRadio::RadioTrameHeader) + 1;
+    if (!data || !words || length < prefix + words * 2U || data[prefix - 1] != words * 2U) return false;
+    auto& pac = _chaudiere.pac();
+    pac.appliquer(address, data + prefix, words);
+    uint16_t pression;
+    if (address <= 0x7BAE && 0x7BAE < address + words && pac.mot(0x7BAE, pression) && pression != 0x04F6) {
+        _chaudiere.setPression(pression / 100.0f);
+        _chaudiere.publishPression();
+    }
+    return true;
+}
+
 // A02E contient l'octet d'état chaudière puis le jour de semaine, comme dans
 // le bloc A029 des satellites. Ne pas interpréter le mot entier comme l'état.
-bool Connect::applyPac(const byte* data, size_t length, uint16_t words) {
-    const size_t prefix = sizeof(FrisquetRadio::RadioTrameHeader) + 1;
-    return data && length >= prefix + words * 2U && data[prefix - 1] == words * 2U;
-}
 
 bool Connect::applyBoilerStatus(const byte* data, size_t length) {
     const size_t prefix = sizeof(FrisquetRadio::RadioTrameHeader) + 1;
@@ -334,23 +344,11 @@ bool Connect::setModeECS(const String& modeECS) {
     return _chaudiere.setModeECS(modeECS);
 }
 
-// Octet de mode ECS (0xA0FC) écrit par la box Connect sur une pompe à chaleur.
-static const struct { uint8_t brut; Chaudiere::MODE_ECS mode; } MODES_ECS_PAC[] = {
-    {0xB9, Chaudiere::MODE_ECS::MAX}, {0x99, Chaudiere::MODE_ECS::ECO},
-    {0x91, Chaudiere::MODE_ECS::ECOPLUS}, {0x81, Chaudiere::MODE_ECS::STOP},
-};
-
 void Connect::setModeECSFromRaw(uint8_t rawModeECS) {
     if (BoilerIdentity::heatPump(getConfig().boilerId())) {
-        for (const auto& m : MODES_ECS_PAC) {
-            if (m.brut == rawModeECS) {
-                info("[CONNECT] modeECS PAC reçu brut=0x%02X", rawModeECS);
-                setModeECS(m.mode);
-                return;
-            }
-        }
-        error("[CONNECT] modeECS PAC inconnu : 0x%02X", rawModeECS);
-        setModeECS(MODE_ECS::INCONNU);
+        const uint8_t mode = BoilerIdentity::heatPumpEcsMode(rawModeECS);
+        if (mode == 0xFF) error("[CONNECT] modeECS PAC inconnu : 0x%02X", rawModeECS);
+        setModeECS(static_cast<MODE_ECS>(mode));
         return;
     }
     _modeECSFrameBits = rawModeECS & 0x81;
@@ -361,10 +359,7 @@ void Connect::setModeECSFromRaw(uint8_t rawModeECS) {
 
 uint8_t Connect::encodeModeECSForSend() {
     if (BoilerIdentity::heatPump(getConfig().boilerId())) {
-        for (const auto& m : MODES_ECS_PAC) {
-            if (m.mode == getModeECS()) return m.brut;
-        }
-        return 0;
+        return BoilerIdentity::heatPumpEcsRaw(static_cast<uint8_t>(getModeECS()));
     }
     return ((uint8_t)getModeECS() & 0x7E) | _modeECSFrameBits;
 }
@@ -453,6 +448,12 @@ bool Connect::envoyerModeECS() {
 }
 
 bool Connect::handlePassiveReadResponse(uint16_t adresseMemoire, const byte* buff, size_t length) {
+    // PAC : blocs lus par la box Connect (0x7B70, 0x7B8C, 0x7BA8, 0x7BC4).
+    const size_t prefixe = sizeof(FrisquetRadio::RadioTrameHeader) + 1;
+    if (BoilerIdentity::heatPump(getConfig().boilerId()) && length > prefixe
+        && adresseMemoire >= 0x7B70 && adresseMemoire < 0x7BFC) {
+        return applyPac(adresseMemoire, buff, length, buff[prefixe - 1] / 2);
+    }
     if (adresseMemoire == 0xA02E) {
         if (!applyBoilerStatus(buff, length)) return false;
         publishMqtt();
@@ -798,7 +799,8 @@ void Connect::loop() {
     if (_initialReadPending) {
         // Rester en attente jusqu'à la fin : une annulation doit permettre
         // de recommencer avec le réseau et l'association courants.
-        startReads(ReadKind::Firmware, pac ? ReadKind::PacDivers : ReadKind::Ecs);
+        if (pac) startReads(ReadKind::Firmware, ReadKind::PacDivers);
+        else startReads(ReadKind::Firmware, ReadKind::Ecs);
         return;
     }
     if (RadioSchedule::quietWindow(RadioSchedule::clockSeconds())) return;
@@ -846,7 +848,7 @@ void Connect::startReads(ReadKind first, ReadKind last) {
         case ReadKind::Ecs: info("[CONNECT] Récupération du mode ECS..."); break;
         case ReadKind::PacEtat:
         case ReadKind::PacZone:
-        case ReadKind::PacCompteurs: debug("[CONNECT] Lecture des blocs PAC..."); break;
+        case ReadKind::PacCompteurs:
         case ReadKind::PacReglages:
         case ReadKind::PacDivers:
         case ReadKind::Annual:
@@ -870,10 +872,14 @@ void Connect::pollReads() {
         // peut occuper la radio pendant les 100 ms d'intervalle.
         if (radio().busy() || _modeEcsCommandPending || static_cast<int32_t>(millis() - _readDeadline) < 0
             || radio().hasPendingPacket()) return;
-        if (BoilerIdentity::heatPump(getConfig().boilerId()) && lectureConsommation(_readKind)) {
-            // Pas de consommations sur une PAC : 0x7AE0 y contient le mode ECS et des réglages.
+        // Pas de consommations sur une PAC : 0x7AE0 y contient le mode ECS et des réglages.
+        while (BoilerIdentity::heatPump(getConfig().boilerId()) && lectureConsommation(_readKind)
+               && _readKind != _lastRead) {
             _readKind = static_cast<ReadKind>(static_cast<uint8_t>(_readKind) + 1);
             _readAttempts = 0;
+        }
+        if (BoilerIdentity::heatPump(getConfig().boilerId()) && lectureConsommation(_readKind)) {
+            _readKind = ReadKind::None;
             return;
         }
         uint16_t address = 0, words = 0;
@@ -927,11 +933,11 @@ void Connect::pollReads() {
             case ReadKind::Annual: success = setConsommationAnnuelle(data, length); break;
             case ReadKind::PreviousAnnual: success = setConsommationAnnuelle(data, length, true); break;
             case ReadKind::Ecs: success = applyEcs(data, length); break;
-            case ReadKind::PacEtat: success = applyPac(data, length, 0x1C); break;
-            case ReadKind::PacZone: success = applyPac(data, length, 0x1C); break;
-            case ReadKind::PacCompteurs: success = applyPac(data, length, 0x1C); break;
-            case ReadKind::PacReglages: success = applyPac(data, length, 0x14); break;
-            case ReadKind::PacDivers: success = applyPac(data, length, 0x0F); break;
+            case ReadKind::PacEtat: success = applyPac(0x7B70, data, length, 0x1C); break;
+            case ReadKind::PacZone: success = applyPac(0x7AA8, data, length, 0x1C); break;
+            case ReadKind::PacCompteurs: success = applyPac(0x7B8C, data, length, 0x1C); break;
+            case ReadKind::PacReglages: success = applyPac(0x7BA8, data, length, 0x14); break;
+            case ReadKind::PacDivers: success = applyPac(0x7BC4, data, length, 0x0F); break;
             case ReadKind::None: return;
         }
     }

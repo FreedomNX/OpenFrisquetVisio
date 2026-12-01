@@ -5,6 +5,8 @@
 #include "../MQTT/MqttManager.h"
 #include "../Config.h"
 #include "HistoriqueVeille.h"
+#include "PompeAChaleur.h"
+#include "BoilerIdentity.h"
 
 class Chaudiere {
 public:
@@ -61,11 +63,18 @@ public:
         CHAUFFAGE_ECS = 0x07
     };
 
-    Chaudiere(MqttManager& mqtt, Config& cfg) : _mqtt(mqtt), _cfg(cfg) {}
+    Chaudiere(MqttManager& mqtt, Config& cfg) : _mqtt(mqtt), _cfg(cfg), _pac(mqtt) {}
+
+    // Les entités de la PAC sont déclarées dès que l'identifiant 0x84 est connu (configuration ou première réponse).
+    PompeAChaleur& pac() {
+        if (!_pac.active() && _device && BoilerIdentity::heatPump(_cfg.boilerId())) _pac.begin(*_device);
+        return _pac;
+    }
 
     void begin(std::function<void(const String&)> modeEcsCommandCb = {});
     void publishMqtt();
     void publishModeEcs();
+    void publishPression();
 
     void setTemperatureExterieure(float temperature);
     void setTemperatureECS(float temperature);
@@ -115,6 +124,8 @@ public:
 private:
     MqttManager& _mqtt;
     Config& _cfg;
+    PompeAChaleur _pac;
+    MqttDevice* _device = nullptr;
 
     float _temperatureECS = NAN;
     float _temperatureCDC = NAN;

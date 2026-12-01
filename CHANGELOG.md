@@ -2,6 +2,17 @@
 
 ## À venir
 
+### Ajouts
+
+- Pompe à chaleur Frisquet (identifiant radio `0x84`, relevé sur une TEAMAO 4
+  SWELL) : état du compresseur et du circulateur, températures et consignes du
+  tampon et du ballon ECS, débit, fréquence, courant, demande de chauffe de la
+  zone 1, énergies produites et consommées du jour, départs mini et maxi, publiés
+  dans Home Assistant. En Connect passif, ces valeurs viennent des lectures de la
+  box ; en Connect actif, le module lit lui-même les blocs `0x7B70`, `0x7AA8`,
+  `0x7B8C`, `0x7BA8` et `0x7BC4`. Le mode ECS utilise les codes de la PAC (`B9` Max,
+  `99` Eco, `91` Eco+, `81` Stop) et les consommations chaudière ne sont plus lues.
+
 ### Corrections
 
 - Les entités Home Assistant deviennent indisponibles lorsque la passerelle perd

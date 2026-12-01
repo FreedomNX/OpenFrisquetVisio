@@ -86,6 +86,13 @@ struct Chaudiere {
     void setPuissanceInstantaneeChauffage(float v) { powerHeat = v; }
     void setModeFonctionnement(uint16_t v) { state = v; }
     void setPression(float v) { pressure = v; }
+    void publishPression() {}
+    struct Pac {
+        unsigned blocs = 0;
+        void appliquer(uint16_t, const byte*, uint16_t) { ++blocs; }
+        bool mot(uint16_t, uint16_t&) const { return false; }
+    } pacModel;
+    Pac& pac() { return pacModel; }
     uint32_t jourConsommation = 0;
     void setConsommationVeille(int h, int e, uint32_t jour) {
         heat = h;

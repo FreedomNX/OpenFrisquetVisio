@@ -157,6 +157,9 @@ void Chaudiere::begin(std::function<void(const String&)> modeEcsCommandCb) {
     _mqttEntities.pression.set("device_class", "pressure");
     _mqttEntities.pression.set("unit_of_measurement", "bar");
     _mqtt.registerEntity(*device, _mqttEntities.pression, true);
+
+    _device = device;
+    pac();
 }
 
 void Chaudiere::publishMqtt() {
@@ -352,6 +355,10 @@ bool Chaudiere::setModeECS(const String& modeECS) {
     }
 
     return true;
+}
+
+void Chaudiere::publishPression() {
+    if (!isnan(getPression())) _mqtt.publishState(_mqttEntities.pression, getPression());
 }
 
 void Chaudiere::setPression(float pression) {

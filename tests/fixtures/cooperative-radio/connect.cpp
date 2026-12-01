@@ -164,13 +164,19 @@ int main() {
         model._cfg.boiler = boiler;
         seconds = 0;
         tick(model, 0);
-        const uint16_t offset = boiler == 0x84 ? 0xc8 : 0;
-        const uint16_t registers[] = {0x7541, uint16_t(0x79f2 + offset), 0xa02e,
-                                      uint16_t(0x7a18 + offset), 0xa063, 0xa07b, 0xa0fc};
-        const byte words[] = {2, 0x1c, 1, 0x1c, 0x18, 0x18, 1};
-        // Ni la version ni l'année précédente ne modifient une valeur MQTT.
-        const unsigned published[] = {0, 1, 2, 3, 4, 4, 5};
-        for (unsigned i = 0; i < 7; ++i) {
+        // 0x84 = pompe à chaleur : pas de consommations (0x7AE0 n'en contient pas), puis ses blocs propres.
+        const bool pac = boiler == 0x84;
+        const std::vector<uint16_t> registers = pac
+            ? std::vector<uint16_t>{0x7541, 0x7aba, 0xa02e, 0xa0fc, 0x7b70, 0x7aa8, 0x7b8c, 0x7ba8, 0x7bc4}
+            : std::vector<uint16_t>{0x7541, 0x79f2, 0xa02e, 0x7a18, 0xa063, 0xa07b, 0xa0fc};
+        const std::vector<byte> words = pac
+            ? std::vector<byte>{2, 0x1c, 1, 1, 0x1c, 0x1c, 0x1c, 0x14, 0x0f}
+            : std::vector<byte>{2, 0x1c, 1, 0x1c, 0x18, 0x18, 1};
+        // Ni la version, ni l'année précédente, ni les blocs PAC ne passent par publishMqtt().
+        const std::vector<unsigned> published = pac
+            ? std::vector<unsigned>{0, 1, 2, 3, 3, 3, 3, 3, 3}
+            : std::vector<unsigned>{0, 1, 2, 3, 4, 4, 5};
+        for (unsigned i = 0; i < registers.size(); ++i) {
             const uint32_t begin = i * 140;
             if (i) tick(model, begin);
             tick(model, begin + 30);
@@ -184,7 +190,8 @@ int main() {
             assert(model._zone3.publishes == (i ? 1U : 0U));
         }
         assert(model._connect._readKind == Kind::None && !model._radio.busy());
-        assert(model._zone1.ambient == 21.5f && model.boiler.heat == 456);
+        assert(model._zone1.ambient == 21.5f && model.boiler.heat == (pac ? -999 : 456));
+        assert(model.boiler.pacModel.blocs == (pac ? 5U : 0U));
         assert(model.boiler.statusKnown && model.boiler.boilerStatus == 0x29);
     }
 

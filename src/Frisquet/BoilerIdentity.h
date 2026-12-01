@@ -18,6 +18,12 @@ inline uint8_t heatPumpEcsMode(uint8_t raw) {
     for (const auto& m : HEAT_PUMP_ECS) if (m[0] == raw) return m[1];
     return 0xFF;
 }
+// Mode ECS appliqué par la PAC (octet bas de 0x7B73, un bit par cran) : E0 Max, 60 Eco, 40 Eco+, 00 Stop.
+constexpr uint8_t HEAT_PUMP_ECS_APPLIED[][2] = {{0xE0, 0x00}, {0x60, 0x08}, {0x40, 0x18}, {0x00, 0x28}};
+inline uint8_t heatPumpEcsAppliedMode(uint8_t applied) {
+    for (const auto& m : HEAT_PUMP_ECS_APPLIED) if (m[0] == applied) return m[1];
+    return 0xFF;
+}
 inline uint8_t heatPumpEcsRaw(uint8_t mode) {
     for (const auto& m : HEAT_PUMP_ECS) if (m[1] == mode) return m[0];
     return 0;

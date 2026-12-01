@@ -25,6 +25,8 @@
 - Sur PAC, l'état publié distingue « Production ECS », « Chauffage » (compresseur
   en marche), « En attente » et « Chauffage arrêté » (état `0x20` : la PAC coupe
   elle-même le chauffage par temps doux).
+- Sur PAC en Connect passif, le mode ECS est connu sans attendre une écriture de la
+  box : il vient du mode que la PAC applique (`0x7B73`).
 - Sur PAC, le portail parle de « PAC » et remplace les tuiles gaz (corps de chauffe,
   fumées, puissances, consommations) par l'état du compresseur, du circulateur, de
   l'ECS et de la demande Z1, les températures et consignes, le fonctionnement et les

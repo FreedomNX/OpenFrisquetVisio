@@ -288,6 +288,8 @@ void verifierStatutChaudiereConnect() {
             assert(banc.chaudiere.estPac());
             // État 0x29 (fonctionnement) et compresseur en marche dans 0x7B70.
             assert(publications.at("frisquet/chaudiere/etatChaudiere") == "Chauffage");
+            // A0FC lu avec un code inconnu de la PAC : le mode ECS vient du mode appliqué (0x7B73 = 00, Stop).
+            assert(publications.at("frisquet/chaudiere/modeECS") == "Stop");
             // Bloc Information (0x7ABA) : départ de la PAC, sans corps de chauffe ni grandeurs gaz.
             assert(publications.count("frisquet/pac/pacTemperatureDepart"));
             for (const auto& p : publications) {

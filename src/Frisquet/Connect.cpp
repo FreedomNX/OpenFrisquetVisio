@@ -228,6 +228,18 @@ bool Connect::applyPac(uint16_t address, const byte* data, size_t length, uint16
     pac.appliquer(address, data + prefix, words);
     // L'état affiché sur PAC dépend aussi des bits de 0x7B70 (compresseur, production ECS).
     if (address == 0x7B70) _chaudiere.publishEtat();
+    // En Connect passif, la box ne relit 0xA0FC qu'à ses propres écritures : le mode ECS vient alors de
+    // celui que la PAC applique (0x7B73). En actif, seulement tant qu'il est inconnu, pour ne pas
+    // contredire une commande que la PAC n'a pas encore prise en compte.
+    uint16_t ecs;
+    if (address <= 0x7B73 && 0x7B73 < address + words && pac.mot(0x7B73, ecs) && !_modeEcsCommandPending
+        && (getConfig().useConnectPassive() || getModeECS() == MODE_ECS::INCONNU)) {
+        const uint8_t mode = BoilerIdentity::heatPumpEcsAppliedMode(ecs & 0xFF);
+        if (mode != 0xFF && static_cast<uint8_t>(getModeECS()) != mode) {
+            setModeECS(static_cast<MODE_ECS>(mode));
+            _chaudiere.publishModeEcs();
+        }
+    }
     uint16_t pression;
     if (address <= 0x7BAE && 0x7BAE < address + words && pac.mot(0x7BAE, pression) && pression != 0x04F6) {
         _chaudiere.setPression(pression / 100.0f);

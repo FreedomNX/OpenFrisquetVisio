@@ -120,10 +120,11 @@ class Connect : public FrisquetDevice {
         RadioSchedule _ecsSchedule;
         RadioSchedule _pacSchedule, _pacCompletSchedule;
         bool _initialReadPending = true;
-        // Pac* : blocs lus par la box Connect sur une pompe à chaleur (0x7B70, 0x7B8C, 0x7BA8, 0x7BC4). Ils ne sont pas
+        // Pac* : blocs lus par la box Connect sur une pompe à chaleur (0x7B70, 0x7B8C, 0x7BA8, 0x7BC4), plus 0x7AA8 (zone 1 vue par la PAC : ambiante et
+        // consigne reçues, consigne d'eau, demande de chauffe). Ils ne sont pas
         // décodés ici ; les trames restent visibles dans le journal radio pour les outils externes.
         enum class ReadKind : uint8_t { Firmware, Information, Status, Consumption, Annual, PreviousAnnual, Ecs,
-                                        PacEtat, PacCompteurs, PacReglages, PacDivers, None };
+                                        PacEtat, PacZone, PacCompteurs, PacReglages, PacDivers, None };
         static bool lectureConsommation(ReadKind kind) {
             return kind == ReadKind::Consumption || kind == ReadKind::Annual || kind == ReadKind::PreviousAnnual;
         }

@@ -809,9 +809,9 @@ void Connect::loop() {
         startReads(ReadKind::Information, ReadKind::Status);
         return;
     }
-    // PAC : état toutes les 5 min (x4:00, x9:00), compteurs et réglages toutes les 10 min (x5:00).
+    // PAC : état et zone 1 toutes les 5 min (x4:00, x9:00), compteurs et réglages toutes les 10 min (x5:00).
     if (pac && _pacSchedule.due(300, 240)) {
-        startReads(ReadKind::PacEtat, ReadKind::PacEtat);
+        startReads(ReadKind::PacEtat, ReadKind::PacZone);
         return;
     }
     if (pac && _pacCompletSchedule.due(600, 300)) {
@@ -845,6 +845,7 @@ void Connect::startReads(ReadKind first, ReadKind last) {
         case ReadKind::Consumption: info("[CONNECT] Récupération des consommations..."); break;
         case ReadKind::Ecs: info("[CONNECT] Récupération du mode ECS..."); break;
         case ReadKind::PacEtat:
+        case ReadKind::PacZone:
         case ReadKind::PacCompteurs: debug("[CONNECT] Lecture des blocs PAC..."); break;
         case ReadKind::PacReglages:
         case ReadKind::PacDivers:
@@ -885,6 +886,7 @@ void Connect::pollReads() {
             case ReadKind::PreviousAnnual: address = 0xA07B; words = 0x18; break;
             case ReadKind::Ecs: address = 0xA0FC; words = 1; break;
             case ReadKind::PacEtat: address = 0x7B70; words = 0x1C; break;
+            case ReadKind::PacZone: address = 0x7AA8; words = 0x1C; break;
             case ReadKind::PacCompteurs: address = 0x7B8C; words = 0x1C; break;
             case ReadKind::PacReglages: address = 0x7BA8; words = 0x14; break;
             case ReadKind::PacDivers: address = 0x7BC4; words = 0x0F; break;
@@ -926,6 +928,7 @@ void Connect::pollReads() {
             case ReadKind::PreviousAnnual: success = setConsommationAnnuelle(data, length, true); break;
             case ReadKind::Ecs: success = applyEcs(data, length); break;
             case ReadKind::PacEtat: success = applyPac(data, length, 0x1C); break;
+            case ReadKind::PacZone: success = applyPac(data, length, 0x1C); break;
             case ReadKind::PacCompteurs: success = applyPac(data, length, 0x1C); break;
             case ReadKind::PacReglages: success = applyPac(data, length, 0x14); break;
             case ReadKind::PacDivers: success = applyPac(data, length, 0x0F); break;
@@ -959,6 +962,7 @@ void Connect::completeRead(bool success, int16_t result) {
             case ReadKind::PreviousAnnual: break;
             case ReadKind::Firmware: break;
             case ReadKind::PacEtat:
+            case ReadKind::PacZone:
             case ReadKind::PacCompteurs:
             case ReadKind::PacReglages:
             case ReadKind::PacDivers: break;
@@ -997,6 +1001,7 @@ void Connect::completeRead(bool success, int16_t result) {
                     : "[CONNECT] Récupération impossible");
                 break;
             case ReadKind::PacEtat:
+            case ReadKind::PacZone:
             case ReadKind::PacCompteurs:
             case ReadKind::PacReglages:
             case ReadKind::PacDivers:

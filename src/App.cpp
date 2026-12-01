@@ -12,7 +12,7 @@ void App::begin() {
 #endif
 
   initConfig();
-#if defined(OFV_SCREEN_V3)
+#if defined(OFV_SCREEN)
   _screen.begin(_frisquetManager, _networkManager);
 #endif
   initNetwork();
@@ -26,7 +26,7 @@ void App::begin() {
 }
 
 void App::loop() {
-#if defined(OFV_SCREEN_V3)
+#if defined(OFV_SCREEN)
   _screen.loop();
 #endif
   // boucle des services

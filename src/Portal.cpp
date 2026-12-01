@@ -799,7 +799,7 @@ void Portal::handleGetConfig() {
 
   String json = "{";
   json += "\"developerMode\":" + String(_frisquetManager.config().developerMode() ? "true" : "false") + ",";
-#if defined(OFV_SCREEN_V3)
+#if defined(OFV_SCREEN)
   const auto& screenCfg = _frisquetManager.config();
   json += "\"displaySupported\":true,";
   json += "\"displayEnabled\":" + String(screenCfg.displayEnabled() ? "true" : "false") + ",";
@@ -921,7 +921,7 @@ void Portal::handlePostConfig() {
       return;
     }
   }
-#if defined(OFV_SCREEN_V3)
+#if defined(OFV_SCREEN)
   uint16_t screenBrightness = cfg.displayBrightness(), screenTimeout = cfg.displayTimeout();
   bool validScreen = true;
   for (const char* name : {"displayEnabled", "displayFlip", "displayAutoCycle"}) {
@@ -1168,7 +1168,7 @@ void Portal::handlePostConfig() {
   }
 
   if (changePortalPassword) cfg.portalPassword(portalPassword);
-#if defined(OFV_SCREEN_V3)
+#if defined(OFV_SCREEN)
   if (_srv.hasArg("displayEnabled")) cfg.displayEnabled(_srv.arg("displayEnabled") == "true");
   if (_srv.hasArg("displayFlip")) cfg.displayFlip(_srv.arg("displayFlip") == "true");
   if (_srv.hasArg("displayAutoCycle")) cfg.displayAutoCycle(_srv.arg("displayAutoCycle") == "true");

@@ -2,6 +2,11 @@
 
 ## À venir
 
+### Ajouts
+
+- Écran OLED des Heltec V4 et V4.3 : même affichage et mêmes réglages que sur V3
+  (le firmware alimente et pilote l'écran lui-même).
+
 ### Corrections
 
 - Les entités Home Assistant deviennent indisponibles lorsque la passerelle perd

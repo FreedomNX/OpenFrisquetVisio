@@ -300,6 +300,9 @@ void verifierStatutChaudiereConnect() {
             assert(banc.chaudiere.getTemperatureExterieure() == 8.9f);
             assert(publications.at("frisquet/pac/pacFrequenceCompresseur") == "30");
             assert(publications.at("frisquet/pac/pacCourant") == "2");
+            // Retour 0x7B7D = 21,5 ; puissance thermique = 978 L/h × 1,163 × (24,6 − 21,5) = 3526 W.
+            assert(publications.at("frisquet/pac/pacTemperatureRetour") == "21.5");
+            assert(publications.at("frisquet/pac/pacPuissanceThermique") == "3526");
             const std::string json = banc.chaudiere.pac().json();
             assert(json.find("\"pacCompresseur\":true") != std::string::npos);
             assert(json.find("\"pacModeEcs\":\"Stop\"") != std::string::npos);

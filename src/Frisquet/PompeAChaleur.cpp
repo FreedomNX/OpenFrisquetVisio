@@ -17,6 +17,10 @@ const PompeAChaleur::Valeur VALEURS[] = {
     {"pacConsigneTampon", "Consigne tampon", 0x7B77, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
     // 0x7B78 : eau à la sortie du condenseur (aussi dans le champ « corps de chauffe » du bloc Information)
     {"pacTemperatureDepart", "Température départ PAC", 0x7B78, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
+    // Retour d'eau du condenseur : avec le départ et le débit, la chaleur intégrée suit le compteur 0x7B8E.
+    {"pacTemperatureRetour", "Température retour PAC", 0x7B7D, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
+    // Débit × (départ 0x7B78 − retour 0x7B7D) × 1,163 ; 0 compresseur arrêté.
+    {"pacPuissanceThermique", "Puissance thermique", 0x7B74, D::PuissanceThermique, 0, "W", "power", "measurement", false},
     {"pacConsigneDepart", "Consigne de départ", 0x7B7B, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
     {"pacFrequenceCompresseur", "Fréquence compresseur", 0x7B82, D::OctetBas, 0, "Hz", "frequency", "measurement", true},
     {"pacCourant", "Courant absorbé", 0x7B8A, D::Entier, 0, "A", "current", "measurement", true},
@@ -111,6 +115,14 @@ String PompeAChaleur::texte(const Valeur& v) const {
         case D::BitHaut: return ((w >> 8) >> v.bit) & 1 ? "ON" : "OFF";
         case D::BitBas: return ((w & 0xFF) >> v.bit) & 1 ? "ON" : "OFF";
         case D::Centiemes: return dtostrf(w / 100.0, 0, 2, b);
+        case D::PuissanceThermique: {
+            uint16_t etat, depart, retour;
+            if (!mot(0x7B70, etat) || !mot(0x7B78, depart) || !mot(0x7B7D, retour)) return String();
+            if (depart == PAS_DE_SONDE || retour == PAS_DE_SONDE) return "None";
+            const float ecart = (static_cast<int16_t>(depart) - static_cast<int16_t>(retour)) / 10.0f;
+            const bool compresseur = (etat >> 8) & 1;
+            return dtostrf(compresseur && ecart > 0 ? w * 1.163 * ecart : 0.0, 0, 0, b);
+        }
         case D::ModeEcs:
             switch (w & 0xFF) {
                 case 0xE0: return "Max";

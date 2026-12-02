@@ -40,6 +40,10 @@
   de la PAC vient de `0x7B78`.
 - Sur PAC, la température extérieure vient de la PAC (`0x7BA7`), aussi en Connect
   passif.
+- Sur PAC, température de retour du condenseur (`0x7B7D`) et puissance thermique
+  calculée (débit × écart départ-retour). Le tableau de bord n'affiche plus de COP
+  tiré des compteurs du jour : l'électricité comptée par la PAC sous-estime la
+  consommation réelle.
 - Sur PAC en Connect actif, l'état et la zone 1 sont lus à un intervalle réglable
   dans les paramètres (150 s par défaut, de 60 à 600 s), hors des créneaux des
   satellites.

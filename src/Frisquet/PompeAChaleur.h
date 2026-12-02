@@ -12,7 +12,8 @@
 // 0x7AA8 x28 zone 1 vue par la PAC (lu seulement par le module), 0x7ABA x28 bloc Information du Connect.
 class PompeAChaleur {
 public:
-    enum class Decodage : uint8_t { Dixiemes, Entier, OctetHaut, OctetBas, BitHaut, BitBas, Centiemes, ModeEcs };
+    enum class Decodage : uint8_t { Dixiemes, Entier, OctetHaut, OctetBas, BitHaut, BitBas, Centiemes, ModeEcs,
+                                    PuissanceThermique };
 
     struct Valeur {
         const char* id;

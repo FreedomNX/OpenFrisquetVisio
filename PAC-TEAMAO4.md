@@ -22,14 +22,14 @@ départ chauffage. 523 mots lus, 139 ont bougé au moins une fois.
 
 | Statut | Lignes du tableau |
 |---|---|
-| ✅ confirmé | 50 |
-| 🟢 probable | 20 |
+| ✅ confirmé | 51 |
+| 🟢 probable | 21 |
 | 🟡 hypothèse | 12 |
 | ❔ inconnu (bouge) | 12 |
 | ➖ constant non identifié ou vide | 29 |
 
-**Encore inconnus parmi les mots qui bougent** : `7AB2`/`7ACE`, `7AB3` bit 0, `7B7C`, `7B7D`, `7B80`,
-`7B81`, `7B82` octet haut, `7B83`, `7B8B`, `7BA8`, `7BAD`, `7BB3`, `7BB7`, bloc `A03E`-`A044`.
+**Encore inconnus parmi les mots qui bougent** : `7AB2`/`7ACE`, `7AB3` bit 0, `7B7C`, `7B80`,
+`7B81`, `7B82` octet haut, `7B83` octet bas, `7B8B`, `7BA8`, `7BAD`, `7BB3`, `7BB7`, bloc `A03E`-`A044`.
 **Pas encore localisés** : pente de la loi d'eau (candidat `7943` octet haut), influence d'ambiance,
 dégivrage en cours, appoint en cours, propreté du filtre, température de consigne ECS.
 
@@ -113,13 +113,14 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7B79` | **ballon ECS** | t10 | `020D` = 52,5 | ✅ | température ECS (entité commune) |
 | `7B7A` | ? | | `0000` | ➖ | |
 | `7B7B` | **consigne de départ** : = `7B77` en chauffage, 65,0 en ECS, 5,0 circuit arrêté | t10 | `00E7` | ✅ | `pacConsigneDepart` |
-| `7B7C`, `7B7D` | sondes d'eau côté PAC | t10 | `00FA`, `00D7` | ❔ | |
+| `7B7C` | sonde d'eau côté PAC (≈ départ, +0,3 K) | t10 | `00FA` | ❔ | |
+| `7B7D` | **retour d'eau du condenseur** : en marche, débit × (`7B78` − `7B7D`) × 1,163 intégré sur la journée = compteur `7B8E` (5,8 contre 6 kWh le 01/12) ; à l'arrêt, écart de 0,3 K | t10 | `00D7` = 21,5 | ✅ | `pacTemperatureRetour`, `pacPuissanceThermique` (calculée) |
 | `7B7E` | sonde qui refroidit vite à l'arrêt (liquide frigorigène ?) | t10 | `00FF` | 🟡 | |
 | `7B7F` | deux températures en °C entiers (compresseur ?), 100/100 en ECS, refroidissent lentement à l'arrêt | h / b | `262A` = 38 / 42 | 🟢 | |
 | `7B80` | deux petits compteurs (0–11), changent avec les phases du cycle | h / b | `0501` | ❔ | |
 | `7B81` | octet haut signé (régulation ?), octet bas compteur | h / b | `0005` | ❔ | |
 | `7B82` | octet bas **fréquence du compresseur** (Hz) ; octet haut 0 / 27 / 40 / 70 | h / b | `291E` = 41 / 30 Hz | 🟢 (bas) ❔ (haut) | `pacFrequenceCompresseur` |
-| `7B83` | octet haut 45–97 (chute en marche : basse pression ?), octet bas 144 à l'arrêt (détendeur ?) | h / b | `6120` | ❔ | |
+| `7B83` | octet haut = **basse pression** du circuit frigorifique, bar relatifs × 10 (à l'arrêt = pression de saturation du R32 à l'extérieure, 0,97 × Psat + 0,33, écart moyen 0,09 bar sur 147 relevés ; 4,5 bar en ECS = évaporation vers −10 °C) ; octet bas 144 à l'arrêt, 19-175 en marche (détendeur ?) | h / b | `6120` | 🟢 (haut) ❔ (bas) | |
 | `7B84`–`7B89` | ? | | `0000` | ➖ | |
 | `7B8A` | **courant absorbé** (A, entier) | entier | `0014` = 20 | ✅ | `pacCourant` |
 | `7B8B` | drapeaux (`08xx` circulateur en marche, `000D` débit nul) — pas la tension secteur | | `08CD` | ❔ | |
@@ -129,9 +130,9 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
 | `7B8C`–`7B8D` | horloge de la PAC | horloge | | ✅ | |
-| `7B8E` | **chaleur produite chauffage du jour** (kWh, remis à 0 à minuit) | entier | `0005` | 🟢 | `pacChaleurChauffageJour` |
+| `7B8E` | **chaleur produite chauffage du jour** (kWh, remis à 0 à minuit) ; recoupé par le bilan débit × écart départ-retour | entier | `0005` | ✅ | `pacChaleurChauffageJour` |
 | `7B8F` | **chaleur produite ECS du jour** | entier | `0003` | 🟢 | `pacChaleurEcsJour` |
-| `7B90` | **électricité chauffage du jour** (kWh, tronqué) | entier | `0001` | ✅ | `pacElectriciteChauffageJour` |
+| `7B90` | **électricité chauffage du jour estimée par la PAC** (kWh, tronqué) : 1 pour 2,1 kWh mesurés à la prise pendant les marches le 01/12 (compresseur seul ?) ; ne pas en tirer de COP | entier | `0001` | 🟢 | `pacElectriciteChauffageJour` |
 | `7B91` | **électricité ECS du jour** | entier | `0003` | ✅ | `pacElectriciteEcsJour` |
 | `7B92`–`7B96` | compteurs du jour inutilisés (refroidissement, appoint ?) | | `0000` | ➖ | |
 | `7B97` | compteur du jour, = `7B91` le 30/11 (appoint ECS ?) | entier | `0003` | 🟡 | |

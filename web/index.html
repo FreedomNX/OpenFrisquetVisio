@@ -112,8 +112,8 @@
       <div class="section-head"><h2>⚡ Énergies du jour</h2><span class="updated">Compteurs de la PAC en kWh entiers, remis à zéro à minuit</span></div>
       <section class="metrics trio">
         <article class="metric"><div class="metric-icon">♨️</div><div class="metric-label">Chaleur produite</div><div class="metric-value skeleton" id="pacChaleurJour">—</div><div class="metric-note">Chauffage / ECS</div></article>
-        <article class="metric"><div class="metric-icon">⚡</div><div class="metric-label">Électricité consommée</div><div class="metric-value skeleton" id="pacElectriciteJour">—</div><div class="metric-note">Chauffage / ECS</div></article>
-        <article class="metric"><div class="metric-icon">📊</div><div class="metric-label">COP du jour</div><div class="metric-value skeleton" id="pacCopJour">—</div><div class="metric-note" id="pacCopNote">Chaleur ÷ électricité</div></article>
+        <article class="metric"><div class="metric-icon">⚡</div><div class="metric-label">Électricité consommée</div><div class="metric-value skeleton" id="pacElectriciteJour">—</div><div class="metric-note">Chauffage / ECS, estimée par la PAC</div></article>
+        <article class="metric"><div class="metric-icon">🔥</div><div class="metric-label">Puissance thermique</div><div class="metric-value skeleton" id="pacPuissanceThermique">—</div><div class="metric-note" id="pacTemperatureRetour">Retour PAC : —</div></article>
       </section>
     </div>
 
@@ -216,7 +216,6 @@
     function libellesMachine(pac){document.querySelectorAll("[data-pac]").forEach(element=>{element.dataset.chaudiere??=element.textContent;element.textContent=pac?element.dataset.pac:element.dataset.chaudiere})}
     function pastille(selector,actif,enMarche,arret,attente){setStatus(selector,actif==null?attente:actif?enMarche:arret,actif?"ok":"")}
     const paire=(chauffage,ecs,unit)=>chauffage==null&&ecs==null?"—":integer(chauffage,unit)+" / "+integer(ecs,unit);
-    const somme=(a,b)=>a==null&&b==null?null:(a??0)+(b??0);
     function renderHeatPump(mesures,boiler,probe){
       pastille("#pacCompresseur",mesures.pacCompresseur,"Compresseur en marche","Compresseur à l’arrêt","Compresseur · en attente");
       pastille("#pacCirculateur",mesures.pacCirculateur,"Circulateur en marche","Circulateur à l’arrêt","Circulateur · en attente");
@@ -231,10 +230,8 @@
       setText("#pacPression",value(boiler.pressure,"bar",2));
       setText("#pacFrequenceCompresseur",integer(mesures.pacFrequenceCompresseur,"Hz"));setText("#pacCourant",integer(mesures.pacCourant,"A"));setText("#pacDebitCondenseur",integer(mesures.pacDebitCondenseur,"L/h"));
       setText("#pacChaleurJour",paire(mesures.pacChaleurChauffageJour,mesures.pacChaleurEcsJour,"kWh"));setText("#pacElectriciteJour",paire(mesures.pacElectriciteChauffageJour,mesures.pacElectriciteEcsJour,"kWh"));
-      const chaleur=somme(mesures.pacChaleurChauffageJour,mesures.pacChaleurEcsJour),electricite=somme(mesures.pacElectriciteChauffageJour,mesures.pacElectriciteEcsJour);
-      const cop=chaleur!=null&&electricite>0;
-      setText("#pacCopJour",cop?(chaleur/electricite).toFixed(1):"—");
-      setText("#pacCopNote",cop?`Chaleur ÷ électricité : ${chaleur} ÷ ${electricite} kWh`:electricite===0?"Aucune électricité comptée aujourd’hui":"Chaleur ÷ électricité");
+      // L'électricité comptée par la PAC sous-estime sa consommation réelle : pas de COP calculé ici.
+      setText("#pacPuissanceThermique",integer(mesures.pacPuissanceThermique,"W"));setText("#pacTemperatureRetour","Retour PAC : "+value(mesures.pacTemperatureRetour,"°C"));
     }
     function render(data){
       document.querySelectorAll("[data-developer-only]").forEach(element=>element.hidden=data.developerMode!==true);

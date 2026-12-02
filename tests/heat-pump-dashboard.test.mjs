@@ -22,7 +22,8 @@ function texteVisibleSurPac(html) {
     .replace(/<[^>]*>/g, ' ');
 }
 
-const GAZ = /chaudi[eè]re|gaz|fumées|corps de chauffe|brûleur|puissance/i;
+// « Puissance thermique » est une valeur de la PAC ; les puissances instantanées gaz restent interdites.
+const GAZ = /chaudi[eè]re|gaz|fumées|corps de chauffe|brûleur|puissance (instantanée|chauffage|ecs)/i;
 
 function dashboard() {
   const html = page('index.html');
@@ -48,6 +49,7 @@ const mesures = {
   pacConsigneDepart: 36.2, pacFrequenceCompresseur: 48, pacCourant: 6, pacChaleurChauffageJour: 12,
   pacChaleurEcsJour: 3, pacElectriciteChauffageJour: 4, pacElectriciteEcsJour: 1,
   pacTemperatureExterieureMoyenne: 6.4, pacDepartMiniZ1: 25, pacDepartMaxiZ1: 45, pacDemandeChauffeZ1: true,
+  pacTemperatureRetour: 30.9, pacPuissanceThermique: 3967,
   pacValeurAjouteePlusTard: 7,
 };
 const boiler = { enabled: true, state: 'Chauffage', anomaly: false, hotWaterMode: 'Eco',
@@ -59,7 +61,7 @@ const cartes = d => d.el('#zones').innerHTML.split('<article class="zone">').sli
 // Valeur affichée sous un libellé d'une carte de zone, ou undefined si le libellé est absent.
 const valeurZone = (carte, libelle) => carte.match(new RegExp(`<span>${libelle}</span><strong>([^<]*)</strong>`))?.[1];
 
-test('sur PAC, le tableau de bord affiche les valeurs de la pompe à chaleur et le COP du jour', () => {
+test('sur PAC, le tableau de bord affiche les valeurs de la pompe à chaleur et la puissance thermique', () => {
   const d = dashboard();
   d.render({ heatPump: true, heatPumpValues: mesures, boiler, outdoorProbe: { enabled: false },
     zones: [zone(1, 31.0, 32.0)] });
@@ -93,8 +95,10 @@ test('sur PAC, le tableau de bord affiche les valeurs de la pompe à chaleur et 
   assert.equal(texte('#pacDebitCondenseur'), '1180 L/h');
   assert.equal(texte('#pacChaleurJour'), '12 kWh / 3 kWh');
   assert.equal(texte('#pacElectriciteJour'), '4 kWh / 1 kWh');
-  assert.equal(texte('#pacCopJour'), '3.0');
-  assert.equal(texte('#pacCopNote'), 'Chaleur ÷ électricité : 15 ÷ 5 kWh');
+  assert.equal(texte('#pacPuissanceThermique'), '3967 W');
+  assert.equal(texte('#pacTemperatureRetour'), 'Retour PAC : 30.9 °C');
+  // Pas de COP calculé depuis les compteurs de la PAC (électricité sous-estimée).
+  assert.equal(d.el('#pacCopJour'), undefined);
   assert.equal(texte('#boilerState'), 'Chauffage');
   // Les tuiles gaz ne sont jamais remplies sur PAC.
   for (const id of ['#heatingBodyTemp', '#flueTemp', '#heatingPower', '#hotWaterPower', '#gasConsumption',
@@ -103,20 +107,19 @@ test('sur PAC, le tableau de bord affiche les valeurs de la pompe à chaleur et 
   }
 });
 
-test('sur PAC, le COP attend de l’électricité comptée et les valeurs absentes restent inconnues', () => {
+test('sur PAC, les valeurs absentes restent inconnues', () => {
   const d = dashboard();
   d.render({ heatPump: true, heatPumpValues: { ...mesures, pacElectriciteChauffageJour: 0, pacElectriciteEcsJour: 0 },
     boiler, outdoorProbe: { enabled: true, temperature: 3.1 } });
-  assert.equal(d.el('#pacCopJour').textContent, '—');
-  assert.equal(d.el('#pacCopNote').textContent, 'Aucune électricité comptée aujourd’hui');
+  assert.equal(d.el('#pacElectriciteJour').textContent, '0 kWh / 0 kWh');
   assert.equal(d.el('#pacOutdoorTemp').textContent, '3.1 °C');
   assert.equal(d.el('#pacOutdoorSource').textContent, 'Sonde extérieure');
   d.render({ heatPump: true, boiler: {} });
-  for (const id of ['#pacTemperatureTampon', '#pacChaleurJour', '#pacElectriciteJour', '#pacCopJour',
+  for (const id of ['#pacTemperatureTampon', '#pacChaleurJour', '#pacElectriciteJour', '#pacPuissanceThermique',
     '#pacFrequenceCompresseur', '#pacTemperatureBallonEcs']) {
     assert.equal(d.el(id).textContent, '—', id);
   }
-  assert.equal(d.el('#pacCopNote').textContent, 'Chaleur ÷ électricité');
+  assert.equal(d.el('#pacTemperatureRetour').textContent, 'Retour PAC : —');
   assert.equal(d.el('#pacCompresseur').textContent, 'Compresseur · en attente');
   assert.equal(d.el('#pacModeEcs').textContent, 'Mode ECS appliqué : —');
   assert.equal(d.el('#pacConsigneTampon').textContent, 'Consigne : —');
@@ -168,7 +171,7 @@ test('sur PAC, des valeurs absentes ou nulles n’affichent ni undefined ni NaN'
   for (const donnees of vides) {
     d.render(donnees);
     const textes = [...['#zones', '#pacTemperatureTampon', '#pacConsigneTampon', '#pacTemperatureDepart',
-      '#pacConsigneDepart', '#pacTemperatureBallonEcs', '#pacModeEcs', '#pacPression', '#pacCopJour', '#pacCopNote']
+      '#pacConsigneDepart', '#pacTemperatureBallonEcs', '#pacModeEcs', '#pacPression', '#pacPuissanceThermique', '#pacTemperatureRetour']
       .map(id => d.el(id).innerHTML ?? d.el(id).textContent)];
     for (const texte of textes) assert.doesNotMatch(texte, /undefined|NaN|null/, JSON.stringify(donnees));
   }

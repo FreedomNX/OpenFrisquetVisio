@@ -810,6 +810,7 @@ void Portal::handleGetConfig() {
   String json = "{";
   json += "\"developerMode\":" + String(_frisquetManager.config().developerMode() ? "true" : "false") + ",";
   json += "\"heatPump\":" + String(_frisquetManager.chaudiere().estPac() ? "true" : "false") + ",";
+  json += "\"pacPollInterval\":" + String(_frisquetManager.config().pacPollInterval()) + ",";
 #if defined(OFV_SCREEN_V3)
   const auto& screenCfg = _frisquetManager.config();
   json += "\"displaySupported\":true,";
@@ -993,6 +994,12 @@ void Portal::handlePostConfig() {
       }
       lnaBypass = value == "true" || value == "1";
     }
+  }
+  uint16_t pacPollInterval = cfg.pacPollInterval();
+  if (_srv.hasArg("pacPollInterval") && !parseDecimalArg(_srv.arg("pacPollInterval"), 60, 600, pacPollInterval)) {
+    _srv.send(400, "application/json; charset=utf-8",
+              "{\"ok\":false,\"err\":\"Intervalle de lecture de la PAC : de 60 à 600 secondes\"}");
+    return;
   }
   // Refuser ce que le core Wi-Fi ou le broker n'accepteraient pas, avant toute modification.
   // Un mot de passe Wi-Fi vide n'est pas contrôlé : réseau ouvert.
@@ -1188,6 +1195,7 @@ void Portal::handlePostConfig() {
 #endif
   if (hasBandwidth) cfg.radioRxBandwidth(rxBandwidth);
   if (hasBypass) cfg.radioLnaBypass(lnaBypass);
+  cfg.pacPollInterval(pacPollInterval);
   _frisquetManager.config().save();
   if (changePortalPassword) clearSessions();
   info("[PORTAIL] Configuration enregistrée, redémarrage programmé");

@@ -178,8 +178,6 @@ void Chaudiere::declarerGaz(MqttEntity& entite) {
     else _mqtt.registerEntity(*_device, entite, true);
 }
 
-// L'identifiant peut n'être connu qu'après begin() (association, première réponse radio) : les entités
-// suivent alors la machine réellement présente.
 void Chaudiere::appliquerProfil() {
     if (!_device) return;
     if (_profilPac != estPac()) {
@@ -195,12 +193,23 @@ void Chaudiere::appliquerProfil() {
                                    &_mqttEntities.consommationAnnuelleChauffage, &_mqttEntities.consommationAnnuelleECS})
             declarerGaz(*entite);
     }
-    if (_profilPac && !_pac.active()) _pac.begin(*_device);
-    else if (!_profilPac && _pac.active()) _pac.arreter(*_device);
+    // Entités propres à la PAC : seulement avec un Connect, seul à lire ses blocs.
+    const bool entitesPac = _profilPac && _cfg.useConnect();
+    if (entitesPac && !_pac.active()) {
+        _pac.begin(*_device);
+        if (!_cfg.pacVue()) { _cfg.pacVue(true); _cfg.save(); }
+    } else if (!entitesPac && _pac.active()) {
+        _pac.arreter(*_device);
+    } else if (!entitesPac && _cfg.pacVue() && _mqtt.connected()) {
+        // Entités d'une PAC vue avant un redémarrage (identifiant corrigé pendant une coupure MQTT) : retirées
+        // une fois le broker joint, puis oubliées.
+        _pac.retirer(*_device);
+        _cfg.pacVue(false);
+        _cfg.save();
+    }
 }
 
 void Chaudiere::publishMqtt() {
-    appliquerProfil();
     _mqtt.publishState(_mqttEntities.etatChaudiere, getNomEtatChaudiere());
     _mqtt.publishState(_mqttEntities.anomalieChaudiere, !etatChaudiereConnu() ? "None" : getEtatChaudiere().anomalieDetecte() ? "ON" : "OFF");
 

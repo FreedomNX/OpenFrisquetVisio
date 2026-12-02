@@ -20,6 +20,7 @@ struct Config {
     bool passive = false;
     bool useConnectPassive() { return passive; }
     uint8_t boilerId() const { return 0x80; }
+    uint16_t pacPollInterval() const { return 150; }
 };
 struct Radio {
     bool occupied = true;
@@ -33,10 +34,11 @@ struct Connect {
     bool _initialReadPending = false;
     uint32_t _lastRecuperationTemperatures = 0, _lastRecuperationConsommation = 0,
              _lastRecuperationModeECS = 0, _lastEnvoiZone = 0;
-    RadioSchedule _temperatureSchedules[3], _consommationSchedule, _ecsSchedule, _pacSchedules[3], _pacCompletSchedule;
+    RadioSchedule _temperatureSchedules[3], _consommationSchedule, _ecsSchedule, _pacCompletSchedule;
+    uint32_t _lastLecturePac = 0;
     Zone _zone1, _zone2, _zone3;
     enum class ReadKind { Firmware, Information, Status, Consumption, Annual, PreviousAnnual, Ecs,
-                          PacEtat, PacZone, PacCompteurs, PacReglages, PacDivers, None };
+                          PacEtat, PacZone, PacCompteurs, PacReglages, None };
     ReadKind _readKind = ReadKind::None;
     void startReads(ReadKind, ReadKind) { assert(false); }
     void envoiZones() { assert(false); }

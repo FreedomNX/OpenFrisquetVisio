@@ -31,6 +31,8 @@ public:
     void begin(MqttDevice& device);
     // Identifiant corrigé en chaudière : retire les entités de Home Assistant et oublie les valeurs.
     void arreter(MqttDevice& device);
+    // Retire la découverte de toutes les entités de la PAC, même non déclarées depuis le démarrage.
+    void retirer(MqttDevice& device);
     bool active() const { return _active; }
 
     // Mots lus à partir de `adresse` (octets de données de la réponse, poids fort d'abord).

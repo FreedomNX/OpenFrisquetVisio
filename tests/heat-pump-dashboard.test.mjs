@@ -242,17 +242,25 @@ test('les réglages et la mémoire passent leurs libellés en PAC selon l’API'
   const champ = id => champs[id] ??= { value: '', checked: false, disabled: false, style: {}, hidden: true, type: 'text' };
   const reglages = vm.createContext({
     document: { querySelector: selector => champ(selector.slice(1)), querySelectorAll: s => s === '[data-pac]' ? libelles : [] },
-    fetch: async () => ({ ok: true, json: async () => ({ heatPump: true }) }),
+    fetch: async () => ({ ok: true, json: async () => ({ heatPump: true, pacPollInterval: 240 }) }),
   });
   const code = script(settings);
   vm.runInContext(code.slice(0, code.indexOf('    async function action(')), reglages);
   await reglages.loadConfig();
   assert.deepEqual(libelles.map(element => element.textContent), ['🌀 PAC', 'Configuration PAC',
     'Donne accès aux trames radio et à la mémoire de la PAC après enregistrement.', 'Mémoire PAC']);
-  reglages.fetch = async () => ({ ok: true, json: async () => ({ heatPump: false }) });
+  // L'intervalle de lecture de la PAC n'est affiché, et envoyé, que sur PAC.
+  assert.equal(champ('pacPollField').hidden, false);
+  assert.equal(champ('pacPollInterval').disabled, false);
+  assert.equal(champ('pacPollInterval').value, 240);
+  reglages.fetch = async () => ({ ok: true, json: async () => ({ heatPump: false, pacPollInterval: 150 }) });
   await reglages.loadConfig();
   assert.deepEqual(libelles.map(element => element.textContent), ['🔥 Chaudière', 'Configuration chaudière',
     'Donne accès aux trames radio et à la mémoire chaudière après enregistrement.', 'Mémoire chaudière']);
+  assert.equal(champ('pacPollField').hidden, true);
+  assert.equal(champ('pacPollInterval').disabled, true);
+  assert.match(settings, /<input id="pacPollInterval" type="number" min="60" max="600" value="150" disabled>/);
+  assert.match(settings, /La PAC ne met à jour ses mesures qu’environ toutes les 5 minutes ; en Connect passif, c’est la box qui interroge la PAC\./);
 
   const memory = page('memory.html');
   const titres = marques(memory, 'pac');

@@ -68,13 +68,12 @@ public:
     // Pompe à chaleur (identifiant 0x84) : pas de brûleur, de fumées ni de consommation gaz.
     bool estPac() const { return BoilerIdentity::heatPump(_cfg.boilerId()); }
 
-    // Les entités de la PAC sont déclarées dès que l'identifiant 0x84 est connu (configuration ou première réponse).
-    PompeAChaleur& pac() {
-        appliquerProfil();
-        return _pac;
-    }
+    PompeAChaleur& pac() { return _pac; }
 
     void begin(std::function<void(const String&)> modeEcsCommandCb = {});
+    // L'identifiant peut n'être connu qu'après begin() (association, première réponse radio) : appelé par la
+    // boucle principale, hors du chemin de réception radio, pour que les entités suivent la machine présente.
+    void appliquerProfil();
     void publishMqtt();
     void publishModeEcs();
     void publishPression();
@@ -134,7 +133,6 @@ private:
     MqttDevice* _device = nullptr;
     // Machine pour laquelle les entités sont déclarées.
     bool _profilPac = false;
-    void appliquerProfil();
     void nommer();
     void declarerGaz(MqttEntity& entite);
     void publierGaz();

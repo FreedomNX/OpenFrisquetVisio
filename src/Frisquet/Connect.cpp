@@ -171,38 +171,43 @@ bool Connect::applyInformation(const byte* data, size_t length, const uint32_t* 
     memcpy(&buff, data, sizeof(buff));
     const size_t prefix = sizeof(buff.header) + 1;
     if (buff.longueurDonnees < sizeof(buff) - prefix || buff.longueurDonnees > length - prefix) return false;
+    // PAC : 0x04F6 (pas de sonde, 127,0 °C) sur une zone sans sonde ou absente.
+    const bool pac = BoilerIdentity::heatPump(getConfig().boilerId());
+    auto temperatureZone = [pac](const temperature16& t) {
+        return pac && t.bytes[0] == 0x04 && t.bytes[1] == 0xF6 ? NAN : t.toFloat();
+    };
 
     if(getZone1().getSource() == Zone::SOURCE::CONNECT) {
-        getZone1().setTemperatureAmbiante(buff.temperatureAmbianteZ1.toFloat());
+        getZone1().setTemperatureAmbiante(temperatureZone(buff.temperatureAmbianteZ1));
         if (!getZone1().enAttente() && (!zoneChanges || getZone1().getLastChange() == zoneChanges[0]))
-            getZone1().setTemperatureConsigne(buff.temperatureConsigneZ1.toFloat());
+            getZone1().setTemperatureConsigne(temperatureZone(buff.temperatureConsigneZ1));
     }
-    getZone1().setTemperatureDepart(buff.temperatureDepartZ1.toFloat());
-    getZone1().setTemperatureConsigneDepart(buff.temperatureConsigneDepartZ1.toFloat());
+    getZone1().setTemperatureDepart(temperatureZone(buff.temperatureDepartZ1));
+    getZone1().setTemperatureConsigneDepart(temperatureZone(buff.temperatureConsigneDepartZ1));
 
     if(getZone2().getSource() == Zone::SOURCE::CONNECT) {
-        getZone2().setTemperatureAmbiante(buff.temperatureAmbianteZ2.toFloat());
+        getZone2().setTemperatureAmbiante(temperatureZone(buff.temperatureAmbianteZ2));
         if (!getZone2().enAttente() && (!zoneChanges || getZone2().getLastChange() == zoneChanges[1]))
-            getZone2().setTemperatureConsigne(buff.temperatureConsigneZ2.toFloat());
+            getZone2().setTemperatureConsigne(temperatureZone(buff.temperatureConsigneZ2));
     }
-    getZone2().setTemperatureDepart(buff.temperatureDepartZ2.toFloat());
-    getZone2().setTemperatureConsigneDepart(buff.temperatureConsigneDepartZ2.toFloat());
+    getZone2().setTemperatureDepart(temperatureZone(buff.temperatureDepartZ2));
+    getZone2().setTemperatureConsigneDepart(temperatureZone(buff.temperatureConsigneDepartZ2));
 
     if(getZone3().getSource() == Zone::SOURCE::CONNECT) {
-        getZone3().setTemperatureAmbiante(buff.temperatureAmbianteZ3.toFloat());
+        getZone3().setTemperatureAmbiante(temperatureZone(buff.temperatureAmbianteZ3));
         if (!getZone3().enAttente() && (!zoneChanges || getZone3().getLastChange() == zoneChanges[2]))
-            getZone3().setTemperatureConsigne(buff.temperatureConsigneZ3.toFloat());
+            getZone3().setTemperatureConsigne(temperatureZone(buff.temperatureConsigneZ3));
     }
-    getZone3().setTemperatureDepart(buff.temperatureDepartZ3.toFloat());
-    getZone3().setTemperatureConsigneDepart(buff.temperatureConsigneDepartZ3.toFloat());
+    getZone3().setTemperatureDepart(temperatureZone(buff.temperatureDepartZ3));
+    getZone3().setTemperatureConsigneDepart(temperatureZone(buff.temperatureConsigneDepartZ3));
 
 
     // Sur PAC, l'extérieure vient de 0x7BA7 (lu aussi en Connect passif) : une seule source.
-    if(buff.temperatureExterieure.toFloat() != 129 && !BoilerIdentity::heatPump(getConfig().boilerId())) {
+    if(buff.temperatureExterieure.toFloat() != 129 && !pac) {
         setTemperatureExterieure(buff.temperatureExterieure.toFloat());
     }
     setTemperatureECS(buff.temperatureECS.toFloat());
-    if (BoilerIdentity::heatPump(getConfig().boilerId())) {
+    if (pac) {
         // PAC : le champ « corps de chauffe » (0x7AC5) est le départ de la PAC, publié depuis 0x7B78.
         // Fumées, puissances et mode de fonctionnement sans signification ; pression fausse (la vraie est
         // en 0x7BAE).
@@ -246,12 +251,13 @@ bool Connect::applyPac(uint16_t address, const byte* data, size_t length, uint16
             _chaudiere.publishMqtt();
         }
     }
-    // En Connect passif, la box ne relit 0xA0FC qu'à ses propres écritures : le mode ECS vient alors de
-    // celui que la PAC applique (0x7B73). En actif, seulement tant qu'il est inconnu, pour ne pas
-    // contredire une commande que la PAC n'a pas encore prise en compte.
+    // Le mode ECS vient de celui que la PAC applique (0x7B73), qui suit aussi un changement fait sur sa façade
+    // (la box ne relit 0xA0FC qu'à ses propres écritures). Pas dans les 10 minutes qui suivent un envoi du
+    // module : la PAC n'applique une commande qu'environ 5 minutes plus tard.
     uint16_t ecs;
+    const bool envoiRecent = _modeEcsEnvoye && millis() - _instantEnvoiModeEcs < 600000UL;
     if (address <= 0x7B73 && 0x7B73 < address + words && pac.mot(0x7B73, ecs) && !_modeEcsCommandPending
-        && (getConfig().useConnectPassive() || getModeECS() == MODE_ECS::INCONNU)) {
+        && !envoiRecent) {
         const uint8_t mode = BoilerIdentity::heatPumpEcsAppliedMode(ecs & 0xFF);
         if (mode != 0xFF && static_cast<uint8_t>(getModeECS()) != mode) {
             setModeECS(static_cast<MODE_ECS>(mode));
@@ -487,6 +493,8 @@ bool Connect::envoyerModeECS() {
         }
         
         info("[CONNECT] Envoi réussie.");
+        _modeEcsEnvoye = true;
+        _instantEnvoiModeEcs = millis();
         return true;
     } while(retry++ < 1);
 
@@ -863,7 +871,7 @@ void Connect::loop() {
     if (_initialReadPending) {
         // Rester en attente jusqu'à la fin : une annulation doit permettre
         // de recommencer avec le réseau et l'association courants.
-        if (pac) startReads(ReadKind::Firmware, ReadKind::PacDivers);
+        if (pac) startReads(ReadKind::Firmware, ReadKind::PacReglages);
         else startReads(ReadKind::Firmware, ReadKind::Ecs);
         return;
     }
@@ -875,14 +883,16 @@ void Connect::loop() {
         startReads(ReadKind::Information, ReadKind::Status);
         return;
     }
-    // PAC : état et zone 1 trois fois par tranche de 10 min (x4:00, x6:30, x9:00) ; la PAC ne rafraîchit
-    // 0x7B70 qu'environ toutes les 5 min. Compteurs et réglages toutes les 10 min (x5:00).
-    if (pac && (_pacSchedules[0].due(600, 240) || _pacSchedules[1].due(600, 390) || _pacSchedules[2].due(600, 540))) {
+    // PAC : état et zone 1 à l'intervalle réglé (la PAC ne rafraîchit 0x7B70 qu'environ toutes les 5 min) ;
+    // une échéance dans la fenêtre de silence est lue à sa sortie, sans rattrapage. Compteurs et réglages
+    // toutes les 10 min (x5:00).
+    if (pac && millis() - _lastLecturePac >= getConfig().pacPollInterval() * 1000UL) {
+        _lastLecturePac = millis();
         startReads(ReadKind::PacEtat, ReadKind::PacZone);
         return;
     }
     if (pac && _pacCompletSchedule.due(600, 300)) {
-        startReads(ReadKind::PacCompteurs, ReadKind::PacDivers);
+        startReads(ReadKind::PacCompteurs, ReadKind::PacReglages);
         return;
     }
     // Créneaux horaires distincts pour les lectures moins fréquentes.
@@ -890,7 +900,8 @@ void Connect::loop() {
         startReads(ReadKind::Consumption, ReadKind::PreviousAnnual);
         return;
     }
-    if (_ecsSchedule.due(3600, 420)) {
+    // PAC : le mode ECS vient du mode appliqué (0x7B73), lu avec l'état ; 0xA0FC ne suit pas la façade.
+    if (!pac && _ecsSchedule.due(3600, 420)) {
         startReads(ReadKind::Ecs, ReadKind::Ecs);
         return;
     }
@@ -917,7 +928,6 @@ void Connect::startReads(ReadKind first, ReadKind last) {
         case ReadKind::PacZone:
         case ReadKind::PacCompteurs:
         case ReadKind::PacReglages:
-        case ReadKind::PacDivers:
         case ReadKind::Annual:
         case ReadKind::PreviousAnnual:
         case ReadKind::None: break;
@@ -962,7 +972,6 @@ void Connect::pollReads() {
             case ReadKind::PacZone: address = 0x7AA8; words = 0x1C; break;
             case ReadKind::PacCompteurs: address = 0x7B8C; words = 0x1C; break;
             case ReadKind::PacReglages: address = 0x7BA8; words = 0x14; break;
-            case ReadKind::PacDivers: address = 0x7BC4; words = 0x0F; break;
             case ReadKind::None: return;
         }
         FrisquetRadio::RadioTrameHeader request;
@@ -1004,7 +1013,6 @@ void Connect::pollReads() {
             case ReadKind::PacZone: success = applyPac(0x7AA8, data, length, 0x1C); break;
             case ReadKind::PacCompteurs: success = applyPac(0x7B8C, data, length, 0x1C); break;
             case ReadKind::PacReglages: success = applyPac(0x7BA8, data, length, 0x14); break;
-            case ReadKind::PacDivers: success = applyPac(0x7BC4, data, length, 0x0F); break;
             case ReadKind::None: return;
         }
     }
@@ -1037,8 +1045,7 @@ void Connect::completeRead(bool success, int16_t result) {
             case ReadKind::PacEtat:
             case ReadKind::PacZone:
             case ReadKind::PacCompteurs:
-            case ReadKind::PacReglages:
-            case ReadKind::PacDivers: break;
+            case ReadKind::PacReglages: break;
             case ReadKind::None: return;
         }
         // Une commande ECS arrivée pendant la lecture publiera son résultat
@@ -1080,7 +1087,6 @@ void Connect::completeRead(bool success, int16_t result) {
             case ReadKind::PacZone:
             case ReadKind::PacCompteurs:
             case ReadKind::PacReglages:
-            case ReadKind::PacDivers:
                 error("[CONNECT] Échec de la lecture du bloc PAC %u (code=%d).",
                     static_cast<unsigned>(_readKind) - static_cast<unsigned>(ReadKind::PacEtat), result);
                 break;
@@ -1104,9 +1110,7 @@ void Connect::completeRead(bool success, int16_t result) {
             _temperatureSchedules[2].due(600, 480);
             _consommationSchedule.due(3600, 300);
             _ecsSchedule.due(3600, 420);
-            _pacSchedules[0].due(600, 240);
-            _pacSchedules[1].due(600, 390);
-            _pacSchedules[2].due(600, 540);
+            _lastLecturePac = millis();
             _pacCompletSchedule.due(600, 300);
         }
     }

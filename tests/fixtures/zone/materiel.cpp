@@ -38,7 +38,9 @@ int16_t Radio::transmit(byte* trame, size_t taille) {
 }
 bool Radio::hasReceivedPacket() { return !reception.empty(); }
 int16_t Radio::PacketRadio::startReceive() { return RADIOLIB_ERR_NONE; }
-int16_t Radio::PacketRadio::receive(byte*, size_t, RadioLibTime_t) { return RADIOLIB_ERR_RX_TIMEOUT; }
+int16_t Radio::PacketRadio::receive(byte* data, size_t taille, RadioLibTime_t) {
+    return reception.empty() ? RADIOLIB_ERR_RX_TIMEOUT : readData(data, taille);
+}
 int16_t Radio::PacketRadio::readData(byte* data, size_t taille) {
     if (reception.empty()) return RADIOLIB_ERR_RX_TIMEOUT;
     lastRxLength = reception.size();

@@ -118,13 +118,15 @@ class Connect : public FrisquetDevice {
         RadioSchedule _temperatureSchedules[3];
         RadioSchedule _consommationSchedule;
         RadioSchedule _ecsSchedule;
-        RadioSchedule _pacSchedules[3], _pacCompletSchedule;
+        RadioSchedule _pacCompletSchedule;
+        // Début de la dernière lecture de l'état de la PAC (millis()).
+        uint32_t _lastLecturePac = 0;
         bool _initialReadPending = true;
-        // Pac* : blocs lus par la box Connect sur une pompe à chaleur (0x7B70, 0x7B8C, 0x7BA8, 0x7BC4), plus 0x7AA8 (zone 1 vue par la PAC : ambiante et
+        // Pac* : blocs lus par la box Connect sur une pompe à chaleur (0x7B70, 0x7B8C, 0x7BA8), plus 0x7AA8 (zone 1 vue par la PAC : ambiante et
         // consigne reçues, consigne d'eau, demande de chauffe). Décodés par
         // PompeAChaleur (Chaudiere::pac()).
         enum class ReadKind : uint8_t { Firmware, Information, Status, Consumption, Annual, PreviousAnnual, Ecs,
-                                        PacEtat, PacZone, PacCompteurs, PacReglages, PacDivers, None };
+                                        PacEtat, PacZone, PacCompteurs, PacReglages, None };
         static bool lectureConsommation(ReadKind kind) {
             return kind == ReadKind::Consumption || kind == ReadKind::Annual || kind == ReadKind::PreviousAnnual;
         }
@@ -139,4 +141,7 @@ class Connect : public FrisquetDevice {
         uint8_t _modeECSFrameBits = 0x01;
         bool _modeEcsCommandPending = false;
         MODE_ECS _requestedModeEcs = MODE_ECS::INCONNU;
+        // Dernier envoi réussi du mode ECS (millis()) : la PAC ne l'applique qu'environ 5 minutes plus tard.
+        bool _modeEcsEnvoye = false;
+        uint32_t _instantEnvoiModeEcs = 0;
 };

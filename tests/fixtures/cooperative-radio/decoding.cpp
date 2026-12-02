@@ -1,4 +1,5 @@
 #include "connect-model.h"
+#include <cmath>
 #include "connect-declarations.inc"
 #include "Frisquet/BoilerFirmware.h"
 #include "connect-class.inc"
@@ -91,6 +92,18 @@ int main() {
     assert(pac.boiler.pacModel.blocs == 1 && pac.boiler.pacModel.adresse == 0x7ABA
         && pac.boiler.pacModel.mots == 28 && pac.boiler.pacModel.donnees == bloc.data() + 7);
     assert(m.boiler.pacModel.blocs == 0);
+    // Zone sans sonde (0x04F6 = 127,0 °C) : inconnue sur PAC, valeur inchangée sur chaudière.
+    for (Model *machine : {&pac, &m}) {
+        auto sansSonde = machine == &pac ? bloc : information;
+        for (size_t champ : {9, 15, 21, 33}) put(sansSonde, champ, 0x04F6);  // Z2 : ambiante, consignes, départ
+        assert(machine->connect.applyInformation(sansSonde.data(), sansSonde.size()));
+        const auto &z2 = machine->z2;
+        if (machine == &pac)
+            assert(std::isnan(z2.ambient) && std::isnan(z2.setpoint) && std::isnan(z2.departure)
+                && std::isnan(z2.target) && machine->z1.ambient == 21.5f);
+        else
+            assert(z2.ambient == 127.0f && z2.setpoint == 127.0f && z2.departure == 127.0f && z2.target == 127.0f);
+    }
 
     auto consumption = response(63);
     put(consumption, 25, 123);

@@ -276,8 +276,8 @@ void verifierStatutChaudiereConnect() {
             }
             assert(false && "collecte Connect non terminée");
         };
-        // Collecte initiale : 7 lectures sur chaudière, 9 sur PAC (0x84 : sans consommations, avec ses 5 blocs).
-        const unsigned initiales = boiler == 0x84 ? 9 : 7;
+        // Collecte initiale : 7 lectures sur chaudière, 8 sur PAC (0x84 : sans consommations, avec ses 4 blocs).
+        const unsigned initiales = boiler == 0x84 ? 8 : 7;
         collecter(initiales, 0x29);
         assert(banc.chaudiere.etatChaudiereConnu() && publications.at(topic) == "ON");
         if (boiler == 0x84) {
@@ -445,22 +445,148 @@ void verifierProfilPac() {
         for (const char* id : ENTITES_GAZ) assert(!publications.count(String("frisquet/chaudiere/") + id));
     }
     {
-        // Identifiant appris après begin() (association, première réponse radio) : les entités suivent.
+        // Identifiant appris après begin() (association, première réponse radio) : les entités suivent, à la
+        // boucle principale seulement (appliquerProfil), jamais pendant la réception radio.
         Banc banc;
+        banc.config.useConnect(true);
         banc.chaudiere.begin();
         verifierEntitesMachine(false);
         banc.chaudiere.setTemperatureCDC(60);
         banc.config.boilerId(0x84);
+        assert(!banc.chaudiere.pac().active() && !publications.count(configuration("binary_sensor", "pacCompresseur")));
+        banc.chaudiere.appliquerProfil();
         banc.chaudiere.publishMqtt();
         verifierEntitesMachine(true);
         assert(!publications.count("frisquet/chaudiere/temperatureCDC"));
         assert(banc.chaudiere.pac().active());
         banc.config.boilerId(0x80);
+        banc.chaudiere.appliquerProfil();
         banc.chaudiere.publishMqtt();
         verifierEntitesMachine(false);
         assert(publications.at("frisquet/chaudiere/temperatureCDC") == "60.00");
         assert(!banc.chaudiere.pac().active() && banc.chaudiere.pac().json() == "{}");
     }
+}
+
+// PAC sans Connect (satellites seuls) : entités gaz retirées, mais aucune entité PAC, qui resterait inconnue.
+void verifierPacSansConnect() {
+    Banc banc;
+    banc.config.useSatelliteZ1(true);
+    banc.config.boilerId(0x84);
+    banc.chaudiere.begin();
+    banc.chaudiere.appliquerProfil();
+    for (const char* id : ENTITES_GAZ) assert(publications.at(configuration("sensor", id)).empty());
+    assert(!banc.chaudiere.pac().active());
+    for (const auto& p : publications) assert(p.first.find("/pac") == std::string::npos);
+}
+
+bool pacVueEnregistree() {
+    Config relue;
+    relue.load();
+    return relue.pacVue();
+}
+
+// Identifiant revenu à 0x80 pendant une coupure MQTT, puis redémarrage : les entités de la PAC vues avant
+// sont retirées une fois le broker joint, une seule fois ; une chaudière jamais vue en PAC ne retire rien.
+void verifierRetraitPacApresRedemarrage() {
+    {
+        Banc banc;
+        banc.config.load();
+        banc.config.useConnect(true);
+        banc.config.boilerId(0x84);
+        banc.chaudiere.begin();
+        assert(banc.chaudiere.pac().active() && pacVueEnregistree());
+    }
+    for (bool vue : {true, false}) {
+        Banc banc;
+        banc.config.load();
+        banc.config.useConnect(true);
+        banc.config.boilerId(0x80);
+        banc.config.pacVue(vue);
+        banc.config.save();
+        courtierDisponible = false;
+        banc.chaudiere.begin();
+        banc.chaudiere.appliquerProfil();
+        assert(pacVueEnregistree() == vue);
+        courtierDisponible = true;
+        publications.clear();
+        banc.chaudiere.appliquerProfil();
+        const String compresseur = configuration("binary_sensor", "pacCompresseur");
+        if (vue) {
+            assert(publications.at(compresseur).empty());
+            assert(publications.at(configuration("sensor", "pacTemperatureTampon")).empty());
+            assert(publications.at(configuration("sensor", "pacTemperatureBallonEcs")).empty());
+        }
+        for (const auto& p : publications) assert(vue == (p.first.find("/pac") != std::string::npos));
+        assert(!pacVueEnregistree() && !banc.config.pacVue());
+        publications.clear();
+        banc.chaudiere.appliquerProfil();
+        assert(publications.empty());
+    }
+}
+
+// Connect actif sur PAC : le mode ECS suit le mode appliqué (0x7B73), y compris un changement fait sur la
+// façade, sauf dans les 10 minutes qui suivent un envoi du module.
+void verifierModeEcsPacActif() {
+    Banc banc;
+    banc.config.useConnect(true);
+    banc.config.boilerId(0x84);
+    banc.connect.setIdAssociation(0xAC);
+    initialiser(banc.z1, Zone::CONNECT);
+    initialiser(banc.z2, Zone::CONNECT);
+    initialiser(banc.z3, Zone::CONNECT);
+    banc.chaudiere.begin();
+    // Horloge à x4:00 : hors de la fenêtre de silence et des autres créneaux.
+    setTime(0, 4, 0, 21, 11, 26);
+    // Répondre aux lectures du module jusqu'à `objectif` émissions ; `mode` = octet bas de 0x7B73.
+    auto lire = [&](size_t objectif, byte mode) {
+        size_t traite = emissions.size();
+        for (unsigned tour = 0; tour < 2000; ++tour) {
+            banc.connect.pollReads();
+            banc.connect.loop();
+            if (emissions.size() > traite) {
+                const auto& tx = emissions.back();
+                assert(tx.size() == 10 && tx[5] == 3);
+                const uint16_t adresse = (tx[6] << 8) | tx[7];
+                const unsigned octets = 2 * ((tx[8] << 8) | tx[9]);
+                reception.assign(7 + octets, 0);
+                reception[0] = tx[1]; reception[1] = tx[0]; reception[2] = tx[2];
+                reception[3] = tx[3]; reception[4] = 0x81; reception[5] = 3; reception[6] = octets;
+                if (adresse == 0x7B70) reception[7 + 2 * 3 + 1] = mode;
+                traite = emissions.size();
+            }
+            if (emissions.size() == objectif && reception.empty() && !banc.radio.busy()) return;
+            tempsMs += 10;
+        }
+        assert(false && "lectures PAC non terminées");
+    };
+    lire(8, 0x00);
+    assert(banc.chaudiere.getModeECS() == Chaudiere::STOP);
+    // Mode connu, puis changé sur la façade : repris à la lecture suivante de l'état.
+    banc.chaudiere.setModeECS(Chaudiere::ECO);
+    tempsMs += 150000;
+    lire(10, 0x00);
+    assert(banc.chaudiere.getModeECS() == Chaudiere::STOP);
+    assert(publications.at("frisquet/chaudiere/modeECS") == "Stop");
+    // Envoi réussi de Max : la PAC accuse l'écriture de 0xA0FC.
+    banc.connect.setIdMessage(0x40);
+    reception = {0x7E, 0x84, 0xAC, 0x41, 0x81, FrisquetRadio::INIT, 2, 0, 0xB9};
+    banc.connect.handleModeEcsCommand("Max");
+    assert(emissions.size() == 11 && emissions.back()[7] == 0xFC && emissions.back().back() == 0xB9);
+    assert(banc.chaudiere.getModeECS() == Chaudiere::MAX && publications.at("frisquet/chaudiere/modeECS") == "Max");
+    const uint32_t envoi = tempsMs;
+    // La PAC applique encore Stop pendant quelques minutes : la commande n'est pas contredite.
+    size_t lectures = 11;
+    while (tempsMs - envoi < 600000 - 150000) {
+        tempsMs += 150000;
+        lire(lectures += 2, 0x00);
+        assert(banc.chaudiere.getModeECS() == Chaudiere::MAX);
+    }
+    // Dix minutes après l'envoi, le mode appliqué fait foi (ici : Eco, choisi sur la façade).
+    tempsMs = envoi + 600000;
+    lire(lectures + 2, 0x60);
+    assert(banc.chaudiere.getModeECS() == Chaudiere::ECO);
+    assert(publications.at("frisquet/chaudiere/modeECS") == "Eco");
 }
 
 void verifierCreneaux() {
@@ -1226,6 +1352,9 @@ void verifierModeInconnuAccuse() {
 int main(int argc, char** argv) {
     verifierStatutChaudiereConnect();
     verifierProfilPac();
+    verifierPacSansConnect();
+    verifierRetraitPacApresRedemarrage();
+    verifierModeEcsPacActif();
     assert(argc == 2);
     verifierCaptures(argv[1]);
     verifierLectureArchiveVide();

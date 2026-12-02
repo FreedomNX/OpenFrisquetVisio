@@ -37,6 +37,9 @@ constexpr size_t NB_VALEURS = sizeof(VALEURS) / sizeof(VALEURS[0]);
 // en double, dont la découverte est retirée.
 const char* const OBSOLETES[] = {"pacTemperatureBallonEcs", "pacConsigneEauZ1"};
 constexpr uint16_t PAS_DE_SONDE = 0x04F6;
+const char* composant(const PompeAChaleur::Valeur& v) {
+    return v.decodage == D::BitHaut || v.decodage == D::BitBas ? "binary_sensor" : "sensor";
+}
 }
 
 void PompeAChaleur::begin(MqttDevice& device) {
@@ -47,10 +50,9 @@ void PompeAChaleur::begin(MqttDevice& device) {
     for (size_t i = 0; i < NB_VALEURS; ++i) {
         const Valeur& v = VALEURS[i];
         MqttEntity& e = _entites[i];
-        const bool binaire = v.decodage == D::BitHaut || v.decodage == D::BitBas;
         e.id = v.id;
         e.name = v.nom;
-        e.component = binaire ? "binary_sensor" : "sensor";
+        e.component = composant(v);
         e.stateTopic = MqttTopic(MqttManager::compose({device.baseTopic, "pac", v.id}), 0, true);
         if (v.unite) e.set("unit_of_measurement", v.unite);
         if (v.classe) e.set("device_class", v.classe);
@@ -67,10 +69,25 @@ void PompeAChaleur::begin(MqttDevice& device) {
 }
 
 void PompeAChaleur::arreter(MqttDevice& device) {
-    for (MqttEntity& e : _entites) _mqtt.removeEntityDiscovery(device, e);
+    retirer(device);
     _memoire.clear();
     _publie.assign(_publie.size(), String());
     _active = false;
+}
+
+void PompeAChaleur::retirer(MqttDevice& device) {
+    for (const Valeur& v : VALEURS) {
+        MqttEntity e;
+        e.id = v.id;
+        e.component = composant(v);
+        _mqtt.removeEntityDiscovery(device, e);
+    }
+    for (const char* id : OBSOLETES) {
+        MqttEntity ancienne;
+        ancienne.id = id;
+        ancienne.component = "sensor";
+        _mqtt.removeEntityDiscovery(device, ancienne);
+    }
 }
 
 bool PompeAChaleur::mot(uint16_t adresse, uint16_t& valeur) const {

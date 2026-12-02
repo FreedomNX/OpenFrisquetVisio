@@ -64,6 +64,9 @@ struct Config {
     void displayBrightness(uint8_t v) { screenBrightness = v; }
     uint16_t displayTimeout() { return screenTimeout; }
     void displayTimeout(uint16_t v) { screenTimeout = v; }
+    uint16_t pacPoll = 150;
+    uint16_t pacPollInterval() { return pacPoll; }
+    void pacPollInterval(uint16_t v) { pacPoll = v; }
     NetworkID network{{1, 2, 3, 4}};
     Wifi &getWiFiOptions() { return wifi; }
     Mqtt &getMQTTOptions() { return mqtt; }
@@ -238,7 +241,7 @@ int main(int argc, char **argv) {
             {"wifiPass", "court"}, {"mqttBaseTopic", "frisquet/#"},
             {"displayEnabled", "invalide"}, {"displayFlip", "invalide"}, {"displayAutoCycle", "invalide"},
             {"useSondeExistante", "invalide"},
-            {"displayBrightness", "invalide"}, {"displayTimeout", "invalide"}};
+            {"displayBrightness", "invalide"}, {"displayTimeout", "invalide"}, {"pacPollInterval", "invalide"}};
         for (const auto &[field, value] : invalid) {
             Portal p;
             reserve(p);
@@ -249,15 +252,25 @@ int main(int argc, char **argv) {
             const auto &cfg = p._frisquetManager.cfg;
             assert(cfg.wifi.hostname.empty() && cfg.wifi.ssid.empty() && cfg.wifi.password.empty() &&
                    cfg.mqtt.baseTopic.empty());
-            assert(cfg.screenOn && cfg.screenBrightness == 96);
+            assert(cfg.screenOn && cfg.screenBrightness == 96 && cfg.pacPoll == 150);
         }
         for (const auto& invalid : {std::make_pair("displayBrightness", "0"), {"displayBrightness", "256"},
-                                   {"displayTimeout", "3601"}, {"displayTimeout", "-1"}}) {
+                                   {"displayTimeout", "3601"}, {"displayTimeout", "-1"},
+                                   {"pacPollInterval", "59"}, {"pacPollInterval", "601"}, {"pacPollInterval", ""}}) {
             Portal p;
             p._srv.args = {{invalid.first, invalid.second}, {"wifiSsid", "ne-pas-modifier"}};
             p.handlePostConfig();
             assert(p._srv.status == 400 && p.reboots == 0 && p._frisquetManager.cfg.saves == 0);
-            assert(p._frisquetManager.cfg.wifi.ssid.empty());
+            assert(p._frisquetManager.cfg.wifi.ssid.empty() && p._frisquetManager.cfg.pacPoll == 150);
+        }
+        // Intervalle de lecture de la PAC : bornes 60 et 600 acceptées, absent = inchangé.
+        for (const char* intervalle : {"60", "600", static_cast<const char*>(nullptr)}) {
+            Portal p;
+            p._frisquetManager.cfg.pacPoll = 300;
+            if (intervalle) p._srv.args = {{"pacPollInterval", intervalle}};
+            p.handlePostConfig();
+            assert(p._srv.status == 200 && p._frisquetManager.cfg.saves == 1);
+            assert(p._frisquetManager.cfg.pacPoll == (intervalle ? std::atoi(intervalle) : 300));
         }
         for (const auto& args : {
                 std::map<std::string, String>{{"useOpenMeteo", "invalid"}},

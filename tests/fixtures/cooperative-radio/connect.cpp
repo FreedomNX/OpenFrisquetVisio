@@ -167,14 +167,14 @@ int main() {
         // 0x84 = pompe à chaleur : pas de consommations (0x7AE0 n'en contient pas), puis ses blocs propres.
         const bool pac = boiler == 0x84;
         const std::vector<uint16_t> registers = pac
-            ? std::vector<uint16_t>{0x7541, 0x7aba, 0xa02e, 0xa0fc, 0x7b70, 0x7aa8, 0x7b8c, 0x7ba8, 0x7bc4}
+            ? std::vector<uint16_t>{0x7541, 0x7aba, 0xa02e, 0xa0fc, 0x7b70, 0x7aa8, 0x7b8c, 0x7ba8}
             : std::vector<uint16_t>{0x7541, 0x79f2, 0xa02e, 0x7a18, 0xa063, 0xa07b, 0xa0fc};
         const std::vector<byte> words = pac
-            ? std::vector<byte>{2, 0x1c, 1, 1, 0x1c, 0x1c, 0x1c, 0x14, 0x0f}
+            ? std::vector<byte>{2, 0x1c, 1, 1, 0x1c, 0x1c, 0x1c, 0x14}
             : std::vector<byte>{2, 0x1c, 1, 0x1c, 0x18, 0x18, 1};
         // Ni la version, ni l'année précédente, ni les blocs PAC ne passent par publishMqtt().
         const std::vector<unsigned> published = pac
-            ? std::vector<unsigned>{0, 1, 2, 3, 3, 3, 3, 3, 3}
+            ? std::vector<unsigned>{0, 1, 2, 3, 3, 3, 3, 3}
             : std::vector<unsigned>{0, 1, 2, 3, 4, 4, 5};
         for (unsigned i = 0; i < registers.size(); ++i) {
             const uint32_t begin = i * 140;
@@ -192,7 +192,7 @@ int main() {
         assert(model._connect._readKind == Kind::None && !model._radio.busy());
         assert(model._zone1.ambient == 21.5f && model.boiler.heat == (pac ? -999 : 456));
         // Sur PAC, le bloc Information alimente aussi PompeAChaleur (le départ de la PAC vient de 0x7B78).
-        assert(model.boiler.pacModel.blocs == (pac ? 6U : 0U));
+        assert(model.boiler.pacModel.blocs == (pac ? 5U : 0U));
         assert(model.boiler.statusKnown && model.boiler.boilerStatus == 0x29);
     }
 
@@ -202,6 +202,9 @@ int main() {
         FrisquetManager periodic;
         periodic._cfg.boiler = boiler;
         periodic._connect._initialReadPending = false;
+        // PAC : pas de lecture de son état pendant ce scénario.
+        periodic._cfg.pacPoll = 600;
+        periodic._connect._lastLecturePac = 180000;
         seconds = 180;
         tick(periodic, 180000); tick(periodic, 180030); answer(periodic, 180040);
         tick(periodic, 180140); tick(periodic, 180170);
@@ -218,6 +221,68 @@ int main() {
         auto recovery = reply(periodic._radio); recovery.data[7] = 0x28;
         periodic._radio.packets.push_back(recovery); tick(periodic, 360180);
         assert(periodic.boiler.boilerStatus == 0x28 && periodic._connect._readKind == Kind::None);
+    }
+
+    // PAC : état (0x7B70) et zone 1 (0x7AA8) lus dès que l'intervalle réglé est écoulé, minuterie résistante au
+    // débordement de millis() ; jamais dans la fenêtre de silence des satellites, lus à sa sortie, sans rattrapage.
+    for (uint32_t origine : {0U, UINT32_MAX - 1000U}) {
+        FrisquetManager pac;
+        pac._cfg.boiler = 0x84;
+        pac._connect._initialReadPending = false;
+        pac._connect._lastLecturePac = origine;
+        seconds = 200;
+        tick(pac, origine + 149990);
+        assert(pac._radio.sent.empty() && !pac._radio.busy());
+        tick(pac, origine + 150000);
+        tick(pac, origine + 150030);
+        assert(pac._radio.sent.size() == 1 && address(pac._radio) == 0x7b70);
+        answer(pac, origine + 150040);
+        tick(pac, origine + 150140);
+        tick(pac, origine + 150170);
+        assert(pac._radio.sent.size() == 2 && address(pac._radio) == 0x7aa8);
+        answer(pac, origine + 150180);
+        assert(pac._connect._readKind == Kind::None && pac.boiler.pacModel.blocs == 2);
+        // Intervalle compté depuis le début de la lecture précédente.
+        tick(pac, origine + 299990);
+        assert(pac._radio.sent.size() == 2 && !pac._radio.busy());
+        tick(pac, origine + 300000);
+        tick(pac, origine + 300030);
+        assert(pac._radio.sent.size() == 3 && address(pac._radio) == 0x7b70);
+    }
+    {
+        FrisquetManager pac;
+        pac._cfg.boiler = 0x84;
+        pac._cfg.pacPoll = 60;
+        pac._connect._initialReadPending = false;
+        // Échéance à 60 s, dans la fenêtre de silence (x9:30 à x2:30) : rien pendant trois minutes.
+        for (uint32_t t = 60000; t < 239000; t += 1000) {
+            seconds = 570 + (t - 60000) / 1000;
+            assert(RadioSchedule::quietWindow(seconds));
+            tick(pac, t);
+        }
+        assert(pac._radio.sent.empty());
+        // Sortie de la fenêtre (x2:30) : une seule lecture, pas de rattrapage des échéances traversées.
+        seconds = 750;
+        tick(pac, 240000);
+        tick(pac, 240030);
+        assert(pac._radio.sent.size() == 1 && address(pac._radio) == 0x7b70);
+        answer(pac, 240040);
+        tick(pac, 240140);
+        tick(pac, 240170);
+        answer(pac, 240180);
+        for (uint32_t t = 240190; t < 270000; t += 1000) {
+            seconds = 750 + (t - 240000) / 1000;
+            tick(pac, t);
+        }
+        assert(pac._radio.sent.size() == 2 && pac._connect._readKind == Kind::None);
+    }
+    // Sur chaudière, aucune lecture de PAC.
+    {
+        FrisquetManager chaudiere;
+        chaudiere._connect._initialReadPending = false;
+        seconds = 200;
+        tick(chaudiere, 200000);
+        assert(chaudiere._radio.sent.empty() && !chaudiere._radio.busy());
     }
 
     // Réponse au-delà de la première fenêtre de 408 ms, sur la première ou

@@ -21,7 +21,9 @@ uint32_t now() {
 struct Config {
     bool enabled = true, passive = false;
     byte boiler = 0x80;
+    uint16_t pacPoll = 150;
     byte boilerId() const { return boiler; }
+    uint16_t pacPollInterval() const { return pacPoll; }
     uint16_t boilerMemoryOffset() const { return BoilerIdentity::memoryOffset(boiler); }
     bool useConnect() { return enabled; }
     bool useConnectPassive() { return passive; }
@@ -89,6 +91,7 @@ struct Chaudiere {
     void publishPression() {}
     void publishEtat() {}
     void publishMqtt() {}
+    void appliquerProfil() {}
     struct Pac {
         unsigned blocs = 0;
         uint16_t adresse = 0, mots = 0;

@@ -22,7 +22,7 @@ départ chauffage. 523 mots lus, 139 ont bougé au moins une fois.
 
 | Statut | Lignes du tableau |
 |---|---|
-| ✅ confirmé | 53 |
+| ✅ confirmé | 54 |
 | 🟢 probable | 21 |
 | 🟡 hypothèse | 12 |
 | ❔ inconnu (bouge) | 10 |
@@ -181,6 +181,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
 | `9C54`–`9C57` | date et heure, état et jour (copie de `A02B`–`A02E`) | BCD | | ✅ | |
+| `9C58`–`9C59` | identifiant réseau radio (NetworkID) de l'installation | octets | — | ✅ | |
 | `A029` | température extérieure | t10 | | ✅ | extérieure |
 | `A02B`–`A02D` | date et heure | BCD | `26 12 01 22 07 48` | ✅ | |
 | `A02E` | **état** : `28` chauffage actif, `20` chauffage arrêté par la PAC (au-dessus d'environ 8,8 °C dehors, reprise sous 7 °C), `24` hors gel contact sec ; octet bas = jour | h / b | `2802` | ✅ | état et anomalie PAC |
@@ -197,6 +198,12 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `A0FC` | **mode ECS** écrit par la box : `B9` Max, `99` Eco, `91` Eco+, `81` Stop (écrit ~10 s après l'API) | b | `0081` | ✅ | mode ECS |
 | `A0FD`–`A103` | numéro de série | ASCII | — | ✅ | |
 | `A154`–`A16B` | mémoire du satellite Z1 : réglages Confort / Réduit / Hors gel ((v+50)/10 °C), sélecteur, options, programme 7 × 6 octets | octets | `5A7D 5A06 0100 …` | ✅ | zone 1 |
+
+## Couverture
+
+Balayage du 02/12 en lecture (une adresse sur 8 de `0x7000` à `0x7FFF` et de `0x9800` à `0xA3FF`, une sur 256 sur
+toute la mémoire) : aucune zone en dehors de celles de ce document. Les réglages encore introuvables (pente,
+influence d'ambiance, consigne ECS) sont donc dans ces zones sous un codage non identifié, ou non exposés en radio.
 
 ## Comportements observés
 

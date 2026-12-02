@@ -22,14 +22,14 @@ départ chauffage. 523 mots lus, 139 ont bougé au moins une fois.
 
 | Statut | Lignes du tableau |
 |---|---|
-| ✅ confirmé | 51 |
+| ✅ confirmé | 52 |
 | 🟢 probable | 21 |
-| 🟡 hypothèse | 12 |
-| ❔ inconnu (bouge) | 12 |
+| 🟡 hypothèse | 13 |
+| ❔ inconnu (bouge) | 10 |
 | ➖ constant non identifié ou vide | 29 |
 
 **Encore inconnus parmi les mots qui bougent** : `7AB2`/`7ACE`, `7AB3` bit 0, `7B7C`, `7B80`,
-`7B81`, `7B82` octet haut, `7B83` octet bas, `7B8B`, `7BA8`, `7BAD`, `7BB3`, `7BB7`, bloc `A03E`-`A044`.
+`7B81`, `7B82` octet haut, `7B83` octet bas, `7B8B`, `7BA8`, `7BAD`, `7BB3`, `7BB7`. Les lectures à 60 s du Connect actif (à partir du 03/12) doivent trancher `7B80`-`7B83` sur des marches longues.
 **Pas encore localisés** : pente de la loi d'eau (candidat `7943` octet haut), influence d'ambiance,
 dégivrage en cours, appoint en cours, propreté du filtre, température de consigne ECS.
 
@@ -117,13 +117,13 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7B7D` | **retour d'eau du condenseur** : en marche, débit × (`7B78` − `7B7D`) × 1,163 intégré sur la journée = compteur `7B8E` (5,8 contre 6 kWh le 01/12) ; à l'arrêt, écart de 0,3 K | t10 | `00D7` = 21,5 | ✅ | `pacTemperatureRetour`, `pacPuissanceThermique` (calculée) |
 | `7B7E` | sonde qui refroidit vite à l'arrêt (liquide frigorigène ?) | t10 | `00FF` | 🟡 | |
 | `7B7F` | deux températures en °C entiers (compresseur ?), 100/100 en ECS, refroidissent lentement à l'arrêt | h / b | `262A` = 38 / 42 | 🟢 | |
-| `7B80` | deux petits compteurs (0–11), changent avec les phases du cycle | h / b | `0501` | ❔ | |
-| `7B81` | octet haut signé (régulation ?), octet bas compteur | h / b | `0005` | ❔ | |
-| `7B82` | octet bas **fréquence du compresseur** (Hz) ; octet haut 0 / 27 / 40 / 70 | h / b | `291E` = 41 / 30 Hz | 🟢 (bas) ❔ (haut) | `pacFrequenceCompresseur` |
+| `7B80` | étape du cycle ? octet haut 5-6 à l'arrêt, 1-2 en marche ; octet bas 6-7 à l'arrêt, 0 en marche | h / b | `0501` | ❔ | |
+| `7B81` | octet haut signé : 2-4 juste avant chaque démarrage, −1 à −20 en ECS (degrés-minutes ?) ; octet bas : 10-15 à l'arrêt, 1-4 en marche | h / b | `0005` | ❔ | |
+| `7B82` | octet bas **fréquence du compresseur** (Hz) ; octet haut 0 à l'arrêt, 70 en marche par 2-5 °C dehors, 40 par 8-9 °C (vitesse du ventilateur × 10 tr/min ?) | h / b | `291E` = 41 / 30 Hz | 🟢 (bas) 🟡 (haut) | `pacFrequenceCompresseur` |
 | `7B83` | octet haut = **basse pression** du circuit frigorifique, bar relatifs × 10 (à l'arrêt = pression de saturation du R32 à l'extérieure, 0,97 × Psat + 0,33, écart moyen 0,09 bar sur 147 relevés ; 4,5 bar en ECS = évaporation vers −10 °C) ; octet bas 144 à l'arrêt, 19-175 en marche (détendeur ?) | h / b | `6120` | 🟢 (haut) ❔ (bas) | |
 | `7B84`–`7B89` | ? | | `0000` | ➖ | |
 | `7B8A` | **courant absorbé** (A, entier) | entier | `0014` = 20 | ✅ | `pacCourant` |
-| `7B8B` | drapeaux (`08xx` circulateur en marche, `000D` débit nul) — pas la tension secteur | | `08CD` | ❔ | |
+| `7B8B` | drapeaux, pas la tension secteur : octet haut `08` circulateur en marche ; octet bas 141-206 (`0x8D`, `0xCD`…) circulateur en marche, 13 (`0x0D`) débit nul | | `08CD` | ❔ | |
 
 ## 0x7B8C – 0x7BA7 : horloge et compteurs du jour
 
@@ -189,7 +189,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `A031` | mode Z1 (`05` confort, `00` réduit, `10` hors gel, `2x` auto / dérogation) | b | | ✅ | zone 1 |
 | `A034` | ambiante Z2 | t10 | `04F6` | ✅ | |
 | `A039`–`A03C` | ? | | `4000` | ➖ | |
-| `A03E`–`A044` | bloc proche d'une zone : `A043` suit l'extérieure (r = 0,95), `A044` = consigne 14 / 15 | t10 | | ❔ | |
+| `A03E`–`A044` | seconde copie du bloc satellite, décalée de `0x1A` : `A043` = extérieure (= `A029` au passage du satellite), le reste vide (`04F6` / `0000`, pas de zone 2) ; les autres valeurs vues étaient des réponses mal associées | t10 | `0059` | ✅ | |
 | `A045`–`A048` | date, heure, état (copie) | BCD | | ✅ | |
 | `A05D`–`A05E` | champs chaudière sans objet | | `00C6 04F6` | ➖ | |
 | `A063`–`A08B` | consommations mensuelles de la chaudière : vides sur PAC | | `0000` | ✅ | non lues sur PAC |

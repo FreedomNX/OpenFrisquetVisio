@@ -561,12 +561,35 @@ la température ambiante.
 
 #### 🔹 Sonde extérieure
 
-1. Dans le portail, choisir **Sonde virtuelle** (MQTT) ou **Capteur DS18B20**, puis enregistrer et attendre le redémarrage.
+La **Sonde virtuelle** peut aussi recevoir automatiquement la température météo :
+cocher **Utiliser la température extérieure Open-Meteo**, rechercher l’adresse de
+l’habitation et sélectionner le résultat correspondant, puis enregistrer. Les
+coordonnées peuvent également être saisies manuellement. L’association radio de
+la sonde reste nécessaire.
+
+La passerelle récupère une estimation de température toutes les 10 minutes à
+HH:x9:19, soit 30 secondes avant le créneau radio HH:x9:49, via HTTPS et sans
+bloquer la boucle radio. Un premier relevé est demandé dès que le Wi-Fi et
+l’heure système sont disponibles. En cas d’échec, elle réessaie après 5 minutes ;
+une mesure vieille d’une heure n’est plus envoyée et devient inconnue dans MQTT.
+Aucune température météo n’est conservée après redémarrage : une nouvelle lecture
+est nécessaire. Une connexion Internet et la synchronisation de l’heure par NTP
+sont requises. Avec Open-Meteo, l’entité devient un capteur en lecture seule et les
+commandes MQTT manuelles sont ignorées.
+
+La recherche d’adresse est envoyée à [Photon](https://photon.komoot.io/) uniquement
+au clic sur **Rechercher l’adresse** (données © [OpenStreetMap](https://www.openstreetmap.org/copyright)).
+La température et les coordonnées utilisent [Open-Meteo](https://open-meteo.com/)
+(CC BY 4.0). La température est issue d’un modèle météo, et peut différer d’une
+sonde installée sur place. Les configurations existantes restent en mode MQTT
+ou DS18B20 tant que cette option n’est pas cochée.
+
+1. Dans le portail, choisir **Sonde virtuelle** (MQTT ou Open-Meteo) ou **Capteur DS18B20**, puis enregistrer et attendre le redémarrage.
 2. Sur la chaudière : lancer l'association de la sonde extérieure.
 3. Dans le portail, cliquer sur **Associer la sonde**.
 
 Le mode **Capteur DS18B20** doit être sélectionné pour utiliser une sonde branchée :
-sa présence seule ne l'active pas. En **Sonde virtuelle**, renseigner la température
+sa présence seule ne l'active pas. En **Sonde virtuelle** sans Open-Meteo, renseigner la température
 dans l'entité numérique **Température extérieure** de Home Assistant ou publier
 une valeur décimale comme `7.7` sur
 `frisquet/sondeExterieure/temperatureExterieure/set`. Adapter `frisquet` si le topic

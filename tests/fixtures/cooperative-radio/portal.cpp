@@ -1,4 +1,5 @@
 #include "radio-fixture.h"
+#include "Frisquet/NumberParsing.h"
 void delay(uint32_t) {
     assert(false && "un appel occupé ne doit pas attendre");
 }
@@ -80,6 +81,16 @@ struct Config {
     bool _useConnectPassive = false;
     bool useConnectPassive() { return _useConnectPassive; }
     void useConnectPassive(bool v) { _useConnectPassive = v; }
+    bool weatherOn = false;
+    String latitude, longitude, location;
+    bool useOpenMeteo() { return weatherOn; }
+    void useOpenMeteo(bool v) { weatherOn = v; }
+    const String& weatherLatitude() { return latitude; }
+    void weatherLatitude(const String& v) { latitude = v; }
+    const String& weatherLongitude() { return longitude; }
+    void weatherLongitude(const String& v) { longitude = v; }
+    const String& weatherLocation() { return location; }
+    void weatherLocation(const String& v) { location = v; }
     bool _useSondeExterieure = true;
     bool useSondeExterieure() { return _useSondeExterieure; }
     void useSondeExterieure(bool v) { _useSondeExterieure = v; if(v) _useSondeExistante = false; }
@@ -248,6 +259,28 @@ int main(int argc, char **argv) {
             assert(p._srv.status == 400 && p.reboots == 0 && p._frisquetManager.cfg.saves == 0);
             assert(p._frisquetManager.cfg.wifi.ssid.empty());
         }
+        for (const auto& args : {
+                std::map<std::string, String>{{"useOpenMeteo", "invalid"}},
+                {{"weatherLatitude", "nan"}, {"weatherLongitude", "2"}},
+                {{"weatherLatitude", "91"}, {"weatherLongitude", "2"}},
+                {{"weatherLatitude", "48"}, {"weatherLongitude", "181"}},
+                {{"weatherLatitude", "48"}},
+                {{"useOpenMeteo", "true"}},
+                {{"useOpenMeteo", "true"}, {"weatherLatitude", "48"}, {"weatherLongitude", "2"}, {"useDS18B20", "true"}},
+                {{"weatherLocation", String(201, 'x')}}}) {
+            Portal p;
+            p._srv.args = args;
+            p._srv.args["wifiSsid"] = "ne-pas-modifier";
+            p.handlePostConfig();
+            assert(p._srv.status == 400 && p._frisquetManager.cfg.saves == 0);
+            assert(p._frisquetManager.cfg.wifi.ssid.empty() && !p._frisquetManager.cfg.weatherOn);
+        }
+        Portal meteo;
+        meteo._srv.args = {{"useOpenMeteo", "true"}, {"useSondeExt", "true"}, {"useDS18B20", "false"},
+                           {"weatherLatitude", "0"}, {"weatherLongitude", "-180"}, {"weatherLocation", "Maison"}};
+        meteo.handlePostConfig();
+        assert(meteo._srv.status == 200 && meteo._frisquetManager.cfg.weatherOn);
+        assert(meteo._frisquetManager.cfg.latitude == "0" && meteo._frisquetManager.cfg.longitude == "-180");
         Portal accepted;
         reserve(accepted);
         accepted._srv.args = {{"displayEnabled", "false"}, {"displayBrightness", "255"},

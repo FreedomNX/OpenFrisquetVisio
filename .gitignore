@@ -82,3 +82,6 @@ tests/fixtures/*
 !tests/test_connect_decoding.py
 !tests/test_cooperative_read.py
 !tests/test_cooperative_connect.py
+
+!tests/test_open_meteo.py
+!tests/open-meteo.test.mjs

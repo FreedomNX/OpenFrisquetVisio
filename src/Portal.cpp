@@ -1,4 +1,5 @@
 #include "Portal.h"
+#include "Frisquet/NumberParsing.h"
 #include "Frisquet/HistoriqueVeille.h"
 #include "Frisquet/StockageHistorique.h"
 #include "ProgrammationPortail.h"
@@ -758,6 +759,7 @@ void Portal::handleDashboard() {
 
   json += "\"outdoorProbe\":{";
   json += "\"enabled\":" + String(cfg.useSondeExterieure() ? "true" : "false") + ",";
+  json += "\"openMeteo\":" + String(cfg.useOpenMeteo() ? "true" : "false") + ",";
   json += "\"temperature\":" + jsonFloat(_frisquetManager.sondeExterieure().getTemperatureExterieure());
   json += "},";
 
@@ -853,6 +855,10 @@ void Portal::handleGetConfig() {
   json += "\"useDS18B20\":" +
           String(_frisquetManager.config().useDS18B20() ? "true" : "false") + ",";
   json += "\"useSondeExistante\":" + String(_frisquetManager.config().useSondeExistante() ? "true" : "false") + ",";
+  json += "\"useOpenMeteo\":" + String(_frisquetManager.config().useOpenMeteo() ? "true" : "false") + ",";
+  json += "\"weatherLatitude\":\"" + jsonEscape(_frisquetManager.config().weatherLatitude()) + "\",";
+  json += "\"weatherLongitude\":\"" + jsonEscape(_frisquetManager.config().weatherLongitude()) + "\",";
+  json += "\"weatherLocation\":\"" + jsonEscape(_frisquetManager.config().weatherLocation()) + "\",";
     // Zones présentes
     json += "\"useZone1\":" +
       String(_frisquetManager.config().useZone1() ? "true" : "false") + ",";
@@ -888,6 +894,26 @@ void Portal::handlePostConfig() {
   }
 
   auto& cfg = _frisquetManager.config();
+  // Valider la météo avant toute modification de configuration.
+  const String weatherFlag = _srv.hasArg("useOpenMeteo") ? _srv.arg("useOpenMeteo") : String(cfg.useOpenMeteo() ? "true" : "false");
+  const String latitude = _srv.hasArg("weatherLatitude") ? _srv.arg("weatherLatitude") : cfg.weatherLatitude();
+  const String longitude = _srv.hasArg("weatherLongitude") ? _srv.arg("weatherLongitude") : cfg.weatherLongitude();
+  const String location = _srv.hasArg("weatherLocation") ? _srv.arg("weatherLocation") : cfg.weatherLocation();
+  float lat = 0, lon = 0;
+  const bool coordinatesValid = latitude.length() <= 16 && longitude.length() <= 16
+      && strlen(latitude.c_str()) == latitude.length() && strlen(longitude.c_str()) == longitude.length()
+      && NumberParsing::finiteDecimal(latitude.c_str(), lat) && lat >= -90 && lat <= 90
+      && NumberParsing::finiteDecimal(longitude.c_str(), lon) && lon >= -180 && lon <= 180;
+  if ((weatherFlag != "true" && weatherFlag != "false") || location.length() > 200
+      || strlen(location.c_str()) != location.length()
+      || ((weatherFlag == "true" || !latitude.isEmpty() || !longitude.isEmpty()) && !coordinatesValid)
+      || (weatherFlag == "true" &&
+          (!parseBoolArg(_srv.arg("useSondeExt"), cfg.useSondeExterieure())
+           || parseBoolArg(_srv.arg("useDS18B20"), cfg.useDS18B20())
+           || parseBoolArg(_srv.arg("useSondeExistante"), cfg.useSondeExistante())))) {
+    _srv.send(400, "application/json; charset=utf-8", "{\"ok\":false,\"err\":\"Open-Meteo : sélectionner une sonde virtuelle et des coordonnées valides\"}");
+    return;
+  }
   if (_srv.hasArg("useSondeExistante")) {
     const String value = _srv.arg("useSondeExistante");
     if (value != "true" && value != "false" && value != "1" && value != "0") {
@@ -1054,6 +1080,11 @@ void Portal::handlePostConfig() {
       return;
     }
   }
+
+  cfg.useOpenMeteo(weatherFlag == "true");
+  cfg.weatherLatitude(latitude);
+  cfg.weatherLongitude(longitude);
+  cfg.weatherLocation(location);
 
   // --- Frisquet: booleans ---
   if (_srv.hasArg("useConnect")) {

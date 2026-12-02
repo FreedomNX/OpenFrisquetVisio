@@ -34,6 +34,8 @@ class Config {
         bool _useConnectPassive = false;
         bool _useSondeExterieure = false;
         bool _useDS18B20 = false;
+        bool _useOpenMeteo = false;
+        String _weatherLatitude, _weatherLongitude, _weatherLocation;
         bool _useSondeExistante = false;
         bool _useSatelliteZ1 = false;
         bool _useSatelliteZ2 = false;
@@ -102,6 +104,14 @@ class Config {
             _useSondeExistante = enabled;
             if (enabled) { _useSondeExterieure = false; _useDS18B20 = false; }
         }
+        bool useOpenMeteo() const { return _useOpenMeteo && _useSondeExterieure && !_useDS18B20; }
+        void useOpenMeteo(bool enabled) { _useOpenMeteo = enabled; }
+        const String& weatherLatitude() const { return _weatherLatitude; }
+        void weatherLatitude(const String& value) { _weatherLatitude = value; }
+        const String& weatherLongitude() const { return _weatherLongitude; }
+        void weatherLongitude(const String& value) { _weatherLongitude = value; }
+        const String& weatherLocation() const { return _weatherLocation; }
+        void weatherLocation(const String& value) { _weatherLocation = value; }
         bool useDS18B20() { return _useDS18B20; }
         bool useDS18B20(bool useDS18B20) { _useDS18B20 = useDS18B20; return _useDS18B20; }
         bool useSatelliteZ1() { return _useSatelliteZ1; }

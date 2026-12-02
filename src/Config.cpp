@@ -76,6 +76,10 @@ void Config::load() {
   _useConnectPassive = _preferences.getBool("useConnectPass", false);
   _useSondeExterieure = _preferences.getBool("useSondeExt", false);
   _useDS18B20 = _preferences.getBool("useDS18B20", false);
+  _useOpenMeteo = _preferences.getBool("useOpenMeteo", false);
+  _weatherLatitude = _preferences.getString("weatherLat", "");
+  _weatherLongitude = _preferences.getString("weatherLon", "");
+  _weatherLocation = _preferences.getString("weatherLocation", "");
   useSondeExistante(!_useSondeExterieure && _preferences.getBool("probeExisting", false));
   _useSatelliteZ1 = _preferences.getBool("useSatelliteZ1", false);
   _useSatelliteZ2 = _preferences.getBool("useSatelliteZ2", false);
@@ -154,6 +158,10 @@ void Config::save() {
   _preferences.putBool("useConnectPass", _useConnectPassive);
   _preferences.putBool("useSondeExt", _useSondeExterieure);
   _preferences.putBool("useDS18B20", _useDS18B20);
+  _preferences.putBool("useOpenMeteo", _useOpenMeteo);
+  _preferences.putString("weatherLat", _weatherLatitude);
+  _preferences.putString("weatherLon", _weatherLongitude);
+  _preferences.putString("weatherLocation", _weatherLocation);
   _preferences.putBool("probeExisting", _useSondeExistante);
   _preferences.putBool("useSatelliteZ1", _useSatelliteZ1);
   _preferences.putBool("useSatelliteZ2", _useSatelliteZ2);

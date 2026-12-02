@@ -5,6 +5,7 @@
 #include "Logs.h"
 #include "../DS18B20.h"
 #include "RadioSchedule.h"
+#include "../OpenMeteo.h"
 
 class SondeExterieure : public FrisquetDevice {
     
@@ -29,6 +30,9 @@ class SondeExterieure : public FrisquetDevice {
 
         DS18B20* _ds18b20 = nullptr;
         RadioSchedule _temperatureSchedule;
+        OpenMeteo _weather;
+        bool _weatherMqttPending = false;
+        uint32_t _weatherMqttAttempt = 0;
 
         // MQTT
 

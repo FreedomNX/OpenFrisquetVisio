@@ -52,7 +52,7 @@ password_accessors = "\n".join(line.strip() for line in config_header.splitlines
                                if "portalPassword()" in line or "void portalPassword(" in line)
 post = extract("void Portal::handlePostConfig(")
 # Compile its real password validation and real password/save/session operations.
-validation = post[post.index('  auto& cfg ='):post.index('  // Valider les réglages radio')]
+validation = '  auto& cfg = _frisquetManager.config();\n' + post[post.index('  // Ne jamais renvoyer le mot de passe'):post.index('  // Valider les réglages radio')]
 post_auth = "void Portal::handlePostConfig() {\n" + validation + "\n" + "\n".join(
     line for line in post.splitlines() if any(fragment in line for fragment in (
         "if (changePortalPassword)", "_frisquetManager.config().save();", "_srv.send(200,",

@@ -84,7 +84,10 @@ public:
         return value;
     }
     void putBool(const char* key, bool value) { putBytes(key, &value, sizeof(value)); }
-    String getString(const char*, const char* fallback) const { return fallback; }
+    String getString(const char* key, const char* fallback) const {
+        if (!isKey(key)) return fallback;
+        return String(reinterpret_cast<const char*>(nvs.at(current).at(key).data()));
+    }
     float getFloat(const char*, float fallback) const { return fallback; }
     uint16_t getUShort(const char* key, uint16_t fallback) const {
         uint16_t value = fallback;
@@ -92,7 +95,7 @@ public:
         return value;
     }
     unsigned long getULong(const char*, unsigned long fallback) const { return fallback; }
-    void putString(const char*, const String&) {}
+    void putString(const char* key, const String& value) { putBytes(key, value.c_str(), value.length() + 1); }
     void putFloat(const char*, float) {}
     void putUShort(const char* key, uint16_t value) { putBytes(key, &value, sizeof(value)); }
     void putULong(const char*, unsigned long) {}
@@ -162,6 +165,14 @@ int main() {
         probeReboot.save(); // Une sauvegarde sans changement conserve la sélection.
         Config again; again.load(); assert(again.useSondeExistante() == (mode == 1));
     }
+    current.useSondeExterieure(true); current.useDS18B20(false);
+    current.useOpenMeteo(true); current.weatherLatitude("0"); current.weatherLongitude("-1.234567");
+    current.weatherLocation("Maison test"); current.save();
+    Config weather; weather.load();
+    assert(weather.useOpenMeteo() && weather.weatherLatitude() == "0" && weather.weatherLongitude() == "-1.234567");
+    assert(weather.weatherLocation() == "Maison test");
+    weather.useDS18B20(true); assert(!weather.useOpenMeteo());
+    weather.useDS18B20(false); weather.useSondeExistante(true); assert(!weather.useOpenMeteo());
     current.useSondeExistante(true);
     assert(!current.useSondeExterieure() && !current.useDS18B20());
     current.useSondeExterieure(true); assert(!current.useSondeExistante());

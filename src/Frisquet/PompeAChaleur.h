@@ -13,7 +13,7 @@
 class PompeAChaleur {
 public:
     enum class Decodage : uint8_t { Dixiemes, Entier, OctetHaut, OctetBas, BitHaut, BitBas, Centiemes, ModeEcs,
-                                    PuissanceThermique };
+                                    PuissanceThermique, Dizaines };
 
     struct Valeur {
         const char* id;

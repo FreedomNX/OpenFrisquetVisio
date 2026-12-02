@@ -22,14 +22,14 @@ départ chauffage. 523 mots lus, 139 ont bougé au moins une fois.
 
 | Statut | Lignes du tableau |
 |---|---|
-| ✅ confirmé | 52 |
+| ✅ confirmé | 53 |
 | 🟢 probable | 21 |
-| 🟡 hypothèse | 13 |
+| 🟡 hypothèse | 12 |
 | ❔ inconnu (bouge) | 10 |
 | ➖ constant non identifié ou vide | 29 |
 
 **Encore inconnus parmi les mots qui bougent** : `7AB2`/`7ACE`, `7AB3` bit 0, `7B7C`, `7B80`,
-`7B81`, `7B82` octet haut, `7B83` octet bas, `7B8B`, `7BA8`, `7BAD`, `7BB3`, `7BB7`. Les lectures à 60 s du Connect actif (à partir du 03/12) doivent trancher `7B80`-`7B83` sur des marches longues.
+`7B81`, `7B82` octet haut, `7B83` octet bas, `7B8B`, `7BA8`, `7BAD`, `7BB3`. Les lectures à 60 s du Connect actif (à partir du 03/12) doivent trancher `7B80`-`7B83` sur des marches longues.
 **Pas encore localisés** : pente de la loi d'eau (candidat `7943` octet haut), influence d'ambiance,
 dégivrage en cours, appoint en cours, propreté du filtre, température de consigne ECS.
 
@@ -160,8 +160,8 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7BB4` | −5,0 °C (= `7954`) | t10 | `FFCE` | 🟡 | |
 | `7BB5` | 10 / 20 (= `7955`) | h / b | `0A14` | ➖ | |
 | `7BB6` | ? | | `0033` | ➖ | |
-| `7BB7` | compteur du jour (0 → 11 le 01/12) | entier | | 🟡 | |
-| `7BB9` | **minutes de production ECS du jour** (6, 26, 46, 57 pendant la chauffe de 22:07-23:08, 0 à minuit) | entier | `0039` | 🟢 | |
+| `7BB7` | **marche du compresseur du jour, en dizaines de minutes** (tronqué, 0 à minuit) : 14 pour 139 min mesurées à la prise le 01/12, 17 pour 175 min le 02/12 | entier | `000B` | ✅ | `pacMarcheCompresseurJour` (min) |
+| `7BB9` | **minutes de production ECS du jour** (6, 26, 46, 57 pendant la chauffe de 22:07-23:08, 0 à minuit) | entier | `0039` | 🟢 | `pacProductionEcsJour` (min) |
 | `7BBB` | ? | | `6390` | ➖ | |
 
 ## 0x7BC4 – 0x7BFB : divers

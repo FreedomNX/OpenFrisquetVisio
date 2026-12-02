@@ -29,6 +29,10 @@ const PompeAChaleur::Valeur VALEURS[] = {
     {"pacChaleurEcsJour", "Chaleur produite ECS (jour)", 0x7B8F, D::Entier, 0, "kWh", "energy", "total_increasing", false},
     {"pacElectriciteChauffageJour", "Électricité chauffage (jour)", 0x7B90, D::Entier, 0, "kWh", "energy", "total_increasing", false},
     {"pacElectriciteEcsJour", "Électricité ECS (jour)", 0x7B91, D::Entier, 0, "kWh", "energy", "total_increasing", false},
+    // Durées du jour en minutes : 0x7BB7 compte la marche du compresseur par dizaines de minutes (recoupé avec la prise
+    // électrique), 0x7BB9 la production ECS à la minute ; remises à zéro à minuit.
+    {"pacMarcheCompresseurJour", "Marche du compresseur (jour)", 0x7BB7, D::Dizaines, 0, "min", "duration", "total_increasing", false},
+    {"pacProductionEcsJour", "Production ECS (jour)", 0x7BB9, D::Entier, 0, "min", "duration", "total_increasing", false},
     {"pacTemperatureExterieureMoyenne", "Température extérieure moyenne", 0x7BA0, D::Dixiemes, 0, "°C", "temperature", "measurement", true},
     // 0x7BA8 : copie des réglages du circuit 1 (0x7943-0x7944)
     {"pacDepartMiniZ1", "Départ mini Z1", 0x7BAA, D::OctetHaut, 0, "°C", "temperature", nullptr, true},
@@ -115,6 +119,7 @@ String PompeAChaleur::texte(const Valeur& v) const {
         case D::BitHaut: return ((w >> 8) >> v.bit) & 1 ? "ON" : "OFF";
         case D::BitBas: return ((w & 0xFF) >> v.bit) & 1 ? "ON" : "OFF";
         case D::Centiemes: return dtostrf(w / 100.0, 0, 2, b);
+        case D::Dizaines: return String(static_cast<unsigned>(w) * 10U);
         case D::PuissanceThermique: {
             uint16_t etat, depart, retour;
             if (!mot(0x7B70, etat) || !mot(0x7B78, depart) || !mot(0x7B7D, retour)) return String();

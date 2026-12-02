@@ -704,4 +704,4 @@ Mais bon, si ça marche, vous pouvez toujours m’offrir un café ☕ 😉
 **Année :** 2025  
 **Plateforme :** ESP32 (Heltec V3/V4/V4.3, SX1262 ; LilyGo LoRa32 V2.1, SX1276)\
 **Compatibilité :** Home Assistant, MQTT, Frisquet Chaudière série Eco Radio Visio  
-**Version :** 26.11.24.0955
+**Version :** 26.12.02.1700

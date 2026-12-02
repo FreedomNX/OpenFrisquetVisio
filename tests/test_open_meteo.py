@@ -21,7 +21,8 @@ using String = std::string;
 static uint32_t clockMs;
 uint32_t millis() { return clockMs; }
 void info(const char*, ...) {}
-void warning(const char*) {}
+static String lastWarning;
+void warning(const char* message) { lastWarning = message; }
 std::vector<unsigned char> queued;
 int xQueueReceive(void*, void* destination, unsigned) {
     if (queued.empty()) return 0;
@@ -91,6 +92,23 @@ int main() {
     std::string units = payload("3", now); units.replace(units.find("°C"), 3, "°F");
     assert(!decode(units));
     assert(!OpenMeteoData::decode(units.c_str(), units.size(), 0, temperature, ttl));
+    OpenMeteoData::Diagnostic diagnostic;
+    auto diagnose = [&](const std::string& body, OpenMeteoData::Error error) {
+        assert(!OpenMeteoData::decode(body.c_str(), body.size(), now, temperature, ttl, &diagnostic));
+        assert(diagnostic.error == error);
+        assert(strlen(OpenMeteoData::describe(error)) > 0);
+    };
+    diagnose("{bad json", OpenMeteoData::Error::Json);
+    assert(strlen(diagnostic.jsonError) > 0);
+    diagnose("{\"error\":true,\"reason\":\"invalid request\"}", OpenMeteoData::Error::Api);
+    diagnose(payload("null", now), OpenMeteoData::Error::Temperature);
+    diagnose(payload("3", now - 3600), OpenMeteoData::Error::Stale);
+    assert(diagnostic.ageSeconds == 3600);
+    diagnose(payload("3", now + 901), OpenMeteoData::Error::Future);
+    assert(diagnostic.ageSeconds == -901);
+    diagnose(payload("81", now), OpenMeteoData::Error::Range);
+    diagnose(units, OpenMeteoData::Error::Units);
+
     auto queue = [&](OpenMeteo::Result result) {
         const auto* bytes = reinterpret_cast<const unsigned char*>(&result);
         queued.assign(bytes, bytes + sizeof(result));
@@ -103,6 +121,17 @@ int main() {
     assert(weather.poll(temperature) && temperature == -4.5f);
     queue({false, 0, 0, 0});
     assert(!weather.poll(temperature) && temperature == -4.5f);
+    OpenMeteo::Result failed{};
+    failed.failure = OpenMeteo::Failure::Transport;
+    failed.httpCode = -1; failed.tlsCode = -32512; failed.freeHeap = 43000; failed.largestBlock = 16000;
+    strcpy(failed.detail, "SSL allocation failed");
+    queue(failed);
+    assert(!weather.poll(temperature) && temperature == -4.5f);
+    assert(lastWarning.find("HTTP=-1") != String::npos && lastWarning.find("TLS=-32512") != String::npos);
+    assert(lastWarning.find("43000/16000") != String::npos && lastWarning.find("SSL allocation failed") != String::npos);
+    failed.failure = OpenMeteo::Failure::Http; failed.httpCode = 429; failed.tlsCode = 0;
+    queue(failed); assert(!weather.poll(temperature));
+    assert(lastWarning.find("HTTP=429") != String::npos && lastWarning.size() < 224);
     clockMs = 60999; assert(!weather.poll(temperature));
     clockMs = 61000; assert(weather.poll(temperature) && isnan(temperature));
     assert(!weather.poll(temperature));

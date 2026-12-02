@@ -6,6 +6,7 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <time.h>
+#include <esp_heap_caps.h>
 
 namespace {
 // Taille bornée même si le serveur ignore Content-Length ou utilise chunked.
@@ -13,9 +14,10 @@ class Body : public Stream {
 public:
     char data[2049]{};
     size_t size = 0;
+    bool overflow = false;
     size_t write(uint8_t value) override { return write(&value, 1); }
     size_t write(const uint8_t* bytes, size_t length) override {
-        if (length > sizeof(data) - 1 - size) return 0;
+        if (length > sizeof(data) - 1 - size) { overflow = true; return 0; }
         memcpy(data + size, bytes, length);
         size += length;
         return length;
@@ -59,7 +61,9 @@ void OpenMeteo::run() {
         bool request;
         if (xQueueReceive(_requests, &request, portMAX_DELAY) != pdTRUE) continue;
         Result result{};
-        result.ok = WiFi.isConnected() && time(nullptr) >= 1704067200 && fetch(result);
+        if (!WiFi.isConnected()) result.failure = Failure::Network;
+        else if (time(nullptr) < 1704067200) result.failure = Failure::Clock;
+        else result.ok = fetch(result);
         xQueueOverwrite(_results, &result);
     }
 }
@@ -75,6 +79,8 @@ void OpenMeteo::refreshAt(uint32_t boilerSeconds) {
 }
 
 bool OpenMeteo::fetch(Result& result) {
+    result.freeHeap = ESP.getFreeHeap();
+    result.largestBlock = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     WiFiClientSecure client;
     client.setCACert(OPEN_METEO_ROOTS);
     client.setHandshakeTimeout(10);
@@ -84,18 +90,39 @@ bool OpenMeteo::fetch(Result& result) {
     const String url = String("https://api.open-meteo.com/v1/forecast?latitude=") + String(_latitude, 6)
         + "&longitude=" + String(_longitude, 6)
         + "&current=temperature_2m&temperature_unit=celsius&timeformat=unixtime";
-    if (!http.begin(client, url)) return false;
+    if (!http.begin(client, url)) { result.failure = Failure::Begin; return false; }
     http.setUserAgent("OpenFrisquetVisio");
-    bool ok = false;
-    if (http.GET() == HTTP_CODE_OK && http.getSize() <= 2048) {
+    result.httpCode = http.GET();
+    if (result.httpCode <= 0) {
+        result.failure = Failure::Transport;
+        result.tlsCode = client.lastError(result.detail, sizeof(result.detail));
+        if (!result.tlsCode) snprintf(result.detail, sizeof(result.detail), "%s", HTTPClient::errorToString(result.httpCode).c_str());
+    } else if (result.httpCode != HTTP_CODE_OK) {
+        result.failure = Failure::Http;
+    } else if (http.getSize() > 2048) {
+        result.failure = Failure::Size;
+    } else {
         Body body;
-        if (http.writeToStream(&body) >= 0) {
-            ok = OpenMeteoData::decode(body.data, body.size, time(nullptr), result.temperature, result.ttlMs);
+        result.readCode = http.writeToStream(&body);
+        if (body.overflow) result.failure = Failure::Size;
+        else if (result.readCode < 0) {
+            result.failure = Failure::Read;
+            snprintf(result.detail, sizeof(result.detail), "%s", HTTPClient::errorToString(result.readCode).c_str());
+        } else {
+            OpenMeteoData::Diagnostic diagnostic;
+            const bool ok = OpenMeteoData::decode(body.data, body.size, time(nullptr), result.temperature, result.ttlMs, &diagnostic);
             result.receivedAt = millis();
+            if (!ok) {
+                result.failure = Failure::Payload;
+                snprintf(result.detail, sizeof(result.detail), "%s ; âge=%lld s ; JSON=%s",
+                         OpenMeteoData::describe(diagnostic.error), static_cast<long long>(diagnostic.ageSeconds), diagnostic.jsonError);
+            }
+            http.end();
+            return ok;
         }
     }
     http.end();
-    return ok;
+    return false;
 }
 
 bool OpenMeteo::poll(float& temperature) {
@@ -111,7 +138,23 @@ bool OpenMeteo::poll(float& temperature) {
             info("[OPEN-METEO] Température extérieure : %.1f °C.", temperature);
             return true;
         }
-        warning("[OPEN-METEO] Lecture indisponible ou invalide ; nouvelle tentative dans 5 minutes.");
+        const char* reason = "résultat périmé avant traitement";
+        switch (result.failure) {
+            case Failure::None: break;
+            case Failure::Network: reason = "Wi-Fi déconnecté"; break;
+            case Failure::Clock: reason = "heure système non synchronisée"; break;
+            case Failure::Begin: reason = "initialisation HTTPS impossible"; break;
+            case Failure::Transport: reason = "connexion DNS/TCP/TLS ou délai HTTP"; break;
+            case Failure::Http: reason = "statut HTTP refusé par le serveur"; break;
+            case Failure::Size: reason = "réponse supérieure à 2048 octets"; break;
+            case Failure::Read: reason = "lecture HTTP interrompue"; break;
+            case Failure::Payload: reason = "réponse météo rejetée"; break;
+        }
+        char message[224];
+        snprintf(message, sizeof(message), "[OPEN-METEO] %s HTTP=%d TLS=%d RX=%d heap=%lu/%lu : %.80s ; réessai 5m.",
+                 reason, result.httpCode, result.tlsCode, result.readCode,
+                 static_cast<unsigned long>(result.freeHeap), static_cast<unsigned long>(result.largestBlock), result.detail);
+        warning(message);
     }
     if (_valid && uint32_t(millis() - _receivedAt) >= _ttlMs) {
         _valid = false;

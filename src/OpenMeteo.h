@@ -12,7 +12,16 @@ public:
     bool poll(float& temperature);
     void refreshAt(uint32_t boilerSeconds);
 private:
-    struct Result { bool ok; float temperature; uint32_t receivedAt, ttlMs; };
+    enum class Failure : uint8_t { None, Network, Clock, Begin, Transport, Http, Size, Read, Payload };
+    struct Result {
+        bool ok;
+        float temperature;
+        uint32_t receivedAt, ttlMs;
+        Failure failure = Failure::None;
+        int httpCode = 0, tlsCode = 0, readCode = 0;
+        uint32_t freeHeap = 0, largestBlock = 0;
+        char detail[128] = {};
+    };
     static void taskEntry(void* self);
     void run();
     bool fetch(Result& result);

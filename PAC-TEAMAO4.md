@@ -201,9 +201,11 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 
 ## Couverture
 
-Balayage du 02/12 en lecture (une adresse sur 8 de `0x7000` à `0x7FFF` et de `0x9800` à `0xA3FF`, une sur 256 sur
-toute la mémoire) : aucune zone en dehors de celles de ce document. Les réglages encore introuvables (pente,
-influence d'ambiance, consigne ECS) sont donc dans ces zones sous un codage non identifié, ou non exposés en radio.
+Balayages en lecture : le 02/12, une adresse sur 8 de `0x7000` à `0x7FFF` et de `0x9800` à `0xA3FF` ; le 03/12, **toute
+la mémoire restante** (`0x0000`–`0x6FFF`, `0x8000`–`0x97FF`, `0xA400`–`0xFFFF`) par blocs de 28 mots jointifs, soit
+2 088 lectures. Toutes refusées (`83 02`) : la PAC n'expose en radio que les zones de ce document. Ce qui ne s'affiche
+que sur l'écran de la PAC n'est donc pas lisible à distance : historique des anomalies et des pressions, consommations
+mensuelles, ECS Boost, antilégionelle, eco circulateur, dégivrage préférentiel.
 
 ## Réglages SAV (menu Réglages, essai du 03/12)
 

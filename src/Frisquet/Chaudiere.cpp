@@ -306,7 +306,7 @@ String Chaudiere::getNomModeFonctionnement() const {
 String Chaudiere::nomEtatPac() const {
     uint16_t etat;
     const bool connu = _pac.mot(0x7B70, etat);
-    if (connu && (etat >> 8) & 0x08) return "Production ECS";
+    if (_pac.productionEcs()) return "Production ECS";
     if (etatChaudiereConnu() && !_etatChaudiere.fonctionnement) return "Chauffage arrêté";
     if (!connu) return etatChaudiereConnu() ? "Fonctionnement" : "Inconnu";
     return (etat >> 8) & 0x01 ? "Chauffage" : "En attente";

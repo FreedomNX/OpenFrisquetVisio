@@ -9,7 +9,7 @@ const PompeAChaleur::Valeur VALEURS[] = {
     // 0x7B70 : octet haut = bits d'état
     {"pacCompresseur", "Compresseur", 0x7B70, D::BitHaut, 0, nullptr, "running", nullptr, false},
     {"pacCirculateur", "Circulateur", 0x7B70, D::BitHaut, 1, nullptr, "running", nullptr, false},
-    {"pacEcsEnCours", "Production ECS en cours", 0x7B70, D::BitHaut, 3, nullptr, "heat", nullptr, false},
+    {"pacEcsEnCours", "Production ECS en cours", 0x7B70, D::ProductionEcs, 0, nullptr, "heat", nullptr, false},
     // 0x7B73 : mode ECS appliqué par la PAC (E0 Max, 60 Eco, 40 Eco+, 00 Stop)
     {"pacModeEcs", "Mode ECS appliqué", 0x7B73, D::ModeEcs, 0, nullptr, nullptr, nullptr, true},
     {"pacDebitCondenseur", "Débit condenseur", 0x7B74, D::Entier, 0, "L/h", "volume_flow_rate", "measurement", false},
@@ -46,7 +46,7 @@ constexpr size_t NB_VALEURS = sizeof(VALEURS) / sizeof(VALEURS[0]);
 const char* const OBSOLETES[] = {"pacTemperatureBallonEcs", "pacConsigneEauZ1"};
 constexpr uint16_t PAS_DE_SONDE = 0x04F6;
 const char* composant(const PompeAChaleur::Valeur& v) {
-    return v.decodage == D::BitHaut || v.decodage == D::BitBas ? "binary_sensor" : "sensor";
+    return v.decodage == D::BitHaut || v.decodage == D::BitBas || v.decodage == D::ProductionEcs ? "binary_sensor" : "sensor";
 }
 }
 
@@ -105,6 +105,14 @@ bool PompeAChaleur::mot(uint16_t adresse, uint16_t& valeur) const {
     return true;
 }
 
+bool PompeAChaleur::productionEcs() const {
+    uint16_t etat, consigne, departs;
+    if (!mot(0x7B70, etat)) return false;
+    if ((etat >> 8) & 0x08) return true;
+    if (!mot(0x7B7B, consigne) || !mot(0x7BAA, departs) || consigne == PAS_DE_SONDE || !(departs & 0xFF)) return false;
+    return static_cast<int16_t>(consigne) > static_cast<int16_t>((departs & 0xFF) * 10);
+}
+
 String PompeAChaleur::texte(const Valeur& v) const {
     uint16_t w;
     if (!mot(v.adresse, w)) return String();
@@ -120,6 +128,7 @@ String PompeAChaleur::texte(const Valeur& v) const {
         case D::BitBas: return ((w & 0xFF) >> v.bit) & 1 ? "ON" : "OFF";
         case D::Centiemes: return dtostrf(w / 100.0, 0, 2, b);
         case D::Dizaines: return String(static_cast<unsigned>(w) * 10U);
+        case D::ProductionEcs: return productionEcs() ? "ON" : "OFF";
         case D::PuissanceThermique: {
             uint16_t etat, depart, retour;
             if (!mot(0x7B70, etat) || !mot(0x7B78, depart) || !mot(0x7B7D, retour)) return String();
@@ -170,7 +179,7 @@ String PompeAChaleur::json() const {
         const String t = texte(v);
         if (!t.length()) continue;
         String valeur;
-        if (v.decodage == D::BitHaut || v.decodage == D::BitBas) valeur = t == "ON" ? "true" : "false";
+        if (t == "ON" || t == "OFF") valeur = t == "ON" ? "true" : "false";
         else if (t == "None") valeur = "null";
         else if (v.decodage == D::ModeEcs) valeur = "\"" + t + "\"";
         else valeur = t;

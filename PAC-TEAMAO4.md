@@ -101,7 +101,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
-| `7B70` | bit 0 **compresseur** (reste à 1 ~2 min après l'arrêt), bit 1 **circulateur**, bit 3 **production ECS** ; octet bas `02` | bits | `0302` | ✅ | `pacCompresseur`, `pacCirculateur`, `pacEcsEnCours`, état PAC |
+| `7B70` | bit 0 **compresseur** (reste à 1 ~2 min après l'arrêt), bit 1 **circulateur**, bit 3 production ECS **seulement quand le chauffage tourne** (à 0 pendant la chauffe du ballon chauffage arrêté, 02/12 : la production ECS se reconnaît alors à `7B7B` au-dessus du départ maxi) ; octet bas `02` | bits | `0302` | ✅ | `pacCompresseur`, `pacCirculateur`, `pacEcsEnCours`, état PAC |
 | `7B71` | sorties : `0x40` circulateur, `0x04` ECS (et non « temps de réchauffage ») | bits bas | `0044` | ✅ | |
 | `7B72` | ? | | `0080` | ➖ | |
 | `7B73` | **mode ECS appliqué** : `E0` Max, `60` Eco, `40` Eco+, `00` Stop ; ~5 min après l'écriture de `A0FC` | b | `00E0` | ✅ | `pacModeEcs` ; mode ECS en Connect passif |
@@ -212,6 +212,9 @@ influence d'ambiance, consigne ECS) sont donc dans ces zones sous un codage non 
   chauffe (`7AB3` bit 6) et le compresseur démarre dans les 3 minutes.
 - **Arrêt du chauffage par la PAC** : `A02E` passe à `20`, `7B7B` à 5,0, circulateur coupé, au passage du
   satellite quand l'extérieure dépasse environ 8,8 °C ; reprise sous 7,0 °C.
+- **Hors Gel par temps froid** (nuit du 02 au 03/12, régulation « extérieure seule », mode Hors Gel) : PAC
+  arrêtée toute la nuit (`7B70` = `00`, `7B7B` = 5,0) avec une extérieure de 6,1 à 7,4 °C ; seule la chauffe du
+  ballon de 22 h 05 a tourné (état `03`, sans le bit 3).
 - **Cycles courts** : la moitié des marches durent 3 min 15 – 3 min 30.
 - **Calibration probable** (01/12 11:01) : 2 min sous la veille électrique, débit de 1716 L/h circulateur
   « arrêté », puis `7BF5` + 1, `7BA8` bit `0x20` et `7B8B` bit `0x40` à 0.

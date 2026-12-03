@@ -61,6 +61,9 @@
 
 ### Corrections
 
+- Sur pompe à chaleur, la production ECS est aussi reconnue quand le chauffage est
+  arrêté : la PAC laisse alors le bit 3 de `0x7B70` à 0 ; la consigne de départ
+  (`0x7B7B`) au-dessus du départ maxi la signale.
 - Les entités Home Assistant deviennent indisponibles lorsque la passerelle perd
   sa connexion MQTT, puis redeviennent disponibles à sa reconnexion
   ([#88](https://github.com/FreedomNX/OpenFrisquetVisio/pull/88)).

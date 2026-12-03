@@ -250,7 +250,11 @@ void verifierStatutChaudiereConnect() {
                     if (adresse == 0x7541) {reception[7] = 0x19; reception[8] = 2; reception[10] = 0x11;}
                     if (adresse == 0xA02E) {assert(octets == 2); reception[7] = etat; reception[8] = 6;}
                     if (adresse == 0xA0FC) reception[8] = 8;
-                    if (adresse == 0x7BA8 && octets == 40) {reception[8 + 2 * 0x0F] = 11; reception[8 + 2 * 0x11] = 57;}
+                    if (adresse == 0x7BA8 && octets == 40) {
+                        // 0x7BAA : départ mini 20 / maxi 50 °C ; 0x7BB7 = 11, 0x7BB9 = 57.
+                        reception[7 + 2 * 2] = 0x14; reception[8 + 2 * 2] = 0x32;
+                        reception[8 + 2 * 0x0F] = 11; reception[8 + 2 * 0x11] = 57;
+                    }
                     if (adresse == 0x7B8C && octets == 56) {reception[7 + 2 * 0x1B] = 0x00; reception[8 + 2 * 0x1B] = 0x59;}
                     if (adresse == 0x7ABA && octets == 56) {
                         // Bloc Information de la PAC : consignes de départ Z1-Z3 (0x7ABD-0x7ABF) 22,5 / 27,0 / 24,5,
@@ -318,6 +322,23 @@ void verifierStatutChaudiereConnect() {
             assert(publications.at("frisquet/chaudiere/etatChaudiere") == "Chauffage");
             // A0FC lu avec un code inconnu de la PAC : le mode ECS vient du mode appliqué (0x7B73 = 00, Stop).
             assert(publications.at("frisquet/chaudiere/modeECS") == "Stop");
+            // Production ECS chauffage arrêté (02/12/2026 22:14) : bit 3 de 0x7B70 à 0, mais consigne de départ
+            // 0x7B7B = 65,0 °C au-dessus du départ maxi (50 °C) : seule l'eau chaude la demande.
+            {
+                const uint16_t mots[28] = {0x0302, 0x0004, 0x0080, 0x00E0, 0x023A, 0x00CD, 0x04F6, 0x00C6, 0x0183,
+                    0x019A, 0x0000, 0x028A, 0x01D6, 0x0186, 0x01DB, 0x3D49, 0x0300, 0xFF04, 0x2B34, 0x5B38, 0, 0, 0,
+                    0, 0, 0, 0x000A, 0x08CE};
+                byte octets[56];
+                for (unsigned k = 0; k < 28; ++k) {octets[2 * k] = mots[k] >> 8; octets[2 * k + 1] = mots[k] & 0xFF;}
+                banc.chaudiere.pac().appliquer(0x7B70, octets, 28);
+                assert(publications.at("frisquet/pac/pacEcsEnCours") == "ON");
+                assert(banc.chaudiere.getNomEtatChaudiere() == "Production ECS");
+                assert(banc.chaudiere.pac().json().find("\"pacEcsEnCours\":true") != std::string::npos);
+                octets[23] = 0x32;  // consigne de départ 0x7B7B = 5,0 °C : plus d'eau chaude
+                octets[22] = 0x00;
+                banc.chaudiere.pac().appliquer(0x7B70, octets, 28);
+                assert(publications.at("frisquet/pac/pacEcsEnCours") == "OFF");
+            }
             // Bloc Information (0x7ABA) : départ de la PAC, sans corps de chauffe ni grandeurs gaz.
             assert(publications.count("frisquet/pac/pacTemperatureDepart"));
             for (const auto& p : publications) {

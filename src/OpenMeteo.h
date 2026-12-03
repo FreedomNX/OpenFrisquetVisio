@@ -4,7 +4,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 
-// Le worker HTTPS n'accède jamais à la radio, à MQTT, ni à la configuration.
+// Le worker HTTP n'accède jamais à la radio, à MQTT, ni à la configuration.
 // La boucle principale récupère les résultats par une file FreeRTOS.
 class OpenMeteo {
 public:
@@ -18,7 +18,7 @@ private:
         float temperature;
         uint32_t receivedAt, ttlMs;
         Failure failure = Failure::None;
-        int httpCode = 0, tlsCode = 0, readCode = 0;
+        int httpCode = 0, readCode = 0;
         uint32_t freeHeap = 0, largestBlock = 0;
         char detail[128] = {};
     };

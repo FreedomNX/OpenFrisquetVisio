@@ -568,7 +568,7 @@ coordonnées peuvent également être saisies manuellement. L’association radi
 la sonde reste nécessaire.
 
 La passerelle récupère une estimation de température toutes les 10 minutes à
-HH:x9:19, soit 30 secondes avant le créneau radio HH:x9:49, via HTTPS et sans
+HH:x9:19, soit 30 secondes avant le créneau radio HH:x9:49, via HTTP et sans
 bloquer la boucle radio. Un premier relevé est demandé dès que le Wi-Fi et
 l’heure système sont disponibles. En cas d’échec, elle réessaie après 5 minutes ;
 une mesure vieille d’une heure n’est plus envoyée et devient inconnue dans MQTT.

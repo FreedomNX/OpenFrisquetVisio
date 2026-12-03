@@ -1,10 +1,9 @@
 #include "OpenMeteo.h"
 #include "OpenMeteoData.h"
-#include "OpenMeteoCertificates.h"
 #include "Logs.h"
 #include <HTTPClient.h>
 #include <WiFi.h>
-#include <WiFiClientSecure.h>
+#include <WiFiClient.h>
 #include <time.h>
 #include <esp_heap_caps.h>
 
@@ -42,7 +41,7 @@ bool OpenMeteo::begin(float latitude, float longitude) {
         _results = nullptr;
         return false;
     }
-    // Horloge système pour TLS et la fraîcheur UTC ; indépendante de TimeLib
+    // Horloge système pour la fraîcheur UTC ; indépendante de TimeLib
     // qui conserve l'heure civile reçue de la chaudière.
     configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
     if (xTaskCreate(taskEntry, "open-meteo", 10240, this, 1, nullptr) != pdPASS) {
@@ -69,7 +68,7 @@ void OpenMeteo::run() {
 }
 
 // Appelé uniquement dans la boucle principale avec l'heure chaudière : ne pas
-// lire TimeLib depuis le worker HTTPS, ni confondre heure civile et UTC système.
+// lire TimeLib depuis le worker HTTP, ni confondre heure civile et UTC système.
 void OpenMeteo::refreshAt(uint32_t boilerSeconds) {
     if (!_requests || !WiFi.isConnected() || time(nullptr) < 1704067200) return;
     if (_schedule.due(boilerSeconds, millis())) {
@@ -81,13 +80,11 @@ void OpenMeteo::refreshAt(uint32_t boilerSeconds) {
 bool OpenMeteo::fetch(Result& result) {
     result.freeHeap = ESP.getFreeHeap();
     result.largestBlock = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    WiFiClientSecure client;
-    client.setCACert(OPEN_METEO_ROOTS);
-    client.setHandshakeTimeout(10);
+    WiFiClient client;
     HTTPClient http;
     http.setConnectTimeout(5000);
     http.setTimeout(5000);
-    const String url = String("https://api.open-meteo.com/v1/forecast?latitude=") + String(_latitude, 6)
+    const String url = String("http://api.open-meteo.com/v1/forecast?latitude=") + String(_latitude, 6)
         + "&longitude=" + String(_longitude, 6)
         + "&current=temperature_2m&temperature_unit=celsius&timeformat=unixtime";
     if (!http.begin(client, url)) { result.failure = Failure::Begin; return false; }
@@ -95,8 +92,7 @@ bool OpenMeteo::fetch(Result& result) {
     result.httpCode = http.GET();
     if (result.httpCode <= 0) {
         result.failure = Failure::Transport;
-        result.tlsCode = client.lastError(result.detail, sizeof(result.detail));
-        if (!result.tlsCode) snprintf(result.detail, sizeof(result.detail), "%s", HTTPClient::errorToString(result.httpCode).c_str());
+        snprintf(result.detail, sizeof(result.detail), "%s", HTTPClient::errorToString(result.httpCode).c_str());
     } else if (result.httpCode != HTTP_CODE_OK) {
         result.failure = Failure::Http;
     } else if (http.getSize() > 2048) {
@@ -143,16 +139,16 @@ bool OpenMeteo::poll(float& temperature) {
             case Failure::None: break;
             case Failure::Network: reason = "Wi-Fi déconnecté"; break;
             case Failure::Clock: reason = "heure système non synchronisée"; break;
-            case Failure::Begin: reason = "initialisation HTTPS impossible"; break;
-            case Failure::Transport: reason = "connexion DNS/TCP/TLS ou délai HTTP"; break;
+            case Failure::Begin: reason = "initialisation HTTP impossible"; break;
+            case Failure::Transport: reason = "connexion DNS/TCP ou délai HTTP"; break;
             case Failure::Http: reason = "statut HTTP refusé par le serveur"; break;
             case Failure::Size: reason = "réponse supérieure à 2048 octets"; break;
             case Failure::Read: reason = "lecture HTTP interrompue"; break;
             case Failure::Payload: reason = "réponse météo rejetée"; break;
         }
         char message[224];
-        snprintf(message, sizeof(message), "[OPEN-METEO] %s HTTP=%d TLS=%d RX=%d heap=%lu/%lu : %.80s ; réessai 5m.",
-                 reason, result.httpCode, result.tlsCode, result.readCode,
+        snprintf(message, sizeof(message), "[OPEN-METEO] %s HTTP=%d RX=%d heap=%lu/%lu : %.80s ; réessai 5m.",
+                 reason, result.httpCode, result.readCode,
                  static_cast<unsigned long>(result.freeHeap), static_cast<unsigned long>(result.largestBlock), result.detail);
         warning(message);
     }

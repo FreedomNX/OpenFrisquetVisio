@@ -123,13 +123,13 @@ int main() {
     assert(!weather.poll(temperature) && temperature == -4.5f);
     OpenMeteo::Result failed{};
     failed.failure = OpenMeteo::Failure::Transport;
-    failed.httpCode = -1; failed.tlsCode = -32512; failed.freeHeap = 43000; failed.largestBlock = 16000;
-    strcpy(failed.detail, "SSL allocation failed");
+    failed.httpCode = -1; failed.freeHeap = 43000; failed.largestBlock = 16000;
+    strcpy(failed.detail, "connection refused");
     queue(failed);
     assert(!weather.poll(temperature) && temperature == -4.5f);
-    assert(lastWarning.find("HTTP=-1") != String::npos && lastWarning.find("TLS=-32512") != String::npos);
-    assert(lastWarning.find("43000/16000") != String::npos && lastWarning.find("SSL allocation failed") != String::npos);
-    failed.failure = OpenMeteo::Failure::Http; failed.httpCode = 429; failed.tlsCode = 0;
+    assert(lastWarning.find("HTTP=-1") != String::npos && lastWarning.find("TLS=") == String::npos);
+    assert(lastWarning.find("43000/16000") != String::npos && lastWarning.find("connection refused") != String::npos);
+    failed.failure = OpenMeteo::Failure::Http; failed.httpCode = 429;
     queue(failed); assert(!weather.poll(temperature));
     assert(lastWarning.find("HTTP=429") != String::npos && lastWarning.size() < 224);
     clockMs = 60999; assert(!weather.poll(temperature));

@@ -108,7 +108,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7B74` | **débit condenseur** (L/h) | entier | `03D2` = 978 | ✅ | `pacDebitCondenseur` |
 | `7B75` | **tampon** (= sonde de départ chauffage − 1,7 °C) | t10 | `00EA` = 23,4 | ✅ | `pacTemperatureTampon` |
 | `7B76` | ballon ECS bas (pas de sonde) | t10 | `04F6` | ✅ | |
-| `7B77` | **consigne tampon** = loi d'eau ; 34,57 − 1,574 × T ext (r = −0,995), 19,8 circuit arrêté | t10 | `00E7` = 23,1 | ✅ | `pacConsigneTampon` |
+| `7B77` | **consigne tampon** = loi d'eau ; ≈ Tc + 1,46 × (Tc − T ext), Tc = consigne d'ambiance du mode en cours (03/12) ; 34,57 − 1,574 × T ext relevé le 01/12 à consigne fixe | t10 | `00E7` = 23,1 | ✅ | `pacConsigneTampon` |
 | `7B78` | **départ de la PAC** (sortie condenseur) | t10 | `00F6` | 🟢 | `pacTemperatureDepart` |
 | `7B79` | **ballon ECS** | t10 | `020D` = 52,5 | ✅ | température ECS (entité commune) |
 | `7B7A` | ? | | `0000` | ➖ | |
@@ -207,9 +207,11 @@ influence d'ambiance, consigne ECS) sont donc dans ces zones sous un codage non 
 
 ## Comportements observés
 
-- **Loi d'eau** (mode « température extérieure seule ») : `7B77` = 34,57 − 1,574 × T ext ; ni l'ambiante ni
-  la consigne envoyées par le satellite ne la changent. Une ambiante sous la consigne lève la demande de
-  chauffe (`7AB3` bit 6) et le compresseur démarre dans les 3 minutes.
+- **Loi d'eau** (mode « température extérieure seule ») : `7B77` ≈ Tc + 1,46 × (Tc − T ext), Tc étant la
+  consigne d'ambiance du mode en cours. Relevés du 03/12 : Hors Gel 14 °C, ext 10,0 → 19,8 ; Confort 19 °C, ext
+  10,0 → 32,4 et ext 13,1 → 27,8 ; Confort 24 °C, ext ≈ 13 → 40,1, appliqué à la lecture suivante (cloud).
+  Monter la consigne Confort relève donc l'eau ; l'ambiante mesurée ne la change pas. Une ambiante sous la
+  consigne lève la demande de chauffe (`7AB3` bit 6) et le compresseur démarre dans les 3 minutes.
 - **Arrêt du chauffage par la PAC** : `A02E` passe à `20`, `7B7B` à 5,0, circulateur coupé, au passage du
   satellite quand l'extérieure dépasse environ 8,8 °C ; reprise sous 7,0 °C.
 - **Hors Gel par temps froid** (nuit du 02 au 03/12, régulation « extérieure seule », mode Hors Gel) : PAC

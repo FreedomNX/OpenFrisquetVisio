@@ -30,7 +30,7 @@ départ chauffage. 523 mots lus, 139 ont bougé au moins une fois.
 
 **Encore inconnus parmi les mots qui bougent** : `7AB2`/`7ACE`, `7AB3` bit 0, `7B7C`, `7B80`,
 `7B81`, `7B82` octet haut, `7B83` octet bas, `7B8B`, `7BA8`, `7BAD`, `7BB3`. Les lectures à 60 s du Connect actif (à partir du 03/12) doivent trancher `7B80`-`7B83` sur des marches longues.
-**Pas encore localisés** : pente de la loi d'eau (candidat `7943` octet haut), influence d'ambiance,
+**Pas encore localisés** : influence d'ambiance (absente en « extérieure seule »),
 dégivrage en cours, appoint en cours, propreté du filtre, température de consigne ECS.
 
 ## 0x7534 – 0x7543 : identité
@@ -50,8 +50,8 @@ dégivrage en cours, appoint en cours, propreté du filtre, température de cons
 | `7931` | ? | | `3602` | ➖ | |
 | `793A`–`793B` | date et heure (une date à venir, minuit) : rôle inconnu | horloge | | 🟡 | |
 | `793E`–`7942` | ? | | `3CFF 8783 9626 2000 0002` | ➖ | |
-| `7943` | circuit 1 : octet haut `4C` = 2 bits de type + `0x0C` (pente × 10 = 1,2 ?) ; octet bas `EA` ? | h / b | `4CEA` | 🟡 | |
-| `7944` | circuit 1 : départ mini / départ maxi (°C) | h / b | `1432` = 20 / 50 | ✅ | `pacDepartMiniZ1`, `pacDepartMaxiZ1` (copie `7BAA`) |
+| `7943` | circuit 1 : **pente × 10 = quartet haut de l'octet bas** (`4CEA` pente 1,4 → `4CFA` pente 1,5, essai sur l'écran de la PAC le 03/12) ; octet haut `4C` et quartet bas `A` : type de circuit ou de régulation ? (radiateurs, extérieure seule ; l'influence d'ambiance n'existe pas dans ce mode) | h / b | `4CEA` | ✅ | |
+| `7944` | circuit 1 : départ mini / départ maxi (°C) ; `1432` → `1937` en passant mini 25 / maxi 55 sur la PAC (03/12) | h / b | `1432` = 20 / 50 | ✅ | `pacDepartMiniZ1`, `pacDepartMaxiZ1` (copie `7BAA`) |
 | `7945` | circuit 1 : `C0` = régulation « température extérieure seule » ? | h / b | `C001` | 🟡 | |
 | `7946`–`7948` | circuit 2 (mêmes champs, valeurs par défaut) | | `8B0F 143C 0001` | 🟢 | |
 | `7949`–`794B`, `794C`–`794E` | circuits 3 et 4 (défaut : mini 20, maxi 60) | | `4B0F 143C 0001` | 🟢 | |
@@ -91,7 +91,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7ACF` | = `7AB3` (champ « mode de fonctionnement ») | | `4001` | ✅ | non publié |
 | `7ADE`–`7ADF` | horloge de la PAC | horloge | `D33E 6B0E` | ✅ | |
 | `7AE0` | mode ECS (copie de `A0FC`) | b | `0081` = Stop | 🟢 | |
-| `7AE1`–`7AE6` | copie des réglages des circuits 1, 3, 4 | | `4CEA 1432 4B0F 143C …` | 🟢 | |
+| `7AE1`–`7AE6` | copie des réglages des circuits 1, 3, 4 ; recopiée au passage du satellite (x0:11), pas tout de suite | | `4CEA 1432 4B0F 143C …` | ✅ | |
 | `7AE7` | ? | | `0703` | ➖ | |
 | `7AE9`–`7AEA` | copies de `7955` et `7954` | | `0A14 FFCE` | 🟢 | |
 | `7AF8`–`7AFB` | copie de `7BE0`–`7BE3` | | `0308 2700 027E 2101` | 🟢 | |

@@ -50,7 +50,7 @@ dégivrage en cours, appoint en cours, propreté du filtre, température de cons
 | `7931` | ? | | `3602` | ➖ | |
 | `793A`–`793B` | date et heure (une date à venir, minuit) : rôle inconnu | horloge | | 🟡 | |
 | `793E`–`7942` | ? | | `3CFF 8783 9626 2000 0002` | ➖ | |
-| `7943` | circuit 1 : **pente × 10 = quartet haut de l'octet bas** (`4CEA` pente 1,4 → `4CFA` pente 1,5, essai sur l'écran de la PAC le 03/12) ; octet haut `4C` et quartet bas `A` : type de circuit ou de régulation ? (radiateurs, extérieure seule ; l'influence d'ambiance n'existe pas dans ce mode) | h / b | `4CEA` | ✅ | |
+| `7943` | circuit 1 : **pente × 10 = quartet haut de l'octet bas** ; octet haut bit `0x20` mis en passant ensemble Marche Chauffage 3 → 4, antilégionelle, ECS Boost, Autocontrôle et dégivrage préférentiel (réglage du circuit : Marche Chauffage probable) (`4CEA` pente 1,4 → `4CFA` pente 1,5, essai sur l'écran de la PAC le 03/12) ; octet haut `4C` et quartet bas `A` : type de circuit ou de régulation ? (radiateurs, extérieure seule ; l'influence d'ambiance n'existe pas dans ce mode) | h / b | `4CEA` | ✅ | |
 | `7944` | circuit 1 : départ mini / départ maxi (°C) ; `1432` → `1937` en passant mini 25 / maxi 55 sur la PAC (03/12) | h / b | `1432` = 20 / 50 | ✅ | `pacDepartMiniZ1`, `pacDepartMaxiZ1` (copie `7BAA`) |
 | `7945` | circuit 1 : `C0` = régulation « température extérieure seule » ? | h / b | `C001` | 🟡 | |
 | `7946`–`7948` | circuit 2 (mêmes champs, valeurs par défaut) | | `8B0F 143C 0001` | 🟢 | |
@@ -204,6 +204,21 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 Balayage du 02/12 en lecture (une adresse sur 8 de `0x7000` à `0x7FFF` et de `0x9800` à `0xA3FF`, une sur 256 sur
 toute la mémoire) : aucune zone en dehors de celles de ce document. Les réglages encore introuvables (pente,
 influence d'ambiance, consigne ECS) sont donc dans ces zones sous un codage non identifié, ou non exposés en radio.
+
+## Réglages SAV (menu Réglages, essai du 03/12)
+
+Changés par lots puis remis (copies relues après chaque passage du satellite) ; tout est revenu à l'identique.
+
+| Réglage (valeur d'origine) | Où | Statut |
+|---|---|---|
+| Appoint chauffage › anti courts cycles (10 min) | `7955` octet haut, copies `7AE9` et `7BB5` : `0A` → `14` à 20 min | ✅ |
+| Eco circulateur (Actif) ou inertie du circuit (Standard) | `7AE0` bit `0x02` de l'octet bas (`81` → `83`) ; l'autre des deux ne laisse rien | 🟡 |
+| Marche Chauffage du circuit principal (3) | `7943` octet haut bit `0x20` (copies `7AE1`, `7BA9`) | 🟡 |
+| Antilégionelle (7 jours) et/ou dégivrage préférentiel (tampon interne) | `7AE7` octet haut (copie `7BAD`) : `07` → `09` en passant 8 jours et « circuit chauffage » | 🟡 |
+| ECS Boost (22:00), Autocontrôle (11:00) | aucune trace dans les zones lisibles | ❔ |
+
+L'autocontrôle de 11:00 est la « calibration » vue le 01/12 à 11:01 ; l'ECS Boost de 22:00 lance la chauffe du ballon
+de 22:05. Valeurs usine : jamais.
 
 ## Comportements observés
 

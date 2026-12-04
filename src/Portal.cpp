@@ -807,6 +807,15 @@ void Portal::handleGetConfig() {
   json += "\"displayTimeout\":" + String(screenCfg.displayTimeout()) + ",";
   json += "\"displayFlip\":" + String(screenCfg.displayFlip() ? "true" : "false") + ",";
   json += "\"displayAutoCycle\":" + String(screenCfg.displayAutoCycle() ? "true" : "false") + ",";
+  json += "\"displayCycle\":" + String(screenCfg.displayCycle()) + ",";
+  json += "\"displayPages\":\"" + screenCfg.displayPages() + "\",";
+  // Pages proposées par l'écran.
+  json += "\"displayItems\":[";
+  for (size_t i = 0; i < ScreenPages::NB_FIXES; ++i) {
+    if (i) json += ",";
+    json += "{\"id\":\"" + String(ScreenPages::FIXES[i].id) + "\",\"nom\":\"" + String(ScreenPages::FIXES[i].nom) + "\"}";
+  }
+  json += "],";
 #else
   json += "\"displaySupported\":false,";
 #endif
@@ -922,7 +931,7 @@ void Portal::handlePostConfig() {
     }
   }
 #if defined(OFV_SCREEN)
-  uint16_t screenBrightness = cfg.displayBrightness(), screenTimeout = cfg.displayTimeout();
+  uint16_t screenBrightness = cfg.displayBrightness(), screenTimeout = cfg.displayTimeout(), screenCycle = cfg.displayCycle();
   bool validScreen = true;
   for (const char* name : {"displayEnabled", "displayFlip", "displayAutoCycle"}) {
     if (_srv.hasArg(name)) {
@@ -931,10 +940,18 @@ void Portal::handlePostConfig() {
     }
   }
   if ((_srv.hasArg("displayBrightness") && !parseDecimalArg(_srv.arg("displayBrightness"), 1, 255, screenBrightness))
-      || (_srv.hasArg("displayTimeout") && !parseDecimalArg(_srv.arg("displayTimeout"), 0, 3600, screenTimeout))) validScreen = false;
+      || (_srv.hasArg("displayTimeout") && !parseDecimalArg(_srv.arg("displayTimeout"), 0, 3600, screenTimeout))
+      || (_srv.hasArg("displayCycle") && !parseDecimalArg(_srv.arg("displayCycle"), 3, 120, screenCycle))) validScreen = false;
+  if (_srv.hasArg("displayPages")) {
+    // Identifiants de lettres et de chiffres séparés par des virgules (ScreenPages.h).
+    const String pages = _srv.arg("displayPages");
+    if (pages.length() > ScreenPages::LONGUEUR_MAX) validScreen = false;
+    for (size_t i = 0; i < pages.length(); ++i)
+      if (pages[i] != ',' && !isalnum(static_cast<unsigned char>(pages[i]))) validScreen = false;
+  }
   if (!validScreen) {
     _srv.send(400, "application/json; charset=utf-8",
-              "{\"ok\":false,\"err\":\"Écran : luminosité de 1 à 255, veille de 0 à 3600 secondes, options true/false\"}");
+              "{\"ok\":false,\"err\":\"Écran : luminosité de 1 à 255, veille de 0 à 3600 secondes, défilement de 3 à 120 secondes, pages séparées par des virgules, options true/false\"}");
     return;
   }
 #endif
@@ -1174,6 +1191,8 @@ void Portal::handlePostConfig() {
   if (_srv.hasArg("displayAutoCycle")) cfg.displayAutoCycle(_srv.arg("displayAutoCycle") == "true");
   cfg.displayBrightness(static_cast<uint8_t>(screenBrightness));
   cfg.displayTimeout(screenTimeout);
+  cfg.displayCycle(static_cast<uint8_t>(screenCycle));
+  if (_srv.hasArg("displayPages")) cfg.displayPages(_srv.arg("displayPages"));
 #endif
   if (hasBandwidth) cfg.radioRxBandwidth(rxBandwidth);
   if (hasBypass) cfg.radioLnaBypass(lnaBypass);

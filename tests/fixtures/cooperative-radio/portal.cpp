@@ -26,6 +26,7 @@ class String : public std::string {
             c = std::tolower(static_cast<unsigned char>(c));
     }
 };
+namespace ScreenPages { constexpr size_t LONGUEUR_MAX = 600; }
 struct IPAddress {
     bool fromString(const String &) { return true; }
 };
@@ -64,6 +65,12 @@ struct Config {
     void displayBrightness(uint8_t v) { screenBrightness = v; }
     uint16_t displayTimeout() { return screenTimeout; }
     void displayTimeout(uint16_t v) { screenTimeout = v; }
+    uint8_t screenCycleS = 8;
+    String screenPages = "accueil";
+    uint8_t displayCycle() { return screenCycleS; }
+    void displayCycle(uint8_t v) { screenCycleS = v; }
+    const String& displayPages() { return screenPages; }
+    void displayPages(const String& v) { screenPages = v; }
     NetworkID network{{1, 2, 3, 4}};
     Wifi &getWiFiOptions() { return wifi; }
     Mqtt &getMQTTOptions() { return mqtt; }
@@ -238,7 +245,8 @@ int main(int argc, char **argv) {
             {"wifiPass", "court"}, {"mqttBaseTopic", "frisquet/#"},
             {"displayEnabled", "invalide"}, {"displayFlip", "invalide"}, {"displayAutoCycle", "invalide"},
             {"useSondeExistante", "invalide"},
-            {"displayBrightness", "invalide"}, {"displayTimeout", "invalide"}};
+            {"displayBrightness", "invalide"}, {"displayTimeout", "invalide"},
+            {"displayCycle", "invalide"}, {"displayPages", "zone1;reseau"}, {"displayPages", "zone 1"}};
         for (const auto &[field, value] : invalid) {
             Portal p;
             reserve(p);
@@ -252,7 +260,8 @@ int main(int argc, char **argv) {
             assert(cfg.screenOn && cfg.screenBrightness == 96);
         }
         for (const auto& invalid : {std::make_pair("displayBrightness", "0"), {"displayBrightness", "256"},
-                                   {"displayTimeout", "3601"}, {"displayTimeout", "-1"}}) {
+                                   {"displayTimeout", "3601"}, {"displayTimeout", "-1"},
+                                   {"displayCycle", "2"}, {"displayCycle", "121"}}) {
             Portal p;
             p._srv.args = {{invalid.first, invalid.second}, {"wifiSsid", "ne-pas-modifier"}};
             p.handlePostConfig();
@@ -285,6 +294,7 @@ int main(int argc, char **argv) {
         reserve(accepted);
         accepted._srv.args = {{"displayEnabled", "false"}, {"displayBrightness", "255"},
                               {"displayTimeout", "0"}, {"displayFlip", "true"}, {"displayAutoCycle", "true"},
+                              {"displayCycle", "5"}, {"displayPages", "zone1,ecs,reseau"},
                               {"wifiHostname", "open-frisquet-visio"}, {"wifiSsid", "MaBox"},
                               {"wifiPass", ""}, {"mqttBaseTopic", "maison/frisquet"}};
         accepted.handlePostConfig();
@@ -294,7 +304,8 @@ int main(int argc, char **argv) {
                accepted._frisquetManager.cfg.saves == 1);
         assert(!accepted._frisquetManager.cfg.screenOn && accepted._frisquetManager.cfg.screenFlip
             && accepted._frisquetManager.cfg.screenCycle && accepted._frisquetManager.cfg.screenBrightness == 255
-            && accepted._frisquetManager.cfg.screenTimeout == 0);
+            && accepted._frisquetManager.cfg.screenTimeout == 0 && accepted._frisquetManager.cfg.screenCycleS == 5
+            && accepted._frisquetManager.cfg.screenPages == "zone1,ecs,reseau");
         assert(!accepted._frisquetManager.r.ownsObservation(8) && accepted._frisquetManager.r.busy());
         Portal existingProbe;
         existingProbe._srv.args = {{"useSondeExt", "false"}, {"useDS18B20", "false"}, {"useSondeExistante", "true"}};

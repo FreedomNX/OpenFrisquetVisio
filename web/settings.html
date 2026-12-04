@@ -15,6 +15,7 @@
     .panel{display:none;background:var(--surface);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow);padding:24px}.panel.active{display:block}.panel h2{margin:0 0 4px;color:var(--navy)}.intro{margin:0 0 22px;color:var(--muted)}.subsection{padding:18px;border:1px solid var(--border);border-radius:16px;background:var(--soft);margin-top:16px}.subsection h3{margin:0 0 14px;color:var(--navy);font-size:16px}
     .grid-2,.grid-3{display:grid;gap:15px}.grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}.field{display:flex;flex-direction:column;gap:6px}.field label{font-size:13px;font-weight:750;color:#354258}.hint{color:var(--muted);font-size:12px}.input-row{display:flex;gap:8px}.input-row input{flex:1}
     input[type=text],input[type=password],input[type=number],select,input[type=file]{width:100%;min-height:43px;padding:9px 11px;border:1px solid #cbd4df;border-radius:11px;background:#fff;color:var(--text);outline:none}input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(7,152,223,.12)}
+    .screen-pages{list-style:none;padding:0;margin:0;display:grid;gap:4px}.screen-pages li{display:flex;align-items:center;gap:8px;padding:4px 6px;border:1px solid var(--border);border-radius:10px}.screen-pages li span{flex:1}.screen-pages input{width:18px;height:18px;accent-color:var(--navy)}.screen-pages button{min-width:34px;min-height:30px;border:1px solid var(--border);border-radius:8px;background:transparent;color:inherit;cursor:pointer}
     .check{display:flex;align-items:center;gap:9px;font-weight:700}.check input{width:18px;height:18px;accent-color:var(--navy)}.panel-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:22px;padding-top:18px;border-top:1px solid var(--border)}
     .message{display:none;margin-top:14px;padding:11px 13px;border-radius:11px;background:#eaf7f0;color:var(--green);font-weight:650}.message.show{display:block}.message.error{background:#ffebe8;color:#b42318}.message a{text-decoration:underline}
     .system-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.system-card{padding:16px;border:1px solid var(--border);border-radius:15px;background:var(--soft)}.system-card span{display:block;color:var(--muted);font-size:12px}.system-card strong{display:block;margin-top:5px;color:var(--navy);font-size:17px;overflow-wrap:anywhere}.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.tool{padding:14px;border:1px solid var(--border);border-radius:13px;background:#fff;color:var(--navy);font-weight:750}
@@ -79,7 +80,11 @@
             <div class="field"><label for="displayTimeout">Extinction après inactivité (secondes)</label><input id="displayTimeout" type="number" min="0" max="3600" value="60" disabled><span class="hint">0 : écran toujours allumé. La passerelle reste active lorsque l’écran est éteint.</span></div>
           </div>
           <p><label class="check"><input id="displayFlip" type="checkbox" disabled>Retourner l’affichage à 180°</label></p>
-          <label class="check"><input id="displayAutoCycle" type="checkbox" disabled>Faire défiler les pages toutes les 8 secondes au démarrage</label>
+          <label class="check"><input id="displayAutoCycle" type="checkbox" disabled>Faire défiler les pages automatiquement au démarrage</label>
+          <div class="field" style="margin-top:14px"><label for="displayCycle">Durée d’une page quand l’écran défile (secondes, 3 à 120)</label><input id="displayCycle" type="number" min="3" max="120" value="8" disabled></div>
+          <h4 style="margin:18px 0 6px">Pages affichées</h4>
+          <p class="hint">Cochez les pages à montrer et rangez-les avec les flèches. Aucune page cochée : pages par défaut.</p>
+          <ol id="displayPagesList" class="screen-pages"></ol>
           <p class="hint">Écran absent : désactivation automatique. PRG : réveiller ou page suivante ; double appui : accueil ; appui long (2 s) : basculer le défilement. RST redémarre la carte. Les réglages sont appliqués après enregistrement et redémarrage.</p>
         </div>
         <div class="subsection"><h3>Accès au portail</h3>
@@ -180,14 +185,36 @@
       }catch{if(weatherSearchController===controller)$("#weatherSearchStatus").textContent="Recherche indisponible. Réessayez ou saisissez les coordonnées.";}
       finally{clearTimeout(deadline);if(weatherSearchController===controller)weatherSearchController=null;}
     }
-    const displayFieldIds=["displayEnabled","displayBrightness","displayTimeout","displayFlip","displayAutoCycle"];
+    const displayFieldIds=["displayEnabled","displayBrightness","displayTimeout","displayFlip","displayAutoCycle","displayCycle"];
+    // Pages enregistrées que ce firmware ne propose pas en ce moment (page devenue indisponible) : gardées.
+    let displayPagesHidden=[],displayPagesShown=false;
+    function renderDisplayPages(items,selected){
+      const list=$("#displayPagesList");list.replaceChildren();
+      const ids=items.map(item=>item.id);
+      displayPagesHidden=selected.filter(id=>!ids.includes(id));
+      const order=[...selected.filter(id=>ids.includes(id)),...ids.filter(id=>!selected.includes(id))];
+      order.forEach(id=>{
+        const item=items.find(entry=>entry.id===id),li=document.createElement("li");li.dataset.id=id;
+        const box=document.createElement("input");box.type="checkbox";box.checked=selected.includes(id);box.setAttribute("aria-label",item.nom);
+        const name=document.createElement("span");name.textContent=item.nom;
+        const up=document.createElement("button");up.type="button";up.textContent="▲";up.title="Monter";up.setAttribute("aria-label","Monter : "+item.nom);
+        up.onclick=()=>{if(li.previousElementSibling)list.insertBefore(li,li.previousElementSibling)};
+        const down=document.createElement("button");down.type="button";down.textContent="▼";down.title="Descendre";down.setAttribute("aria-label","Descendre : "+item.nom);
+        down.onclick=()=>{if(li.nextElementSibling)list.insertBefore(li.nextElementSibling,li)};
+        li.append(box,name,up,down);list.appendChild(li)});
+    }
     function loadDisplaySettings(data){
       const supported=data.displaySupported===true;
       $("#displaySettings").hidden=!supported;
       displayFieldIds.forEach(id=>{const el=$("#"+id);el.disabled=!supported;if(data[id]!==undefined){if(el.type==="checkbox")el.checked=data[id]===true;else el.value=data[id]}});
+      displayPagesShown=supported&&Array.isArray(data.displayItems)&&typeof data.displayPages==="string";
+      if(displayPagesShown)renderDisplayPages(data.displayItems,data.displayPages.split(",").filter(Boolean));
     }
     function appendDisplaySettings(data){
       displayFieldIds.forEach(id=>{const el=$("#"+id);if(!el.disabled)data.append(id,el.type==="checkbox"?String(el.checked):el.value)});
+      if(!displayPagesShown)return;
+      const pages=[...$("#displayPagesList").children].filter(li=>li.querySelector("input").checked).map(li=>li.dataset.id);
+      data.append("displayPages",[...pages,...displayPagesHidden].join(","));
     }
     async function loadConfig(){try{const response=await fetch("/api/config",{cache:"no-store"});if(!response.ok)throw new Error("Chargement refusé");const data=await response.json();loadDisplaySettings(data);loadWeatherSettings(data);const radioEnabled=data.developerMode===true;const bandwidth=$("#radioRxBandwidth");bandwidth.disabled=!radioEnabled;if(radioEnabled){const defaultBandwidth=Number(data.radioDefaultRxBandwidth||234.3);$("#radioDefaultRxBandwidth").textContent=defaultBandwidth.toFixed(1).replace(".",",");bandwidth.replaceChildren();(data.radioRxBandwidths||[234.3]).forEach(value=>{const option=document.createElement("option");option.value=String(value);option.textContent=Number(value).toFixed(1).replace(".",",")+" kHz"+(Number(value)===defaultBandwidth?" (par défaut)":"");bandwidth.appendChild(option)})}const bypassEnabled=radioEnabled&&data.radioBypassSupported===true;$("#radioBypassField").hidden=!bypassEnabled;$("#radioLnaBypass").disabled=!bypassEnabled;fieldIds.forEach(id=>{const el=$("#"+id);if(!el||data[id]===undefined)return;el.type==="checkbox"?el.checked=!!data[id]:el.value=data[id]});showNetworkSecrets(data);$("#useConnectMode").value=!data.useConnect?"0":(data.useConnectPassive?"2":"1");$("#useSondeMode").value=!data.useSondeExt?(data.useSondeExistante?"1":"0"):(data.useDS18B20?"3":"2");[1,2,3].forEach(zone=>{$("#useZoneMode"+zone).value=!data["useZone"+zone]?"0":(data["useSatelliteVirtualZ"+zone]?"2":"1")});document.querySelectorAll("[data-developer-only]").forEach(element=>element.hidden=data.developerMode!==true);updateStatic();updatePairButtons()}catch(error){showMessage("Impossible de charger la configuration.",true)}}
     function appendPortalPassword(data){

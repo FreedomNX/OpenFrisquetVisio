@@ -19,10 +19,13 @@ code = r'''
 #include <string>
 #include <vector>
 #include <cstdio>
+#include <cctype>
 struct String : std::string {
     using std::string::string;
+    String(const std::string& s) : std::string(s) {}
     explicit String(uint8_t value) : std::string(std::to_string(value)) {}
     bool isEmpty() const { return empty(); }
+    int indexOf(const String& s) const { const auto p = find(s); return p == npos ? -1 : int(p); }
 };
 String operator+(const String& a, const char* b) { String result(a); result.append(b); return result; }
 String operator+(const String& a, uint8_t b) { return (a + std::to_string(b).c_str()); }
@@ -106,6 +109,7 @@ unsigned Preferences::legacyOpens = 0;
 code += without_includes(ROOT / 'src/Frisquet/NetworkID.h') + '\n'
 code += without_includes(ROOT / 'src/RadioSettings.h') + '\n'
 code += without_includes(ROOT / 'src/Frisquet/BoilerIdentity.h') + '\n'
+code += without_includes(ROOT / 'src/ScreenPages.h') + '\n'
 code += without_includes(ROOT / 'src/Config.h') + '\n'
 code += without_includes(ROOT / 'src/Config.cpp') + '\n'
 code += r'''
@@ -187,6 +191,13 @@ int main() {
     assert(!screenReboot.displayEnabled() && screenReboot.displayBrightness() == 22 && screenReboot.displayTimeout() == 0);
     assert(screenReboot.displayFlip() && screenReboot.displayAutoCycle());
     screenReboot.displayTimeout(3601); assert(screenReboot.displayTimeout() == 60);
+    // Pages de l'écran : liste nettoyée (doublons, vides) ; caractères interdits ou liste vide : pages par défaut.
+    assert(screenReboot.displayPages() == ScreenPages::DEFAUT && screenReboot.displayCycle() == 8);
+    screenReboot.displayPages("zone1,,reseau,zone1"); assert(screenReboot.displayPages() == "zone1,reseau");
+    screenReboot.displayPages("zone1;reseau"); assert(screenReboot.displayPages() == ScreenPages::DEFAUT);
+    screenReboot.displayPages(""); assert(screenReboot.displayPages() == ScreenPages::DEFAUT);
+    screenReboot.displayCycle(2); assert(screenReboot.displayCycle() == 8);
+    screenReboot.displayCycle(30); assert(screenReboot.displayCycle() == 30);
     puts("OK: current pairing preserved across reboot/settings saves, legacy migration, fresh NVS");
 }
 '''

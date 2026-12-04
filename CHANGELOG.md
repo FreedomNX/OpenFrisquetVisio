@@ -4,6 +4,10 @@
 
 ### Ajouts
 
+- Écran Heltec : pages choisies et rangées dans **Paramètres → Système → Écran
+  Heltec**, durée d'une page en défilement réglable (3 à 120 s). Chaque page a
+  son titre et l'heure en haut, sa valeur en grand et sa position en bas ; les
+  accents et « ° » s'affichent. La liste par défaut reprend les pages d'avant.
 - Écran OLED des Heltec V4 et V4.3 : même affichage et mêmes réglages que sur V3
   (le firmware alimente et pilote l'écran lui-même).
 

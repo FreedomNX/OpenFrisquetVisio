@@ -11,16 +11,50 @@ namespace {
 constexpr uint8_t ADDRESS = 0x3C, BUTTON = 0;
 // Écran propre au firmware : Heltec.display n'existe pas sur V4 / V4.3 (bibliothèque Heltec 1.1.2).
 SSD1306Wire ecran(ADDRESS, SDA_OLED, SCL_OLED, RST_OLED, GEOMETRY_128_64);
-String number(float value, const char* unit = " C") {
+String number(float value, const char* unit = " °C") {
     return isfinite(value) ? String(value, 1) + unit : String("--");
 }
-void line(int y, const String& text, bool large = false) {
-    ecran.setFont(large ? ArialMT_Plain_16 : ArialMT_Plain_10);
-    // Ne pas laisser un texte long déborder de sa ligne sur le petit OLED.
-    String visible = text;
-    while (visible.length() && ecran.getStringWidth(visible) > 128)
-        visible.remove(visible.length() - 1);
-    ecran.drawString(0, y, visible);
+// Les polices couvrent le Latin-1 : accents et « ° » s'affichent (UTF-8 converti par la bibliothèque).
+void retirerDernier(String& texte) {
+    size_t n = texte.length();
+    while (n && (static_cast<uint8_t>(texte[n - 1]) & 0xC0) == 0x80) --n;   // octets de suite UTF-8
+    texte.remove(n ? n - 1 : 0);
+}
+String ajuster(String texte, int largeur) {
+    // Ne pas laisser un texte long déborder sur le petit OLED, ni couper un caractère accentué.
+    while (texte.length() && ecran.getStringWidth(texte) > largeur) retirerDernier(texte);
+    return texte;
+}
+void line(int y, const String& text) {
+    ecran.setFont(ArialMT_Plain_10);
+    ecran.drawString(0, y, ajuster(text, 128));
+}
+// Titre de la page à gauche, heure à droite, trait dessous.
+void entete(const String& titre, const char* heure) {
+    ecran.setFont(ArialMT_Plain_10);
+    const int place = ecran.getStringWidth(heure) + 4;
+    ecran.drawString(0, 0, ajuster(titre, 128 - place));
+    ecran.setTextAlignment(TEXT_ALIGN_RIGHT);
+    ecran.drawString(128, 0, heure);
+    ecran.setTextAlignment(TEXT_ALIGN_LEFT);
+    ecran.drawHorizontalLine(0, 13, 128);
+}
+// La valeur de la page, dans la plus grande police où elle tient : lisible de loin.
+void grand(const String& texte) {
+    ecran.setFont(ArialMT_Plain_24);
+    if (ecran.getStringWidth(texte) <= 128) { ecran.drawString(0, 17, texte); return; }
+    ecran.setFont(ArialMT_Plain_16);
+    ecran.drawString(0, 21, ajuster(texte, 128));
+}
+// Bas de page : une indication à gauche, la position de la page à droite.
+void pied(const String& gauche, const String& droite) {
+    ecran.setFont(ArialMT_Plain_10);
+    const int place = droite.length() ? ecran.getStringWidth(droite) + 4 : 0;
+    ecran.drawString(0, 51, ajuster(gauche, 128 - place));
+    if (!place) return;
+    ecran.setTextAlignment(TEXT_ALIGN_RIGHT);
+    ecran.drawString(128, 51, droite);
+    ecran.setTextAlignment(TEXT_ALIGN_LEFT);
 }
 }
 
@@ -74,6 +108,8 @@ void LocalScreen::begin(FrisquetManager& manager, OFVNetworkManager& network) {
     if (!command(setup, sizeof(setup))) { fail(); return; }
     ecran.setTextAlignment(TEXT_ALIGN_LEFT);
     _present = true;
+    loadPages(cfg.displayPages());
+    home();
     _navigation.begin(millis(), digitalRead(BUTTON) == LOW, cfg.displayAutoCycle());
     render(millis());
     // Premier écran avant l'initialisation Wi-Fi/radio. Ensuite, chaque tour
@@ -93,11 +129,43 @@ bool LocalScreen::availableBus() const {
     return !radio.busy() && !radio.hasPendingPacket();
 }
 
-void LocalScreen::advance() {
+void LocalScreen::loadPages(const String& list) {
+    _pages.clear();
+    int debut = 0;
+    while (debut <= static_cast<int>(list.length())) {
+        int fin = list.indexOf(',', debut);
+        if (fin < 0) fin = list.length();
+        if (fin > debut) _pages.push_back(list.substring(debut, fin));
+        debut = fin + 1;
+    }
+    _index = 0;
+}
+
+bool LocalScreen::available(const String& id) const {
     auto& cfg = _manager->config();
-    do { _page = (_page + 1) % 6; }
-    while ((_page == 1 && !cfg.useZone1()) || (_page == 2 && !cfg.useZone2())
-        || (_page == 3 && !cfg.useZone3()));
+    if (id == "zone1") return cfg.useZone1();
+    if (id == "zone2") return cfg.useZone2();
+    if (id == "zone3") return cfg.useZone3();
+    for (const auto& page : ScreenPages::FIXES) if (id == page.id) return true;
+    return false;
+}
+
+String LocalScreen::currentPage() const {
+    return _index < _pages.size() && available(_pages[_index]) ? _pages[_index] : String("accueil");
+}
+
+void LocalScreen::home() {
+    _index = _pages.size();
+    advance();
+}
+
+void LocalScreen::advance() {
+    // Page suivante disponible ; aucune disponible : l'accueil (currentPage).
+    const size_t n = _pages.size();
+    for (size_t essai = 0; essai < n; ++essai) {
+        _index = _index + 1 < n ? _index + 1 : 0;
+        if (available(_pages[_index])) break;
+    }
     _dirty = true;
 }
 
@@ -106,10 +174,10 @@ void LocalScreen::loop() {
     const uint32_t now = millis();
     const auto action = _navigation.poll(now, digitalRead(BUTTON) == LOW);
     if (action == ScreenNavigation::Action::Next) advance();
-    if (action == ScreenNavigation::Action::Home) { _page = 0; _dirty = true; }
+    if (action == ScreenNavigation::Action::Home) home();
     if (action == ScreenNavigation::Action::Wake || action == ScreenNavigation::Action::ToggleCycle)
         _dirty = true;
-    if (_navigation.cycleDue(now)) { advance(); _navigation.pageChanged(now); }
+    if (_navigation.cycleDue(now, _manager->config().displayCycle())) { advance(); _navigation.pageChanged(now); }
     if (_navigation.shouldSleep(now, _manager->config().displayTimeout())) _navigation.sleep();
     _desiredPower = _navigation.awake();
     // Les gestes sont traités même pendant une transaction radio, mais aucun
@@ -133,39 +201,57 @@ void LocalScreen::render(uint32_t now) {
     auto& radio = _manager->radio();
     ecran.clear();
     const bool stale = radio.hasValidReception() && now - radio.lastValidReceptionMs() > 900000;
-    if (_page == 0) {
-        const float probe = _manager->sondeExterieure().getTemperatureExterieure();
-        const float outdoor = _manager->config().useSondeExterieure() && isfinite(probe)
-            ? probe : boiler.getTemperatureExterieure();
-        char clock[12] = "Heure --:--";
-        if (timeStatus() != timeNotSet) snprintf(clock, sizeof(clock), "%02d:%02d:%02d", hour(), minute(), second());
-        line(0, String(clock) + (_navigation.cycling() ? "  Auto" : ""));
-        line(14, boiler.getNomEtatChaudiere());
-        line(29, "Ext. " + number(outdoor), true);
-        line(49, String(_network->isConnected() ? "WiFi OK" : "WiFi --")
-            + (_manager->mqtt().connected() ? "  MQTT OK" : "  MQTT --"));
-    } else if (_page <= 3) {
+    char heure[6] = "--:--";
+    if (timeStatus() != timeNotSet) snprintf(heure, sizeof(heure), "%02d:%02d", hour(), minute());
+    const String id = currentPage();
+    size_t rang = 0, total = 0;
+    for (size_t i = 0; i < _pages.size(); ++i) {
+        if (!available(_pages[i])) continue;
+        ++total;
+        if (i == _index) rang = total;
+    }
+    const String position = total > 1 && rang ? String(rang) + "/" + String(total) + (_navigation.cycling() ? " >" : "") : String();
+    const String alerte = stale ? "Radio : rien depuis 15 min" : String();
+    const float probe = _manager->sondeExterieure().getTemperatureExterieure();
+    const float outdoor = _manager->config().useSondeExterieure() && isfinite(probe)
+        ? probe : boiler.getTemperatureExterieure();
+    const String appareil = "Chaudière";
+
+    if (id == "accueil") {
+        entete(boiler.etatChaudiereConnu() ? boiler.getNomEtatChaudiere() : appareil, heure);
+        grand("Ext. " + number(outdoor));
+        pied(stale ? alerte : String(_network->isConnected() ? "Wi-Fi ok" : "Wi-Fi --")
+            + (_manager->mqtt().connected() ? "  MQTT ok" : "  MQTT --"), position);
+    } else if (id.startsWith("zone")) {
+        const int n = id.substring(4).toInt();
         Zone* zones[] = {&_manager->connect().getZone1(), &_manager->connect().getZone2(), &_manager->connect().getZone3()};
-        Zone& zone = *zones[_page - 1];
-        line(0, "Zone " + String(_page) + "  " + zone.getNomMode());
-        line(14, number(zone.getTemperatureAmbiante()), true);
-        line(34, "Consigne " + number(zone.getTemperatureConsigne()));
-        line(49, zone.boostActif() ? "Boost actif" : stale ? "Radio ancienne >15min" : "PRG : page suivante");
-    } else if (_page == 4) {
-        line(0, stale ? "Chaudiere - RX ancien" : "Chaudiere");
-        line(12, "ECS " + number(boiler.getTemperatureECS()));
-        line(25, "Chauffage " + number(boiler.getPuissanceInstantaneeChauffage(), " kW"));
-        line(38, "Puiss. ECS " + number(boiler.getPuissanceInstantaneeECS(), " kW"));
-        line(51, !boiler.etatChaudiereConnu() ? "Anomalie : --"
-            : boiler.getEtatChaudiere().anomalie ? "Anomalie detectee" : "Anomalie : aucune");
-    } else {
-        line(0, _network->isConnected() ? _network->ipStr() : String("AP ") + WiFi.softAPIP().toString());
-        line(13, _network->isConnected() ? "WiFi " + String(_network->rssi()) + " dBm" : "WiFi deconnecte");
-        line(26, String("MQTT ") + (_manager->mqtt().connected() ? "connecte" : "deconnecte"));
-        const String age = !radio.hasValidReception() ? "RX : aucune trame" :
-            String("RX il y a ") + String((now - radio.lastValidReceptionMs()) / 1000) + " s";
-        line(39, age);
-        line(51, String(OPENFRISQUETVISIO_VERSION));
+        Zone& zone = *zones[n - 1];
+        entete("Zone " + String(n) + " · " + zone.getNomMode(), heure);
+        grand(number(zone.getTemperatureAmbiante()));
+        pied(stale ? alerte : zone.boostActif() ? String("Boost actif")
+            : "Consigne " + number(zone.getTemperatureConsigne()), position);
+    } else if (id == "exterieure") {
+        entete("Extérieure", heure);
+        grand(number(outdoor));
+        pied(alerte, position);
+    } else if (id == "ecs") {
+        entete("Eau chaude", heure);
+        grand(number(boiler.getTemperatureECS()));
+        pied(stale ? alerte : "Mode " + boiler.getNomModeECS(), position);
+    } else if (id == "production") {
+        entete(stale ? appareil + " - radio ancienne" : appareil, heure);
+        line(15, "ECS " + number(boiler.getTemperatureECS()));
+        line(27, "Chauffage " + number(boiler.getPuissanceInstantaneeChauffage(), " kW"));
+        line(39, "Puiss. ECS " + number(boiler.getPuissanceInstantaneeECS(), " kW"));
+        pied(!boiler.etatChaudiereConnu() ? "Anomalie : --"
+            : boiler.getEtatChaudiere().anomalie ? "Anomalie détectée" : "Anomalie : aucune", position);
+    } else if (id == "reseau") {
+        entete(_network->isConnected() ? _network->ipStr() : String("AP ") + WiFi.softAPIP().toString(), heure);
+        line(15, _network->isConnected() ? "Wi-Fi " + String(_network->rssi()) + " dBm" : "Wi-Fi déconnecté");
+        line(27, String("MQTT ") + (_manager->mqtt().connected() ? "connecté" : "déconnecté"));
+        line(39, !radio.hasValidReception() ? "Radio : aucune trame" :
+            String("Radio : trame il y a ") + String((now - radio.lastValidReceptionMs()) / 1000) + " s");
+        pied(OPENFRISQUETVISIO_VERSION, position);
     }
     _lastRender = now;
     _dirty = false;

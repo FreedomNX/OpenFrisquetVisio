@@ -27,6 +27,8 @@ void Config::load() {
   displayTimeout(_preferences.getUShort("screenTimeout", 60));
   displayFlip(_preferences.getBool("screenFlip", false));
   displayAutoCycle(_preferences.getBool("screenCycle", false));
+  displayPages(_preferences.getString("screenPages", ScreenPages::DEFAUT));
+  displayCycle(_preferences.getUChar("screenCycleS", 8));
   // WIFI
   _developerMode = _preferences.getBool("developerMode", false);
   _portalPassword = _preferences.getString("portalPass", "admin");
@@ -120,6 +122,8 @@ void Config::save() {
   _preferences.putUShort("screenTimeout", displayTimeout());
   _preferences.putBool("screenFlip", displayFlip());
   _preferences.putBool("screenCycle", displayAutoCycle());
+  _preferences.putString("screenPages", displayPages());
+  _preferences.putUChar("screenCycleS", displayCycle());
   // WIFI
   _preferences.putBool("developerMode", _developerMode);
   _preferences.putString("portalPass", _portalPassword);

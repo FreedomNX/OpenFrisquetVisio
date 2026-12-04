@@ -251,6 +251,8 @@ void LocalScreen::draw(const String& id, size_t index, uint32_t now) {
     }
     const String position = total > 1 && rang ? String(rang) + "/" + String(total) + (_navigation.cycling() ? " >" : "") : String();
     const String alerte = stale ? "Radio : rien depuis 15 min" : String();
+    // Bas des pages à une seule valeur : l'état de l'appareil (« Chauffage arrêté », « Production ECS »…).
+    const String etat = stale ? alerte : boiler.etatChaudiereConnu() ? boiler.getNomEtatChaudiere() : String();
     const float probe = _manager->sondeExterieure().getTemperatureExterieure();
     const float outdoor = _manager->config().useSondeExterieure() && isfinite(probe)
         ? probe : boiler.getTemperatureExterieure();
@@ -272,7 +274,7 @@ void LocalScreen::draw(const String& id, size_t index, uint32_t now) {
     } else if (id == "exterieure") {
         entete("Extérieure", heure);
         grand(number(outdoor));
-        pied(alerte, position);
+        pied(etat, position);
     } else if (id == "ecs") {
         entete("Eau chaude", heure);
         grand(number(boiler.getTemperatureECS()));

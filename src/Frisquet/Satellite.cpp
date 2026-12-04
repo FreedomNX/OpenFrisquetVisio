@@ -425,7 +425,9 @@ bool Satellite::envoyerConsigne() {
     size_t length = 0;
     int16_t err;
 
-    info("[Satellite %d] Envoi de la consigne %0.2f, amb %0.2f, mode %s %d.", _zone.getNumeroZone(), payload.temperatureConsigne.toFloat(), _zone.getTemperatureAmbiante(), _zone.getNomMode(), payload.mode);
+    info("[Satellite %d] Envoi de la consigne %0.2f, amb %0.2f, mode %s %d.",
+         _zone.getNumeroZone(), payload.temperatureConsigne.toFloat(),
+         _zone.getTemperatureAmbiante(), _zone.getNomMode().c_str(), payload.mode);
     
     uint8_t retry = 0;
     do {
@@ -677,6 +679,8 @@ String Satellite::getNomMode() {
             return "Confort - Dérog";
         case MODE::REDUIT_DEROGATION:
             return "Réduit - Dérog";
+        case MODE::HORS_GEL:
+            return "Hors Gel";
     }
 
     return "Inconnu";
@@ -728,8 +732,9 @@ void Satellite::setMode(Satellite::MODE mode) {
 }
 
 Satellite::MODE Satellite::decodeModeFromRaw(uint8_t rawMode) const {
-    if (rawMode == MODE::HORS_GEL) {
-        return MODE::HORS_GEL;
+    if (rawMode & MODE_BIT_HORS_GEL) {
+        return (rawMode & ~(MODE_BIT_HORS_GEL | MODE_BIT_ETAT_INTERNE)) == 0
+            ? MODE::HORS_GEL : MODE::INCONNU;
     }
     if (rawMode & ~MODE_BITS_CONNUS) {
         return MODE::INCONNU;

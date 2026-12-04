@@ -7,9 +7,11 @@
 constexpr uint8_t Zone::MAX_FENETRES;
 
 namespace {
-// Départs choisis autour des quatre pics mesurés sur Z1.
-// Les mêmes délais après le statut propre à Z2 ou Z3 restent à confirmer.
+// Les quatre pics ont été mesurés globalement à partir du statut Z1.
+// Les statuts Z2 et Z3 arrivent respectivement 24,3 s et 48,6 s plus tard ;
+// retrancher ce décalage garde les quatre mêmes fenêtres radio.
 constexpr uint32_t ouvertures[] = {120000, 264000, 408000, 552000};
+constexpr uint32_t decalageStatutZone = 24300;
 constexpr uint32_t cycleStatut = 600000, toleranceStatut = 2500;
 constexpr uint32_t espacement = 1000, margeEmission = 400;
 constexpr uint32_t finEmissions = 2 * espacement + margeEmission;
@@ -849,13 +851,17 @@ bool Zone::planifierFenetre(uint32_t maintenant) {
     if(!_statutConnu || _tentative >= MAX_FENETRES) return false;
     const uint32_t age = maintenant - _statut;
     if(age > cycleStatut + toleranceStatut) return false;
+    const uint8_t numeroZone = getNumeroZone();
+    const uint32_t decalage = numeroZone > 0
+        ? decalageStatutZone * (numeroZone - 1) : 0;
     // Après le dernier pic, la carte peut déjà estimer le premier du cycle
     // suivant. Seul le prochain statut de cette zone autorisera son émission.
     _fenetre = Fenetre::CycleSuivant;
-    _ouverture = _statut + cycleStatut + ouvertures[0];
+    _ouverture = _statut + cycleStatut + ouvertures[0] - decalage;
     for(uint32_t ouverture : ouvertures) {
-        if(age < ouverture + finEmissions) {
-            _ouverture = _statut + ouverture;
+        const uint32_t ouvertureZone = ouverture - decalage;
+        if(age < ouvertureZone + finEmissions) {
+            _ouverture = _statut + ouvertureZone;
             _fenetre = Fenetre::CycleEnCours;
             break;
         }

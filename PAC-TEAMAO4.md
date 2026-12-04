@@ -28,8 +28,9 @@ départ chauffage. 523 mots lus, 139 ont bougé au moins une fois.
 | ❔ inconnu (bouge) | 10 |
 | ➖ constant non identifié ou vide | 29 |
 
-**Encore inconnus parmi les mots qui bougent** : `7AB2`/`7ACE`, `7AB3` bit 0, `7B7C`, `7B80`,
-`7B81`, `7B82` octet haut, `7B83` octet bas, `7B8B`, `7BA8`, `7BAD`, `7BB3`. Les lectures à 60 s du Connect actif (à partir du 03/12) doivent trancher `7B80`-`7B83` sur des marches longues.
+**Encore inconnus parmi les mots qui bougent** : `7AB2`/`7ACE`, octet bas de `7AB3`, bit 3 de `7B70`, octet bas de
+`7B80`, `7B81`, `7B82` octet haut, `7B83` octet bas, `7B8B`, `7BA8` octet haut, `7BB3`. Relevés à 60 s du Connect
+actif depuis le 03/12 au soir.
 **Pas encore localisés** : influence d'ambiance (absente en « extérieure seule »),
 dégivrage en cours, appoint en cours, propreté du filtre, température de consigne ECS.
 
@@ -73,8 +74,8 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7AAA` | départ radiateurs (= `7B75`) | t10 | `00EA` | 🟢 | |
 | `7AAB`–`7AAC` | sondes absentes | t10 | `04F6` | ✅ | |
 | `7AAD` | = `7B7E` | t10 | `00AF` | 🟡 | |
-| `7AB2` | `1A00` ou `1C00` (passe à `1C` avec la demande de chauffe) | | `1A00` | ❔ | |
-| `7AB3` | **demande de chauffe Z1** = bit 6 (`0x4000`) ; bit 0 du mot bas ? | bit | `4001` | ✅ | `pacDemandeChauffeZ1` (Connect actif) |
+| `7AB2` | octet haut `1A` à l'arrêt, `1C` au démarrage, `1E` en chauffage, `20` pendant la chauffe du ballon (03-04/12, relu toutes les 10 min) ; octet bas `00` | h | `1A00` | ❔ | |
+| `7AB3` | **demande de chauffe Z1** = bit 6 (`0x4000`) ; octet bas : `01` hors ECS, `1F` pendant la chauffe du ballon (03/12 22:14-22:45), `1D` ensuite jusqu'à la fin du boost Max (00:14) : bits `0x1C` = mode ECS Max demandé ?, bit `0x02` = ballon en chauffe ? | bits | `4001` | ✅ (bit 6) 🟡 (octet bas) | `pacDemandeChauffeZ1` (Connect actif) |
 | `7ABA` | ambiante Z1 reçue du satellite | t10 | `00BF` = 19,1 | ✅ | zone 1 |
 | `7ABB`–`7ABC` | ambiantes Z2, Z3 (pas de zone) | t10 | `04F6` | ✅ | |
 | `7ABD` | **consigne d'eau Z1** (loi d'eau) | t10 | `00E1` = 22,5 | ✅ | consigne de départ Z1 (Connect actif) |
@@ -101,8 +102,8 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
-| `7B70` | bit 0 **compresseur** (reste à 1 ~2 min après l'arrêt), bit 1 **circulateur**, bit 3 production ECS **seulement quand le chauffage tourne** (à 0 pendant la chauffe du ballon chauffage arrêté, 02/12 : la production ECS se reconnaît alors à `7B7B` au-dessus du départ maxi) ; octet bas `02` | bits | `0302` | ✅ | `pacCompresseur`, `pacCirculateur`, `pacEcsEnCours`, état PAC |
-| `7B71` | sorties : `0x40` circulateur, `0x04` ECS (et non « temps de réchauffage ») | bits bas | `0044` | ✅ | |
+| `7B70` | bit 0 **compresseur** (reste à 1 ~2 min après l'arrêt), bit 1 **circulateur** ; bit 3 (`0B`) : **pas l'ECS**, levé 15 à 20 min en chauffage, ballon sur Stop (04/12 00:33-00:53 et 02:18-02:33, ~15 min après un démarrage), à 0 pendant la chauffe du ballon (03/12 22:08-22:45) — sens inconnu ; octet bas `02` | bits | `0302` | ✅ (bits 0-1) 🟡 (bit 3) | `pacCompresseur`, `pacCirculateur`, état PAC |
+| `7B71` | sorties : `0x40` circulateur, `0x04` **sortie eau chaude** (levée pendant toute la chauffe du ballon et seulement là : 03/12 22:08-22:45 ; sert à `pacEcsEnCours` avec `7B7B` au-dessus du départ maxi) | bits bas | `0044` | ✅ | `pacEcsEnCours` |
 | `7B72` | ? | | `0080` | ➖ | |
 | `7B73` | **mode ECS appliqué** : `E0` Max, `60` Eco, `40` Eco+, `00` Stop ; ~5 min après l'écriture de `A0FC` | b | `00E0` | ✅ | `pacModeEcs` ; mode ECS en Connect passif |
 | `7B74` | **débit condenseur** (L/h) | entier | `03D2` = 978 | ✅ | `pacDebitCondenseur` |
@@ -117,7 +118,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7B7D` | **retour d'eau du condenseur** : en marche, débit × (`7B78` − `7B7D`) × 1,163 intégré sur la journée = compteur `7B8E` (5,8 contre 6 kWh le 01/12) ; à l'arrêt, écart de 0,3 K | t10 | `00D7` = 21,5 | ✅ | `pacTemperatureRetour`, `pacPuissanceThermique` (calculée) |
 | `7B7E` | sonde qui refroidit vite à l'arrêt (liquide frigorigène ?) | t10 | `00FF` | 🟡 | |
 | `7B7F` | deux températures en °C entiers (compresseur ?), 100/100 en ECS, refroidissent lentement à l'arrêt | h / b | `262A` = 38 / 42 | 🟢 | |
-| `7B80` | étape du cycle ? octet haut 5-6 à l'arrêt, 1-2 en marche ; octet bas 6-7 à l'arrêt, 0 en marche | h / b | `0501` | ❔ | |
+| `7B80` | deux **températures de l'unité extérieure** en °C (octets signés) : à l'arrêt elles suivent l'air extérieur (octet haut : r = 0,90, +0,8 K en moyenne sur 461 relevés du 03-04/12), en marche elles sont ~4 K plus froides (batterie de l'évaporateur qui prend la chaleur de l'air : 1 °C par 4-5 °C dehors). Octet haut : batterie extérieure probable ; octet bas : seconde sonde (aspiration ?). Le menu Info ne les affiche pas | h / b signés | `0101` | 🟢 (haut) 🟡 (bas) | |
 | `7B81` | octet haut signé : 2-4 juste avant chaque démarrage, −1 à −20 en ECS (degrés-minutes ?) ; octet bas : 10-15 à l'arrêt, 1-4 en marche | h / b | `0005` | ❔ | |
 | `7B82` | octet bas **fréquence du compresseur** (Hz) ; octet haut 0 à l'arrêt, 70 en marche par 2-5 °C dehors, 40 par 8-9 °C (vitesse du ventilateur × 10 tr/min ?) | h / b | `291E` = 41 / 30 Hz | 🟢 (bas) 🟡 (haut) | `pacFrequenceCompresseur` |
 | `7B83` | octet haut = **basse pression** du circuit frigorifique, bar relatifs × 10 (à l'arrêt = pression de saturation du R32 à l'extérieure, 0,97 × Psat + 0,33, écart moyen 0,09 bar sur 147 relevés ; 4,5 bar en ECS = évaporation vers −10 °C) ; octet bas 144 à l'arrêt, 19-175 en marche (détendeur ?) | h / b | `6120` | 🟢 (haut) ❔ (bas) | |
@@ -156,7 +157,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7BAD` | octet haut **heure de l'autocontrôle − 4** (copie de `7AE7`) | h | `0700` | ✅ | `pacHeureAutocontrole` |
 | `7BAE` | 130 en permanence : **pas la pression** (la PAC affiche 1,4 à 1,5 bar le 03/12) | entier | `0082` | ❔ | |
 | `7BAF`–`7BB2` | ? | | `50C0 0380 25DA 1C00` | ➖ | |
-| `7BB3` | bouge pendant l'ECS (`6200` → `6040` → `61D8`) | | | ❔ | |
+| `7BB3` | ne bouge que pendant la chauffe du ballon : octet bas +80 (`0x50`) toutes les 10 min (03/12 : `61D0` → `6038` → `6088` → `60D8` → `6128` → `6140`), constant ensuite ; compteur de l'ECS ? | | `6140` | ❔ | |
 | `7BB4` | −5,0 °C (= `7954`) | t10 | `FFCE` | 🟡 | |
 | `7BB5` | copie de `7955` : octet haut anti courts cycles (min) | h / b | `0A14` | ✅ (haut) | `pacAntiCourtsCycles` |
 | `7BB6` | ? | | `0033` | ➖ | |

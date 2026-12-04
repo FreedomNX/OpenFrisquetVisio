@@ -114,9 +114,11 @@ bool PompeAChaleur::mot(uint16_t adresse, uint16_t& valeur) const {
 }
 
 bool PompeAChaleur::productionEcs() const {
-    uint16_t etat, consigne, departs;
-    if (!mot(0x7B70, etat)) return false;
-    if ((etat >> 8) & 0x08) return true;
+    // 0x7B71 bit 0x04 : sortie eau chaude de la PAC, levée pendant toute la chauffe du ballon (03/12 22:08-22:45)
+    // et jamais en chauffage. Le bit 3 de l'octet haut de 0x7B70 n'est pas l'ECS : il se lève 15 à 20 minutes en
+    // chauffage, ballon sur Stop (04/12 00:33 et 02:18).
+    uint16_t sorties, consigne, departs;
+    if (mot(0x7B71, sorties) && (sorties & 0x04)) return true;
     if (!mot(0x7B7B, consigne) || !mot(0x7BAA, departs) || consigne == PAS_DE_SONDE || !(departs & 0xFF)) return false;
     return static_cast<int16_t>(consigne) > static_cast<int16_t>((departs & 0xFF) * 10);
 }

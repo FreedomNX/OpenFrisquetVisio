@@ -332,8 +332,8 @@ void verifierStatutChaudiereConnect() {
             assert(publications.at("frisquet/chaudiere/etatChaudiere") == "Chauffage");
             // A0FC lu avec un code inconnu de la PAC : le mode ECS vient du mode appliqué (0x7B73 = 00, Stop).
             assert(publications.at("frisquet/chaudiere/modeECS") == "Stop");
-            // Production ECS chauffage arrêté (02/12/2026 22:14) : bit 3 de 0x7B70 à 0, mais consigne de départ
-            // 0x7B7B = 65,0 °C au-dessus du départ maxi (50 °C) : seule l'eau chaude la demande.
+            // Production ECS chauffage arrêté (02/12/2026 22:14) : sortie eau chaude levée (0x7B71 = 0x0004) et
+            // consigne de départ 0x7B7B = 65,0 °C au-dessus du départ maxi (50 °C) : seule l'eau chaude la demande.
             {
                 const uint16_t mots[28] = {0x0302, 0x0004, 0x0080, 0x00E0, 0x023A, 0x00CD, 0x04F6, 0x00C6, 0x0183,
                     0x019A, 0x0000, 0x028A, 0x01D6, 0x0186, 0x01DB, 0x3D49, 0x0300, 0xFF04, 0x2B34, 0x5B38, 0, 0, 0,
@@ -344,10 +344,25 @@ void verifierStatutChaudiereConnect() {
                 assert(publications.at("frisquet/pac/pacEcsEnCours") == "ON");
                 assert(banc.chaudiere.getNomEtatChaudiere() == "Production ECS");
                 assert(banc.chaudiere.pac().json().find("\"pacEcsEnCours\":true") != std::string::npos);
+                octets[3] = 0x00;   // sortie eau chaude retombée
+                banc.chaudiere.pac().appliquer(0x7B70, octets, 28);
+                assert(publications.at("frisquet/pac/pacEcsEnCours") == "ON");   // la consigne ECS seule suffit
                 octets[23] = 0x32;  // consigne de départ 0x7B7B = 5,0 °C : plus d'eau chaude
                 octets[22] = 0x00;
                 banc.chaudiere.pac().appliquer(0x7B70, octets, 28);
                 assert(publications.at("frisquet/pac/pacEcsEnCours") == "OFF");
+            }
+            // Chauffage, ballon sur Stop (04/12/2026 00:38) : octet haut de 0x7B70 = 0x0B (bit 3 levé), sortie eau
+            // chaude à 0 et consigne de départ 44,4 °C : pas de production ECS.
+            {
+                const uint16_t mots[28] = {0x0B02, 0x0040, 0x0080, 0x0000, 0x03B4, 0x014F, 0x04F6, 0x01BC, 0x016B,
+                    0x023A, 0x0000, 0x01BC, 0x0168, 0x014A, 0x016D, 0x3F43, 0x0101, 0xA805, 0x461A, 0x50CB, 0, 0, 0,
+                    0, 0, 0, 0x0003, 0x084E};
+                byte octets[56];
+                for (unsigned k = 0; k < 28; ++k) {octets[2 * k] = mots[k] >> 8; octets[2 * k + 1] = mots[k] & 0xFF;}
+                banc.chaudiere.pac().appliquer(0x7B70, octets, 28);
+                assert(publications.at("frisquet/pac/pacEcsEnCours") == "OFF");
+                assert(publications.at("frisquet/pac/pacCompresseur") == "ON");
             }
             // Bloc Information (0x7ABA) : tampon de la PAC (champ « corps de chauffe »), sans grandeurs gaz ni
             // pression ; l'ancienne entité « Température départ PAC » (0x7B78, = tampon) n'est plus publiée.

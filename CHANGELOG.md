@@ -64,6 +64,11 @@
 
 ### Corrections
 
+- Pompe à chaleur : « Production ECS » ne s'affiche plus pendant le chauffage. Elle
+  vient maintenant de la sortie eau chaude de la PAC (`0x7B71`, bit `0x04`) ou de
+  la consigne de départ au-dessus du départ maxi ; le bit 3 de `0x7B70`, levé
+  15 à 20 minutes en chauffage ballon arrêté, n'est pas l'eau chaude.
+
 - Sur pompe à chaleur, « Température tampon » lit la sonde que la PAC appelle
   ainsi (`0x7B78`) ; `0x7B75` est le départ vers les radiateurs, déjà publié par
   la zone 1. L'entité « Température départ PAC », qui doublait le tampon, est

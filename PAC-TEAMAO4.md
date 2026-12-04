@@ -57,7 +57,7 @@ dégivrage en cours, appoint en cours, propreté du filtre, température de cons
 | `7949`–`794B`, `794C`–`794E` | circuits 3 et 4 (défaut : mini 20, maxi 60) | | `4B0F 143C 0001` | 🟢 | |
 | `794F`–`7953` | ? | | `4847 0040 0005 3328 3601` | ➖ | |
 | `7954` | −5,0 °C (point de bivalence ?) | t10 | `FFCE` | 🟡 | |
-| `7955` | 10 / 20 | h / b | `0A14` | ➖ | |
+| `7955` | octet haut **anti courts cycles de l'appoint** (min, 10 → 20 changé sur la PAC le 03/12) ; octet bas 20 ? | h / b | `0A14` | ✅ (haut) | |
 | `7956`–`7957` | ? | | `5CC7 1200` | ➖ | |
 | `7958`–`795E` | numéro de série | ASCII | — | ✅ | |
 | `7960`–`7963` | ? | | `6464 6464 01E7 3404` | ➖ | |
@@ -69,8 +69,8 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
 | `7AA8` | température du ballon ECS (= `7B79`) | t10 | `0208` = 52,0 | 🟢 | |
-| `7AA9` | départ PAC (= `7B78`) | t10 | `00F6` | 🟢 | |
-| `7AAA` | tampon (= `7B75`) | t10 | `00EA` | 🟢 | |
+| `7AA9` | tampon (= `7B78`) | t10 | `00F6` | 🟢 | |
+| `7AAA` | départ radiateurs (= `7B75`) | t10 | `00EA` | 🟢 | |
 | `7AAB`–`7AAC` | sondes absentes | t10 | `04F6` | ✅ | |
 | `7AAD` | = `7B7E` | t10 | `00AF` | 🟡 | |
 | `7AB2` | `1A00` ou `1C00` (passe à `1C` avec la demande de chauffe) | | `1A00` | ❔ | |
@@ -82,17 +82,17 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7AC0` | consigne Z1 reçue du satellite | t10 | `008C` = 14,0 | ✅ | zone 1 |
 | `7AC3` | température extérieure | t10 | `0059` = 8,9 | ✅ | extérieure |
 | `7AC4` | ballon ECS (champ « ECS » de la chaudière) | t10 | `0208` | ✅ | température ECS |
-| `7AC5` | **départ de la PAC** (sortie condenseur ; champ « CDC » de la chaudière) | t10 | `00F3` | 🟢 | non publié (copie de `7B78`) |
-| `7AC6` | tampon (champ « départ Z1 ») | t10 | `00EA` | ✅ | départ Z1 |
+| `7AC5` | **tampon** (champ « CDC » de la chaudière) | t10 | `00F3` | 🟢 | non publié (copie de `7B78`) |
+| `7AC6` | départ radiateurs (champ « départ Z1 », = `7B75`) | t10 | `00EA` | ✅ | départ Z1 |
 | `7AC7`–`7AC8` | départs Z2, Z3 | t10 | `04F6` | ✅ | |
 | `7AC9` | sonde côté frigorigène ? (= `7B7E`) | t10 | `00AF` | 🟡 | |
 | `7ACA`–`7ACD` | fumées, puissances (sans objet sur PAC) | | `0000` | ✅ | non publiés sur PAC |
 | `7ACE` | = `7AB2` (champ « pression » de la chaudière : faux sur PAC) | | `1A00` | ❔ | non publié |
 | `7ACF` | = `7AB3` (champ « mode de fonctionnement ») | | `4001` | ✅ | non publié |
 | `7ADE`–`7ADF` | horloge de la PAC | horloge | `D33E 6B0E` | ✅ | |
-| `7AE0` | mode ECS (copie de `A0FC`) | b | `0081` = Stop | 🟢 | |
+| `7AE0` | mode ECS (copie de `A0FC`) ; bit `0x02` de l'octet bas = **inertie B** du circuit (réglage SAV) | b | `0081` = Stop | 🟢 | |
 | `7AE1`–`7AE6` | copie des réglages des circuits 1, 3, 4 ; recopiée au passage du satellite (x0:11), pas tout de suite | | `4CEA 1432 4B0F 143C …` | ✅ | |
-| `7AE7` | ? | | `0703` | ➖ | |
+| `7AE7` | octet haut **heure de l'autocontrôle − 4** (`07` = 11:00, `09` = 13:00, `0B` = 15:00 ; copie `7BAD`) ; octet bas 3 ? | h / b | `0703` | ✅ (haut) | |
 | `7AE9`–`7AEA` | copies de `7955` et `7954` | | `0A14 FFCE` | 🟢 | |
 | `7AF8`–`7AFB` | copie de `7BE0`–`7BE3` | | `0308 2700 027E 2101` | 🟢 | |
 | `7AFC`–`7B17` | vide | | `FFFF` | ➖ | |
@@ -106,10 +106,10 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7B72` | ? | | `0080` | ➖ | |
 | `7B73` | **mode ECS appliqué** : `E0` Max, `60` Eco, `40` Eco+, `00` Stop ; ~5 min après l'écriture de `A0FC` | b | `00E0` | ✅ | `pacModeEcs` ; mode ECS en Connect passif |
 | `7B74` | **débit condenseur** (L/h) | entier | `03D2` = 978 | ✅ | `pacDebitCondenseur` |
-| `7B75` | **tampon** (= sonde de départ chauffage − 1,7 °C) | t10 | `00EA` = 23,4 | ✅ | `pacTemperatureTampon` |
+| `7B75` | **départ vers les radiateurs** (la température de l'écran d'accueil de la PAC : 38,0 affiché 38 °C le 03/12 ; = `7AC6`) | t10 | `00EA` = 23,4 | ✅ | départ Z1 (par `7AC6`) |
 | `7B76` | ballon ECS bas (pas de sonde) | t10 | `04F6` | ✅ | |
 | `7B77` | **consigne tampon** = loi d'eau ; ≈ Tc + 1,46 × (Tc − T ext), Tc = consigne d'ambiance du mode en cours (03/12) ; 34,57 − 1,574 × T ext relevé le 01/12 à consigne fixe | t10 | `00E7` = 23,1 | ✅ | `pacConsigneTampon` |
-| `7B78` | **départ de la PAC** (sortie condenseur) | t10 | `00F6` | 🟢 | `pacTemperatureDepart` |
+| `7B78` | **« T tampon »** du menu Info de la PAC (41,4 affiché 41 le 03/12) ; eau chauffée par le condenseur | t10 | `00F6` | ✅ | `pacTemperatureTampon` |
 | `7B79` | **ballon ECS** | t10 | `020D` = 52,5 | ✅ | température ECS (entité commune) |
 | `7B7A` | ? | | `0000` | ➖ | |
 | `7B7B` | **consigne de départ** : = `7B77` en chauffage, 65,0 en ECS, 5,0 circuit arrêté | t10 | `00E7` | ✅ | `pacConsigneDepart` |
@@ -150,15 +150,15 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
-| `7BA8` | drapeaux ; bit `0x20` retombé après la calibration du 01/12 11:01 | | `0461` → `0441` | ❔ | |
-| `7BA9`–`7BAA` | copie des réglages du circuit 1 (`7943`–`7944`) | | `4CEA 1432` | ✅ | départs mini / maxi |
+| `7BA8` | octet bas **commande du circulateur en %** (« Cde débit cond. actuel » : 33 % affiché = `21` ; 97 % pendant l'autocontrôle de 11:00) ; octet haut 4 ? | h / b | `0421` | ✅ (bas) | `pacCommandeCirculateur` |
+| `7BA9`–`7BAA` | copie des réglages du circuit 1 (`7943`–`7944`), mise à jour au retour à l'écran d'accueil | | `4CEA 1432` | ✅ | pente, départs mini / maxi |
 | `7BAB`–`7BAC` | copie d'un circuit par défaut | | `4B0F 143C` | 🟢 | |
-| `7BAD` | `07FB` → `0700` en même temps que `7BA8` | | | ❔ | |
-| `7BAE` | **pression du circuit** (centièmes de bar) | entier | `0082` = 1,30 | ✅ | pression |
+| `7BAD` | octet haut **heure de l'autocontrôle − 4** (copie de `7AE7`) | h | `0700` | ✅ | `pacHeureAutocontrole` |
+| `7BAE` | 130 en permanence : **pas la pression** (la PAC affiche 1,4 à 1,5 bar le 03/12) | entier | `0082` | ❔ | |
 | `7BAF`–`7BB2` | ? | | `50C0 0380 25DA 1C00` | ➖ | |
 | `7BB3` | bouge pendant l'ECS (`6200` → `6040` → `61D8`) | | | ❔ | |
 | `7BB4` | −5,0 °C (= `7954`) | t10 | `FFCE` | 🟡 | |
-| `7BB5` | 10 / 20 (= `7955`) | h / b | `0A14` | ➖ | |
+| `7BB5` | copie de `7955` : octet haut anti courts cycles (min) | h / b | `0A14` | ✅ (haut) | `pacAntiCourtsCycles` |
 | `7BB6` | ? | | `0033` | ➖ | |
 | `7BB7` | **marche du compresseur du jour, en dizaines de minutes** (tronqué, 0 à minuit) : 14 pour 139 min mesurées à la prise le 01/12, 17 pour 175 min le 02/12 | entier | `000B` | ✅ | `pacMarcheCompresseurJour` (min) |
 | `7BB9` | **minutes de production ECS du jour** (6, 26, 46, 57 pendant la chauffe de 22:07-23:08, 0 à minuit) | entier | `0039` | 🟢 | `pacProductionEcsJour` (min) |
@@ -207,20 +207,21 @@ la mémoire restante** (`0x0000`–`0x6FFF`, `0x8000`–`0x97FF`, `0xA400`–`0x
 que sur l'écran de la PAC n'est donc pas lisible à distance : historique des anomalies et des pressions, consommations
 mensuelles, ECS Boost, antilégionelle, eco circulateur, dégivrage préférentiel.
 
-## Réglages SAV (menu Réglages, essai du 03/12)
+## Réglages SAV (menu Réglages, essais du 03/12)
 
-Changés par lots puis remis (copies relues après chaque passage du satellite) ; tout est revenu à l'identique.
+Changés un par un puis remis ; la PAC recopie ses réglages dans `7AE0`–`7AFB` et `7BA8`–`7BBB` quand on revient
+à son écran d'accueil (ou au passage suivant du satellite). Tout est revenu à l'identique.
 
 | Réglage (valeur d'origine) | Où | Statut |
 |---|---|---|
 | Appoint chauffage › anti courts cycles (10 min) | `7955` octet haut, copies `7AE9` et `7BB5` : `0A` → `14` à 20 min | ✅ |
-| Eco circulateur (Actif) ou inertie du circuit (Standard) | `7AE0` bit `0x02` de l'octet bas (`81` → `83`) ; l'autre des deux ne laisse rien | 🟡 |
-| Marche Chauffage du circuit principal (3) | `7943` octet haut bit `0x20` (copies `7AE1`, `7BA9`) | 🟡 |
-| Antilégionelle (7 jours) et/ou dégivrage préférentiel (tampon interne) | `7AE7` octet haut (copie `7BAD`) : `07` → `09` en passant 8 jours et « circuit chauffage » | 🟡 |
-| ECS Boost (22:00), Autocontrôle (11:00) | aucune trace dans les zones lisibles | ❔ |
+| Autocontrôle (11:00, par pas de 2 h) | `7AE7` octet haut = heure − 4 (copie `7BAD`) : `07`, `09` à 13:00, `0B` à 15:00 | ✅ |
+| Régulation chauffage › circuit principal › inertie (Standard) | `7AE0` bit `0x02` de l'octet bas (`81` → `83` en inertie B) | ✅ |
+| Régulation chauffage › circuit principal › Marche Chauffage (3) | `7943` octet haut bit `0x20` (copies `7AE1`, `7BA9`) à 4 ; codage des autres valeurs inconnu | 🟡 |
+| Eco circulateur (Actif), dégivrage préférentiel (tampon interne), antilégionelle (7 jours), ECS Boost (22:00) | aucune trace dans la mémoire lisible en radio | ➖ |
 
-L'autocontrôle de 11:00 est la « calibration » vue le 01/12 à 11:01 ; l'ECS Boost de 22:00 lance la chauffe du ballon
-de 22:05. Valeurs usine : jamais.
+L'autocontrôle de 11:00 est la « calibration » vue le 01/12 à 11:01 (circulateur à 97 %) ; l'ECS Boost de 22:00 lance
+la chauffe du ballon de 22:05. Valeurs usine : jamais.
 
 ## Comportements observés
 

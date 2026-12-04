@@ -45,7 +45,7 @@ function dashboard() {
 
 const mesures = {
   pacCompresseur: true, pacCirculateur: false, pacEcsEnCours: false, pacModeEcs: 'Eco',
-  pacDebitCondenseur: 1180, pacTemperatureTampon: 34.5, pacConsigneTampon: 35.0, pacTemperatureDepart: 33.8,
+  pacDebitCondenseur: 1180, pacTemperatureTampon: 34.5, pacConsigneTampon: 35.0, pacCommandeCirculateur: 33,
   pacConsigneDepart: 36.2, pacFrequenceCompresseur: 48, pacCourant: 6, pacChaleurChauffageJour: 12,
   pacChaleurEcsJour: 3, pacElectriciteChauffageJour: 4, pacElectriciteEcsJour: 1,
   pacTemperatureExterieureMoyenne: 6.4, pacDepartMiniZ1: 25, pacDepartMaxiZ1: 45, pacDemandeChauffeZ1: true,
@@ -81,7 +81,7 @@ test('sur PAC, le tableau de bord affiche les valeurs de la pompe à chaleur et 
   assert.equal(texte('#pacTemperatureBallonEcs'), '48.2 °C');
   assert.equal(texte('#pacModeEcs'), 'Mode ECS appliqué : Eco');
   assert.equal(texte('#pacConsigneDepart'), '36.2 °C');
-  assert.equal(texte('#pacTemperatureDepart'), 'Départ PAC : 33.8 °C');
+  assert.equal(texte('#pacCommandeCirculateur'), '33 %');
   // Ce qui est propre à la zone 1 est dans sa carte, plus dans la section commune.
   for (const id of ['#pacConsigneEauZ1', '#pacDepartsZ1', '#pacDemandeChauffeZ1']) assert.equal(d.el(id), undefined, id);
   const [z1] = cartes(d);
@@ -89,7 +89,8 @@ test('sur PAC, le tableau de bord affiche les valeurs de la pompe à chaleur et 
   assert.equal(valeurZone(z1, 'Consigne départ'), '32.0 °C');
   assert.equal(valeurZone(z1, 'Demande de chauffe'), 'Oui');
   assert.equal(valeurZone(z1, 'Départ mini / maxi'), '25 °C / 45 °C');
-  assert.equal(texte('#pacPression'), '1.52 bar');
+  // La PAC n'expose pas sa pression en radio : pas de tuile pression, même si le champ est fourni.
+  assert.equal(d.el('#pacPression'), undefined);
   assert.equal(texte('#pacFrequenceCompresseur'), '48 Hz');
   assert.equal(texte('#pacCourant'), '6 A');
   assert.equal(texte('#pacDebitCondenseur'), '1180 L/h');
@@ -123,7 +124,7 @@ test('sur PAC, les valeurs absentes restent inconnues', () => {
   assert.equal(d.el('#pacCompresseur').textContent, 'Compresseur · en attente');
   assert.equal(d.el('#pacModeEcs').textContent, 'Mode ECS appliqué : —');
   assert.equal(d.el('#pacConsigneTampon').textContent, 'Consigne : —');
-  assert.equal(d.el('#pacTemperatureDepart').textContent, 'Départ PAC : —');
+  assert.equal(d.el('#pacCommandeCirculateur').textContent, '—');
 });
 
 test('sur PAC, chaque zone activée garde son départ ; la zone 1 reçoit en plus ce que la PAC fournit', () => {
@@ -170,8 +171,8 @@ test('sur PAC, des valeurs absentes ou nulles n’affichent ni undefined ni NaN'
   ];
   for (const donnees of vides) {
     d.render(donnees);
-    const textes = [...['#zones', '#pacTemperatureTampon', '#pacConsigneTampon', '#pacTemperatureDepart',
-      '#pacConsigneDepart', '#pacTemperatureBallonEcs', '#pacModeEcs', '#pacPression', '#pacPuissanceThermique', '#pacTemperatureRetour']
+    const textes = [...['#zones', '#pacTemperatureTampon', '#pacConsigneTampon', '#pacCommandeCirculateur',
+      '#pacConsigneDepart', '#pacTemperatureBallonEcs', '#pacModeEcs', '#pacPuissanceThermique', '#pacTemperatureRetour']
       .map(id => d.el(id).innerHTML ?? d.el(id).textContent)];
     for (const texte of textes) assert.doesNotMatch(texte, /undefined|NaN|null/, JSON.stringify(donnees));
   }

@@ -4,6 +4,9 @@
 
 ### Ajouts
 
+- Sur pompe à chaleur : commande du circulateur en %, et en diagnostic la pente
+  du circuit 1, l'heure de l'autocontrôle quotidien et l'anti courts cycles de
+  l'appoint, lus dans la copie des réglages (`0x7BA8`).
 - Pompe à chaleur Frisquet (identifiant radio `0x84`, relevé sur une TEAMAO 4
   SWELL) : état du compresseur et du circulateur, températures et consignes du
   tampon et du ballon ECS, débit, fréquence, courant, demande de chauffe de la
@@ -61,6 +64,11 @@
 
 ### Corrections
 
+- Sur pompe à chaleur, « Température tampon » lit la sonde que la PAC appelle
+  ainsi (`0x7B78`) ; `0x7B75` est le départ vers les radiateurs, déjà publié par
+  la zone 1. L'entité « Température départ PAC », qui doublait le tampon, est
+  retirée de Home Assistant. La pression n'est plus publiée sur PAC : `0x7BAE` ne
+  la contient pas, et la PAC ne l'expose pas en radio.
 - Sur pompe à chaleur, la production ECS est aussi reconnue quand le chauffage est
   arrêté : la PAC laisse alors le bit 3 de `0x7B70` à 0 ; la consigne de départ
   (`0x7B7B`) au-dessus du départ maxi la signale.

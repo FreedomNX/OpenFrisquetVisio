@@ -99,8 +99,8 @@
       <article class="metric"><div class="metric-icon">📈</div><div class="metric-label">Extérieure moyenne</div><div class="metric-value skeleton" id="pacTemperatureExterieureMoyenne">—</div><div class="metric-note">Moyenne calculée par la PAC</div></article>
       <article class="metric"><div class="metric-icon">🛢️</div><div class="metric-label">Ballon tampon</div><div class="metric-value skeleton" id="pacTemperatureTampon">—</div><div class="metric-note" id="pacConsigneTampon">Consigne : —</div></article>
       <article class="metric"><div class="metric-icon">🚿</div><div class="metric-label">Ballon ECS</div><div class="metric-value skeleton" id="pacTemperatureBallonEcs">—</div><div class="metric-note" id="pacModeEcs">Mode ECS appliqué : —</div></article>
-      <article class="metric"><div class="metric-icon">🎯</div><div class="metric-label">Consigne de départ PAC</div><div class="metric-value skeleton" id="pacConsigneDepart">—</div><div class="metric-note" id="pacTemperatureDepart">Départ PAC : —</div></article>
-      <article class="metric"><div class="metric-icon">💧</div><div class="metric-label">Pression</div><div class="metric-value skeleton" id="pacPression">—</div><div class="metric-note">Circuit de chauffage</div></article>
+      <article class="metric"><div class="metric-icon">🎯</div><div class="metric-label">Consigne de départ PAC</div><div class="metric-value skeleton" id="pacConsigneDepart">—</div><div class="metric-note">Eau demandée au condenseur</div></article>
+      <article class="metric"><div class="metric-icon">💧</div><div class="metric-label">Circulateur</div><div class="metric-value skeleton" id="pacCommandeCirculateur">—</div><div class="metric-note">Commande du circulateur</div></article>
     </section>
     <div data-machine="pac" hidden>
       <div class="section-head"><h2>⚙️ Fonctionnement</h2></div>
@@ -226,8 +226,9 @@
       setText("#pacTemperatureTampon",value(mesures.pacTemperatureTampon,"°C"));setText("#pacConsigneTampon","Consigne : "+value(mesures.pacConsigneTampon,"°C"));
       // Un seul ballon ECS par PAC : sa température est la température ECS commune.
       setText("#pacTemperatureBallonEcs",value(boiler.hotWaterTemperature,"°C"));setText("#pacModeEcs","Mode ECS appliqué : "+(mesures.pacModeEcs||"—"));
-      setText("#pacConsigneDepart",value(mesures.pacConsigneDepart,"°C"));setText("#pacTemperatureDepart","Départ PAC : "+value(mesures.pacTemperatureDepart,"°C"));
-      setText("#pacPression",value(boiler.pressure,"bar",2));
+      setText("#pacConsigneDepart",value(mesures.pacConsigneDepart,"°C"));
+      // La PAC n'expose pas sa pression d'eau en radio : pas de tuile pression.
+      setText("#pacCommandeCirculateur",integer(mesures.pacCommandeCirculateur,"%"));
       setText("#pacFrequenceCompresseur",integer(mesures.pacFrequenceCompresseur,"Hz"));setText("#pacCourant",integer(mesures.pacCourant,"A"));setText("#pacDebitCondenseur",integer(mesures.pacDebitCondenseur,"L/h"));
       setText("#pacChaleurJour",paire(mesures.pacChaleurChauffageJour,mesures.pacChaleurEcsJour,"kWh"));setText("#pacElectriciteJour",paire(mesures.pacElectriciteChauffageJour,mesures.pacElectriciteEcsJour,"kWh"));
       // L'électricité comptée par la PAC sous-estime sa consommation réelle : pas de COP calculé ici.

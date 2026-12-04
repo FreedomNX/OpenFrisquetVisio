@@ -13,13 +13,13 @@ const PompeAChaleur::Valeur VALEURS[] = {
     // 0x7B73 : mode ECS appliqué par la PAC (E0 Max, 60 Eco, 40 Eco+, 00 Stop)
     {"pacModeEcs", "Mode ECS appliqué", 0x7B73, D::ModeEcs, 0, nullptr, nullptr, nullptr, true},
     {"pacDebitCondenseur", "Débit condenseur", 0x7B74, D::Entier, 0, "L/h", "volume_flow_rate", "measurement", false},
-    {"pacTemperatureTampon", "Température tampon", 0x7B75, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
+    // 0x7B78 : « T tampon » du menu Info de la PAC (eau chauffée par le condenseur, aussi dans le champ « corps de
+    // chauffe » du bloc Information) ; 0x7B75 est le départ vers les radiateurs, publié par la zone 1 (0x7AC6).
+    {"pacTemperatureTampon", "Température tampon", 0x7B78, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
     {"pacConsigneTampon", "Consigne tampon", 0x7B77, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
-    // 0x7B78 : eau à la sortie du condenseur (aussi dans le champ « corps de chauffe » du bloc Information)
-    {"pacTemperatureDepart", "Température départ PAC", 0x7B78, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
-    // Retour d'eau du condenseur : avec le départ et le débit, la chaleur intégrée suit le compteur 0x7B8E.
+    // Retour d'eau du condenseur : avec le tampon et le débit, la chaleur intégrée suit le compteur 0x7B8E.
     {"pacTemperatureRetour", "Température retour PAC", 0x7B7D, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
-    // Débit × (départ 0x7B78 − retour 0x7B7D) × 1,163 ; 0 compresseur arrêté.
+    // Débit × (tampon 0x7B78 − retour 0x7B7D) × 1,163 ; 0 compresseur arrêté.
     {"pacPuissanceThermique", "Puissance thermique", 0x7B74, D::PuissanceThermique, 0, "W", "power", "measurement", false},
     {"pacConsigneDepart", "Consigne de départ", 0x7B7B, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
     {"pacFrequenceCompresseur", "Fréquence compresseur", 0x7B82, D::OctetBas, 0, "Hz", "frequency", "measurement", true},
@@ -34,16 +34,24 @@ const PompeAChaleur::Valeur VALEURS[] = {
     {"pacMarcheCompresseurJour", "Marche du compresseur (jour)", 0x7BB7, D::Dizaines, 0, "min", "duration", "total_increasing", false},
     {"pacProductionEcsJour", "Production ECS (jour)", 0x7BB9, D::Entier, 0, "min", "duration", "total_increasing", false},
     {"pacTemperatureExterieureMoyenne", "Température extérieure moyenne", 0x7BA0, D::Dixiemes, 0, "°C", "temperature", "measurement", true},
-    // 0x7BA8 : copie des réglages du circuit 1 (0x7943-0x7944)
+    // 0x7BA8 : octet bas = commande du circulateur en % (« Cde débit cond. actuel » du menu Info : 33 % en
+    // fonctionnement, 97 % pendant l'autocontrôle de 11:00).
+    {"pacCommandeCirculateur", "Commande du circulateur", 0x7BA8, D::OctetBas, 0, "%", nullptr, "measurement", false},
+    // 0x7BA9-0x7BAA : copie des réglages du circuit 1 (0x7943-0x7944), mise à jour au retour à l'écran d'accueil.
+    {"pacPenteZ1", "Pente Z1", 0x7BA9, D::Pente, 0, nullptr, nullptr, nullptr, true},
     {"pacDepartMiniZ1", "Départ mini Z1", 0x7BAA, D::OctetHaut, 0, "°C", "temperature", nullptr, true},
     {"pacDepartMaxiZ1", "Départ maxi Z1", 0x7BAA, D::OctetBas, 0, "°C", "temperature", nullptr, true},
+    // Réglages SAV (essais du 03/12) : heure de l'autocontrôle quotidien (octet haut de 0x7BAD = heure − 4) et
+    // anti courts cycles de l'appoint (octet haut de 0x7BB5, minutes).
+    {"pacHeureAutocontrole", "Heure de l'autocontrôle", 0x7BAD, D::HeureAutocontrole, 0, nullptr, nullptr, nullptr, true},
+    {"pacAntiCourtsCycles", "Anti courts cycles", 0x7BB5, D::OctetHaut, 0, "min", "duration", nullptr, true},
     // 0x7AA8 : zone 1 vue par la PAC
     {"pacDemandeChauffeZ1", "Demande de chauffe Z1", 0x7AB3, D::BitHaut, 6, nullptr, "heat", nullptr, false},
 };
 constexpr size_t NB_VALEURS = sizeof(VALEURS) / sizeof(VALEURS[0]);
-// Valeurs portées par les entités communes (température ECS, consigne de départ Z1) : anciennes entités PAC
-// en double, dont la découverte est retirée.
-const char* const OBSOLETES[] = {"pacTemperatureBallonEcs", "pacConsigneEauZ1"};
+// Anciennes entités PAC dont la découverte est retirée : en double avec les entités communes (température ECS,
+// consigne de départ Z1) ou avec le tampon (0x7B78, publié avant sous le nom « Température départ PAC »).
+const char* const OBSOLETES[] = {"pacTemperatureBallonEcs", "pacConsigneEauZ1", "pacTemperatureDepart"};
 constexpr uint16_t PAS_DE_SONDE = 0x04F6;
 const char* composant(const PompeAChaleur::Valeur& v) {
     return v.decodage == D::BitHaut || v.decodage == D::BitBas || v.decodage == D::ProductionEcs ? "binary_sensor" : "sensor";
@@ -128,6 +136,10 @@ String PompeAChaleur::texte(const Valeur& v) const {
         case D::BitBas: return ((w & 0xFF) >> v.bit) & 1 ? "ON" : "OFF";
         case D::Centiemes: return dtostrf(w / 100.0, 0, 2, b);
         case D::Dizaines: return String(static_cast<unsigned>(w) * 10U);
+        case D::Pente: return dtostrf(((w & 0xFF) >> 4) / 10.0, 0, 1, b);
+        case D::HeureAutocontrole:
+            snprintf(b, sizeof(b), "%02u:00", static_cast<unsigned>(((w >> 8) + 4) % 24));
+            return b;
         case D::ProductionEcs: return productionEcs() ? "ON" : "OFF";
         case D::PuissanceThermique: {
             uint16_t etat, depart, retour;
@@ -181,7 +193,7 @@ String PompeAChaleur::json() const {
         String valeur;
         if (t == "ON" || t == "OFF") valeur = t == "ON" ? "true" : "false";
         else if (t == "None") valeur = "null";
-        else if (v.decodage == D::ModeEcs) valeur = "\"" + t + "\"";
+        else if (v.decodage == D::ModeEcs || v.decodage == D::HeureAutocontrole) valeur = "\"" + t + "\"";
         else valeur = t;
         if (!premier) out += ",";
         out += "\"";

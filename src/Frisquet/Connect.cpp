@@ -208,9 +208,8 @@ bool Connect::applyInformation(const byte* data, size_t length, const uint32_t* 
     }
     setTemperatureECS(buff.temperatureECS.toFloat());
     if (pac) {
-        // PAC : le champ « corps de chauffe » (0x7AC5) est le départ de la PAC, publié depuis 0x7B78.
-        // Fumées, puissances et mode de fonctionnement sans signification ; pression fausse (la vraie est
-        // en 0x7BAE).
+        // PAC : le champ « corps de chauffe » (0x7AC5) est la température du tampon, publiée depuis 0x7B78.
+        // Fumées, puissances, pression et mode de fonctionnement sans signification.
         _chaudiere.pac().appliquer(0x79F2 + getConfig().boilerMemoryOffset(), data + prefix, buff.longueurDonnees / 2);
         return true;
     }
@@ -226,7 +225,7 @@ bool Connect::applyInformation(const byte* data, size_t length, const uint32_t* 
     return true;
 }
 
-// Blocs propres à la PAC (0x7AA8, 0x7B70-0x7BFB) : décodés par PompeAChaleur ; 0x7BAE = pression en centièmes de bar.
+// Blocs propres à la PAC (0x7AA8, 0x7B70-0x7BFB) : décodés par PompeAChaleur.
 bool Connect::applyPac(uint16_t address, const byte* data, size_t length, uint16_t words) {
     const size_t prefix = sizeof(FrisquetRadio::RadioTrameHeader) + 1;
     if (!data || !words || length < prefix + words * 2U || data[prefix - 1] != words * 2U) return false;
@@ -244,7 +243,7 @@ bool Connect::applyPac(uint16_t address, const byte* data, size_t length, uint16
     if (address == 0x7B70) {
         _chaudiere.publishEtat();
         // Un seul ballon ECS par PAC (0x7B79) : il donne la température ECS, aussi en Connect passif. Le tampon
-        // (0x7B75) et sa consigne (0x7B77) sont communs aux zones, dont les départs viennent du bloc Information.
+        // (0x7B78) et sa consigne (0x7B77) sont communs aux zones, dont les départs viennent du bloc Information.
         uint16_t ballon;
         if (pac.mot(0x7B79, ballon)) {
             setTemperatureECS(temperaturePac(ballon));
@@ -263,11 +262,6 @@ bool Connect::applyPac(uint16_t address, const byte* data, size_t length, uint16
             setModeECS(static_cast<MODE_ECS>(mode));
             _chaudiere.publishModeEcs();
         }
-    }
-    uint16_t pression;
-    if (address <= 0x7BAE && 0x7BAE < address + words && pac.mot(0x7BAE, pression) && pression != 0x04F6) {
-        _chaudiere.setPression(pression / 100.0f);
-        _chaudiere.publishPression();
     }
     return true;
 }

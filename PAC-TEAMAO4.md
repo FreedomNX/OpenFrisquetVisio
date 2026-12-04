@@ -1,10 +1,11 @@
 # Carte mémoire d'une pompe à chaleur Frisquet (TEAMAO 4 SWELL)
 
 Relevé sur une **TEAMAO 4 SWELL 8 kW** (régulation Eco Radio System Visio, firmware PAC
-**36.05.0111**, identifiant radio **0x84**), du 30/11 au 01/12/2026, par écoute de la box Connect,
-lectures au nom du satellite, essais (consigne, ambiante, mode, mode ECS) et recoupements avec
-l'écran de la PAC, le cloud Frisquet, une prise de mesure électrique et une sonde posée sur le
-départ chauffage. 523 mots lus, 139 ont bougé au moins une fois.
+**36.05.0111**, identifiant radio **0x84**), du 30/11 au 04/12/2026, par écoute de la box Connect,
+lectures au nom du satellite, lectures du module en Connect actif toutes les 60 s (depuis le 03/12),
+essais (consigne, ambiante, mode, mode ECS, réglages des menus Mise en service et SAV) et recoupements
+avec l'écran de la PAC, le cloud Frisquet, un compteur électrique sur l'alimentation de la PAC et une
+sonde posée sur le départ chauffage. 523 mots lus, 139 ont bougé au moins une fois.
 
 ## Conventions
 
@@ -204,11 +205,22 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 
 ## Couverture
 
-Balayages en lecture : le 02/12, une adresse sur 8 de `0x7000` à `0x7FFF` et de `0x9800` à `0xA3FF` ; le 03/12, **toute
-la mémoire restante** (`0x0000`–`0x6FFF`, `0x8000`–`0x97FF`, `0xA400`–`0xFFFF`) par blocs de 28 mots jointifs, soit
-2 088 lectures. Toutes refusées (`83 02`) : la PAC n'expose en radio que les zones de ce document. Ce qui ne s'affiche
-que sur l'écran de la PAC n'est donc pas lisible à distance : historique des anomalies et des pressions, consommations
-mensuelles, ECS Boost, antilégionelle, eco circulateur, dégivrage préférentiel.
+**Règle de lecture** : la PAC répond à une lecture (type `03`) seulement si toute la plage demandée est dans une
+zone lisible ; sinon elle répond `83 02`. Exemples du 04/12 : `9C40` × 24 mots lu, `9C40` × 28 refusé ; `7533` × 2
+lu, `7534` × 20 refusé ; `A16B` × 1 refusé. Écritures (type `17`) au nom du satellite essayées : acceptées en
+`A02F` (ambiante), `A030` (consigne), `A031` (mode) et `A0FC` (mode ECS), refusées (`97 02`) en `7943` (réglages du
+circuit 1, qui ne se changent que sur l'écran de la PAC) ; les autres adresses n'ont pas été essayées.
+
+Balayages : le 02/12, une adresse sur 8 (lecture d'un mot) de `0x7000` à `0x7FFF` et de `0x9800` à `0xA3FF` ; le
+03/12, le reste de la mémoire (`0x0000`–`0x6FFF`, `0x8000`–`0x97FF`, `0xA400`–`0xFFFF`) par blocs de 28 mots
+jointifs, 2 088 lectures, toutes refusées. D'après la règle ci-dessus, une zone de moins de 8 mots dans les deux
+premières plages, ou de moins de 28 mots ailleurs, a pu échapper à ces balayages ; un balayage mot par mot de
+`0x7000`–`0x7FFF` et `0x9800`–`0xA3FF` le complète.
+
+Non trouvés dans la mémoire lisible : pression du circuit (affichée par la PAC, `7BAE` vaut toujours 130),
+historique des anomalies et des pressions, consommations mensuelles, réglages ECS Boost, antilégionelle, eco
+circulateur et dégivrage préférentiel. Dégivrage et appoint électrique en cours : pas encore observés (pas de
+nuit assez froide, batterie extérieure restée au-dessus de 0 °C).
 
 ## Réglages SAV (menu Réglages, essais du 03/12)
 

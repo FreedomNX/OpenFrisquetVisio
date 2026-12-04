@@ -78,3 +78,17 @@ test('older firmware without a page list sends no page list', () => {
   context.appendDisplaySettings(sent);
   assert.equal(sent.get('displayPages'), null);
 });
+
+test('screen preview decodes the SSD1306 page-major image', () => {
+  const {context} = fixture();
+  const data = new Uint8ClampedArray(128 * 64 * 4);
+  let put = null;
+  const canvas = {getContext: () => ({createImageData: () => ({data}), putImageData: image => { put = image; }})};
+  const bytes = new Array(1024).fill('00');
+  bytes[0] = '01';          // colonne 0, bande 0, bit 0 : pixel (0, 0)
+  bytes[128 + 5] = '80';    // colonne 5, bande 1, bit 7 : pixel (5, 15)
+  context.drawScreenImage(canvas, bytes.join(''));
+  const lit = [];
+  for (let p = 0; p < 128 * 64; p++) if (put.data[p * 4 + 1]) lit.push([p % 128, Math.floor(p / 128)]);
+  assert.deepEqual(lit, [[0, 0], [5, 15]]);
+});

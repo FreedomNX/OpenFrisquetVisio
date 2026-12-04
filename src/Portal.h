@@ -57,6 +57,8 @@ private:
   void handleHistoriqueVeille();
   void handleGetConfig();        // GET /api/config
   void handlePostConfig();       // POST /api/config
+  void handlePostScreen();       // POST /api/screen (sans redémarrage)
+  void handleScreenPreview();    // GET /api/screen/preview
   void handleReboot();           // POST /api/reboot
   void handleGetLogs();          // GET /api/logs
   void handleLogsPage();         // GET /logs

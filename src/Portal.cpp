@@ -12,6 +12,7 @@
 #include <esp_timer.h>
 #include "Frisquet/NetworkID.h" 
 #include "Version.h"
+#include "LocalScreen.h"
 #include "generated/WebAssets.h"
 
 // Déclaration du logger global défini dans Logs.cpp
@@ -60,6 +61,40 @@ static bool parseDecimalArg(const String& input, unsigned long minimum, unsigned
   out = static_cast<uint16_t>(value);
   return true;
 }
+
+#if defined(OFV_SCREEN)
+static const char SCREEN_ARGS_ERROR[] = "{\"ok\":false,\"err\":\"Écran : luminosité de 1 à 255, veille de 0 à 3600 "
+  "secondes, défilement de 3 à 120 secondes, pages séparées par des virgules, options true/false\"}";
+
+// Réglages de l'écran reçus par POST /api/config ou /api/screen (sauf l'activation, qui demande un redémarrage) :
+// vérifiés sans rien changer (appliquer faux), puis copiés dans la configuration (appliquer vrai).
+template <typename Server, typename Settings>
+static bool screenArgs(Server& srv, Settings& cfg, bool appliquer) {
+  uint16_t brightness = cfg.displayBrightness(), timeout = cfg.displayTimeout(), cycle = cfg.displayCycle();
+  bool valid = true;
+  for (const char* name : {"displayEnabled", "displayFlip", "displayAutoCycle"}) {
+    if (srv.hasArg(name) && srv.arg(name) != "true" && srv.arg(name) != "false") valid = false;
+  }
+  if ((srv.hasArg("displayBrightness") && !parseDecimalArg(srv.arg("displayBrightness"), 1, 255, brightness))
+      || (srv.hasArg("displayTimeout") && !parseDecimalArg(srv.arg("displayTimeout"), 0, 3600, timeout))
+      || (srv.hasArg("displayCycle") && !parseDecimalArg(srv.arg("displayCycle"), 3, 120, cycle))) valid = false;
+  if (srv.hasArg("displayPages")) {
+    // Identifiants de lettres et de chiffres séparés par des virgules (ScreenPages.h).
+    const String pages = srv.arg("displayPages");
+    if (pages.length() > ScreenPages::LONGUEUR_MAX) valid = false;
+    for (size_t i = 0; i < pages.length(); ++i)
+      if (pages[i] != ',' && !isalnum(static_cast<unsigned char>(pages[i]))) valid = false;
+  }
+  if (!valid || !appliquer) return valid;
+  if (srv.hasArg("displayFlip")) cfg.displayFlip(srv.arg("displayFlip") == "true");
+  if (srv.hasArg("displayAutoCycle")) cfg.displayAutoCycle(srv.arg("displayAutoCycle") == "true");
+  cfg.displayBrightness(static_cast<uint8_t>(brightness));
+  cfg.displayTimeout(timeout);
+  cfg.displayCycle(static_cast<uint8_t>(cycle));
+  if (srv.hasArg("displayPages")) cfg.displayPages(srv.arg("displayPages"));
+  return true;
+}
+#endif
 
 static bool parseNetworkIdFromString(const String& s, NetworkID& out) {
   String hex = s;
@@ -390,6 +425,8 @@ void Portal::begin(bool startApFallbackIfNoWifi) {
   onAuthenticated("/api/programming", HTTP_POST, &Portal::handlePostProgrammation);
   onAuthenticated("/api/config", HTTP_GET, &Portal::handleGetConfig);
   onAuthenticated("/api/config", HTTP_POST, &Portal::handlePostConfig);
+  onAuthenticated("/api/screen", HTTP_POST, &Portal::handlePostScreen);
+  onAuthenticated("/api/screen/preview", HTTP_GET, &Portal::handleScreenPreview);
   onAuthenticated("/api/reboot", HTTP_POST, &Portal::handleReboot);
   onAuthenticated("/api/logs", HTTP_GET, &Portal::handleGetLogs);
   onAuthenticated("/api/logs/clear", HTTP_POST, &Portal::handleClearLogs);
@@ -896,6 +933,49 @@ void Portal::handleGetConfig() {
   _srv.send(200, "application/json; charset=utf-8", json);
 }
 
+// POST /api/screen : réglages de l'écran enregistrés et appliqués tout de suite, sans redémarrer la carte
+// (la radio et la zone restent disponibles). L'activation de l'écran passe par /api/config.
+void Portal::handlePostScreen() {
+#if defined(OFV_SCREEN)
+  auto& cfg = _frisquetManager.config();
+  if (!screenArgs(_srv, cfg, false)) {
+    _srv.send(400, "application/json; charset=utf-8", SCREEN_ARGS_ERROR);
+    return;
+  }
+  screenArgs(_srv, cfg, true);
+  cfg.save();
+  if (LocalScreen* ecran = LocalScreen::instance()) ecran->reconfigure();
+  _srv.send(200, "application/json; charset=utf-8", "{\"ok\":true,\"reboot\":false}");
+#else
+  _srv.send(404, "application/json; charset=utf-8", "{\"ok\":false,\"err\":\"Pas d'écran sur cette carte\"}");
+#endif
+}
+
+// GET /api/screen/preview?page=<id> : image de la page, 1024 octets en hexadécimal (ordre natif SSD1306).
+void Portal::handleScreenPreview() {
+#if defined(OFV_SCREEN)
+  LocalScreen* ecran = LocalScreen::instance();
+  uint8_t image[1024];
+  if (!ecran || !ecran->preview(_srv.arg("page"), image)) {
+    _srv.send(404, "application/json; charset=utf-8", "{\"ok\":false,\"err\":\"Page indisponible\"}");
+    return;
+  }
+  static const char HEX_DIGITS[] = "0123456789abcdef";
+  String json;
+  json.reserve(2100);
+  json = "{\"ok\":true,\"image\":\"";
+  for (uint8_t octet : image) {
+    json += HEX_DIGITS[octet >> 4];
+    json += HEX_DIGITS[octet & 15];
+  }
+  json += "\"}";
+  _srv.sendHeader("Cache-Control", "no-store");
+  _srv.send(200, "application/json; charset=utf-8", json);
+#else
+  _srv.send(404, "application/json; charset=utf-8", "{\"ok\":false,\"err\":\"Pas d'écran sur cette carte\"}");
+#endif
+}
+
 void Portal::handlePostConfig() {
   if (_srv.method() != HTTP_POST) {
     _srv.send(405, "application/json", "{\"ok\":false,\"err\":\"Méthode non autorisée\"}");
@@ -931,27 +1011,8 @@ void Portal::handlePostConfig() {
     }
   }
 #if defined(OFV_SCREEN)
-  uint16_t screenBrightness = cfg.displayBrightness(), screenTimeout = cfg.displayTimeout(), screenCycle = cfg.displayCycle();
-  bool validScreen = true;
-  for (const char* name : {"displayEnabled", "displayFlip", "displayAutoCycle"}) {
-    if (_srv.hasArg(name)) {
-      const String value = _srv.arg(name);
-      if (value != "true" && value != "false") validScreen = false;
-    }
-  }
-  if ((_srv.hasArg("displayBrightness") && !parseDecimalArg(_srv.arg("displayBrightness"), 1, 255, screenBrightness))
-      || (_srv.hasArg("displayTimeout") && !parseDecimalArg(_srv.arg("displayTimeout"), 0, 3600, screenTimeout))
-      || (_srv.hasArg("displayCycle") && !parseDecimalArg(_srv.arg("displayCycle"), 3, 120, screenCycle))) validScreen = false;
-  if (_srv.hasArg("displayPages")) {
-    // Identifiants de lettres et de chiffres séparés par des virgules (ScreenPages.h).
-    const String pages = _srv.arg("displayPages");
-    if (pages.length() > ScreenPages::LONGUEUR_MAX) validScreen = false;
-    for (size_t i = 0; i < pages.length(); ++i)
-      if (pages[i] != ',' && !isalnum(static_cast<unsigned char>(pages[i]))) validScreen = false;
-  }
-  if (!validScreen) {
-    _srv.send(400, "application/json; charset=utf-8",
-              "{\"ok\":false,\"err\":\"Écran : luminosité de 1 à 255, veille de 0 à 3600 secondes, défilement de 3 à 120 secondes, pages séparées par des virgules, options true/false\"}");
+  if (!screenArgs(_srv, cfg, false)) {
+    _srv.send(400, "application/json; charset=utf-8", SCREEN_ARGS_ERROR);
     return;
   }
 #endif
@@ -1187,12 +1248,7 @@ void Portal::handlePostConfig() {
   if (changePortalPassword) cfg.portalPassword(portalPassword);
 #if defined(OFV_SCREEN)
   if (_srv.hasArg("displayEnabled")) cfg.displayEnabled(_srv.arg("displayEnabled") == "true");
-  if (_srv.hasArg("displayFlip")) cfg.displayFlip(_srv.arg("displayFlip") == "true");
-  if (_srv.hasArg("displayAutoCycle")) cfg.displayAutoCycle(_srv.arg("displayAutoCycle") == "true");
-  cfg.displayBrightness(static_cast<uint8_t>(screenBrightness));
-  cfg.displayTimeout(screenTimeout);
-  cfg.displayCycle(static_cast<uint8_t>(screenCycle));
-  if (_srv.hasArg("displayPages")) cfg.displayPages(_srv.arg("displayPages"));
+  screenArgs(_srv, cfg, true);
 #endif
   if (hasBandwidth) cfg.radioRxBandwidth(rxBandwidth);
   if (hasBypass) cfg.radioLnaBypass(lnaBypass);

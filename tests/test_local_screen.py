@@ -60,6 +60,8 @@ struct Config {
     bool useZone3() {return zones[2];}
     uint16_t displayTimeout() {return timeout;}
     uint8_t displayCycle() {return 8;}
+    bool displayAutoCycle() {return true;}
+    String displayPages() {return "zone1,reseau";}
 };
 struct Manager {
     Radio r; Config cfg;
@@ -75,6 +77,10 @@ struct LocalScreen {
     size_t _index = 0;
     uint32_t _lastRender = 0;
     unsigned errors = 0;
+    bool _reconfigure = false;
+    unsigned hardware = 0;
+    bool applyHardwareSettings() {++hardware; return true;}
+    void loadPages(const String& list) {_pages = {list == "zone1,reseau" ? "zone1" : "?", "reseau"}; _index = 0;}
     bool command(const uint8_t*, size_t);
     void transfer();
     void loop();
@@ -156,7 +162,13 @@ int main() {
     FrisquetRadio::receivedFlag = true; running.loop(); FrisquetRadio::receivedFlag = false;
     assert(Wire.packets.size() == before);
     running.loop(); assert(Wire.packets.size() == before + 1);
-    running._present = false; running.loop(); assert(Wire.packets.size() == before + 1);
+    // Settings saved from the portal are applied on the next free loop, without a reboot.
+    running._reconfigure = true; manager.r.occupied = true; running.loop(); manager.r.occupied = false;
+    assert(running._reconfigure && running.hardware == 0);
+    running.loop();
+    assert(!running._reconfigure && running.hardware == 1 && running._pages.size() == 2 && running._index == 0
+        && running._navigation.cycling());
+    running._present = false; running.loop(); assert(Wire.packets.size() == before + 2);
     // Only enabled zones and known pages are visited, in the configured order, including when all three zones
     // are disabled ; double press goes back to the first available page ; nothing available never loops forever.
     LocalScreen pages;

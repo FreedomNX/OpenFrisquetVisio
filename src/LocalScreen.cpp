@@ -58,6 +58,8 @@ void pied(const String& gauche, const String& droite) {
 }
 }
 
+LocalScreen* LocalScreen::_instance = nullptr;
+
 bool LocalScreen::command(const uint8_t* bytes, size_t length) {
     Wire.beginTransmission(ADDRESS);
     Wire.write(uint8_t(0));
@@ -102,12 +104,11 @@ void LocalScreen::begin(FrisquetManager& manager, OFVNetworkManager& network) {
     }
     Wire.setClock(400000);
     Wire.setTimeOut(5);
-    // Orientation matérielle ; le tampon reste dans l'ordre natif 128 x 64.
-    const uint8_t setup[] = {0xAE, 0x20, 0x00, uint8_t(cfg.displayFlip() ? 0xA0 : 0xA1),
-                             uint8_t(cfg.displayFlip() ? 0xC0 : 0xC8), 0x81, cfg.displayBrightness()};
-    if (!command(setup, sizeof(setup))) { fail(); return; }
+    const uint8_t setup[] = {0xAE, 0x20, 0x00};
+    if (!command(setup, sizeof(setup)) || !applyHardwareSettings()) { fail(); return; }
     ecran.setTextAlignment(TEXT_ALIGN_LEFT);
     _present = true;
+    _instance = this;
     loadPages(cfg.displayPages());
     home();
     _navigation.begin(millis(), digitalRead(BUTTON) == LOW, cfg.displayAutoCycle());
@@ -116,6 +117,14 @@ void LocalScreen::begin(FrisquetManager& manager, OFVNetworkManager& network) {
     // de la boucle ne transfère qu'un fragment de l'image.
     while (_present && _uploading) transfer();
     if (_present) info("[ECRAN] OLED détecté ; navigation par PRG activée.");
+}
+
+bool LocalScreen::applyHardwareSettings() {
+    // Orientation matérielle ; le tampon reste dans l'ordre natif 128 x 64.
+    auto& cfg = _manager->config();
+    const uint8_t setup[] = {uint8_t(cfg.displayFlip() ? 0xA0 : 0xA1), uint8_t(cfg.displayFlip() ? 0xC0 : 0xC8),
+                             0x81, cfg.displayBrightness()};
+    return command(setup, sizeof(setup));
 }
 
 void LocalScreen::fail() {
@@ -183,6 +192,16 @@ void LocalScreen::loop() {
     // Les gestes sont traités même pendant une transaction radio, mais aucun
     // transfert I2C ne prend alors de temps à la réception.
     if (!availableBus()) return;
+    if (_reconfigure) {
+        // Réglages enregistrés depuis le portail : appliqués sans redémarrer la carte.
+        _reconfigure = false;
+        auto& cfg = _manager->config();
+        if (!applyHardwareSettings()) { fail(); return; }
+        loadPages(cfg.displayPages());
+        home();
+        _navigation.cycling(cfg.displayAutoCycle());
+        _navigation.pageChanged(now);
+    }
     if (!_desiredPower) {
         if (_power) {
             const uint8_t off = 0xAE;
@@ -197,18 +216,38 @@ void LocalScreen::loop() {
 }
 
 void LocalScreen::render(uint32_t now) {
+    draw(currentPage(), _index, now);
+    _lastRender = now;
+    _dirty = false;
+    _offset = 0;
+    _uploading = true;
+}
+
+bool LocalScreen::preview(const String& id, uint8_t* image) {
+    if (!_present || !available(id)) return false;
+    // Une image en cours d'envoi serait mêlée à l'aperçu : elle est refaite au tour suivant.
+    _uploading = false;
+    size_t index = _pages.size();
+    for (size_t i = 0; i < _pages.size(); ++i)
+        if (_pages[i] == id) { index = i; break; }
+    draw(id, index, millis());
+    memcpy(image, ecran.buffer, 1024);
+    _dirty = true;
+    return true;
+}
+
+void LocalScreen::draw(const String& id, size_t index, uint32_t now) {
     auto& boiler = _manager->chaudiere();
     auto& radio = _manager->radio();
     ecran.clear();
     const bool stale = radio.hasValidReception() && now - radio.lastValidReceptionMs() > 900000;
     char heure[6] = "--:--";
     if (timeStatus() != timeNotSet) snprintf(heure, sizeof(heure), "%02d:%02d", hour(), minute());
-    const String id = currentPage();
     size_t rang = 0, total = 0;
     for (size_t i = 0; i < _pages.size(); ++i) {
         if (!available(_pages[i])) continue;
         ++total;
-        if (i == _index) rang = total;
+        if (i == index) rang = total;
     }
     const String position = total > 1 && rang ? String(rang) + "/" + String(total) + (_navigation.cycling() ? " >" : "") : String();
     const String alerte = stale ? "Radio : rien depuis 15 min" : String();
@@ -253,10 +292,6 @@ void LocalScreen::render(uint32_t now) {
             String("Radio : trame il y a ") + String((now - radio.lastValidReceptionMs()) / 1000) + " s");
         pied(OPENFRISQUETVISIO_VERSION, position);
     }
-    _lastRender = now;
-    _dirty = false;
-    _offset = 0;
-    _uploading = true;
 }
 
 void LocalScreen::transfer() {

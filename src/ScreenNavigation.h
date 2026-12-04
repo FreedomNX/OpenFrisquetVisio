@@ -59,6 +59,7 @@ public:
     void sleep() { _awake = false; _click = false; }
     bool awake() const { return _awake; }
     bool cycling() const { return _cycle; }
+    void cycling(bool cycle) { _cycle = cycle; }
 private:
     bool _raw = false, _pressed = false, _long = false, _click = false;
     bool _ignoreRelease = false, _wakePress = false, _doublePress = false, _awake = true, _cycle = false;

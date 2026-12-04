@@ -138,8 +138,10 @@ Dans **Paramètres → Système → Écran Heltec**, régler l’activation, la
 luminosité, la rotation à 180°, le défilement au démarrage et la durée d’une
 page (8 secondes par défaut), l’extinction après inactivité (60 secondes par
 défaut ; 0 pour toujours allumé), et les pages affichées : cocher, ranger avec
-les flèches. Enregistrer et
-redémarrer pour appliquer les réglages. L’extinction met seulement l’OLED en
+les flèches. Le bouton **Appliquer à l’écran** les applique tout de suite,
+sans redémarrer la carte (radio et zones restent disponibles), et l’**aperçu**
+montre chaque page cochée telle que l’écran la dessine ; « Enregistrer et
+redémarrer » reste nécessaire pour activer ou désactiver l’écran. L’extinction met seulement l’OLED en
 veille : Wi-Fi, MQTT et radio restent actifs. Aucun bouton ne modifie la chauffe.
 
 L’image est rafraîchie au plus une fois par seconde, par transferts courts

@@ -22,6 +22,7 @@ signatures = (
     "static bool isValidWifiPassword(",
     "static bool isValidMqttBaseTopic(",
     "static bool parseBoolArg(",
+    "template <typename Server, typename Settings>",
     "bool Portal::requireRadioAvailable(",
     "bool Portal::requireDeveloperMode(",
     "void Portal::handlePostConfig(",

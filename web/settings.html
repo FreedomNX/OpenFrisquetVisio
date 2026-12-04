@@ -16,6 +16,7 @@
     .grid-2,.grid-3{display:grid;gap:15px}.grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}.field{display:flex;flex-direction:column;gap:6px}.field label{font-size:13px;font-weight:750;color:#354258}.hint{color:var(--muted);font-size:12px}.input-row{display:flex;gap:8px}.input-row input{flex:1}
     input[type=text],input[type=password],input[type=number],select,input[type=file]{width:100%;min-height:43px;padding:9px 11px;border:1px solid #cbd4df;border-radius:11px;background:#fff;color:var(--text);outline:none}input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(7,152,223,.12)}
     .screen-pages{list-style:none;padding:0;margin:0;display:grid;gap:4px}.screen-pages li{display:flex;align-items:center;gap:8px;padding:4px 6px;border:1px solid var(--border);border-radius:10px}.screen-pages li span{flex:1}.screen-pages input{width:18px;height:18px;accent-color:var(--navy)}.screen-pages button{min-width:34px;min-height:30px;border:1px solid var(--border);border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+    .screen-previews{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:10px;margin-top:10px}.screen-previews figure{margin:0}.screen-previews canvas{display:block;width:100%;max-width:256px;image-rendering:pixelated;background:#000;border-radius:6px;border:3px solid #1d2533}.screen-previews figcaption{font-size:12px;color:var(--muted);margin-top:3px}
     .check{display:flex;align-items:center;gap:9px;font-weight:700}.check input{width:18px;height:18px;accent-color:var(--navy)}.panel-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:22px;padding-top:18px;border-top:1px solid var(--border)}
     .message{display:none;margin-top:14px;padding:11px 13px;border-radius:11px;background:#eaf7f0;color:var(--green);font-weight:650}.message.show{display:block}.message.error{background:#ffebe8;color:#b42318}.message a{text-decoration:underline}
     .system-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.system-card{padding:16px;border:1px solid var(--border);border-radius:15px;background:var(--soft)}.system-card span{display:block;color:var(--muted);font-size:12px}.system-card strong{display:block;margin-top:5px;color:var(--navy);font-size:17px;overflow-wrap:anywhere}.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.tool{padding:14px;border:1px solid var(--border);border-radius:13px;background:#fff;color:var(--navy);font-weight:750}
@@ -85,6 +86,11 @@
           <h4 style="margin:18px 0 6px">Pages affichées</h4>
           <p class="hint">Cochez les pages à montrer et rangez-les avec les flèches. Aucune page cochée : pages par défaut.</p>
           <ol id="displayPagesList" class="screen-pages"></ol>
+          <div class="panel-actions"><button class="btn primary" type="button" id="btnApplyScreen">Appliquer à l’écran (sans redémarrer)</button><button class="btn" type="button" id="btnPreviewScreen">Actualiser l’aperçu</button></div>
+          <div class="message" id="screenMessage"></div>
+          <h4 style="margin:18px 0 6px">Aperçu</h4>
+          <p class="hint">Les pages cochées telles que l’écran les dessine en ce moment (valeurs actuelles). L’ordre et la position affichés sont ceux enregistrés.</p>
+          <div id="screenPreviews" class="screen-previews"></div>
           <p class="hint">Écran absent : désactivation automatique. PRG : réveiller ou page suivante ; double appui : accueil ; appui long (2 s) : basculer le défilement. RST redémarre la carte. Les réglages sont appliqués après enregistrement et redémarrage.</p>
         </div>
         <div class="subsection"><h3>Accès au portail</h3>
@@ -209,6 +215,33 @@
       displayFieldIds.forEach(id=>{const el=$("#"+id);el.disabled=!supported;if(data[id]!==undefined){if(el.type==="checkbox")el.checked=data[id]===true;else el.value=data[id]}});
       displayPagesShown=supported&&Array.isArray(data.displayItems)&&typeof data.displayPages==="string";
       if(displayPagesShown)renderDisplayPages(data.displayItems,data.displayPages.split(",").filter(Boolean));
+      if(displayPagesShown&&typeof refreshScreenPreviews==="function"&&$("#screenPreviews"))refreshScreenPreviews();
+    }
+    // Image SSD1306 (1024 octets en hexadécimal) : 8 bandes de 128 colonnes, un octet = 8 pixels verticaux.
+    function drawScreenImage(canvas,hex){
+      const context=canvas.getContext("2d"),image=context.createImageData(128,64);
+      for(let i=0;i<1024;i++){const byte=parseInt(hex.substr(i*2,2),16),x=i%128,band=Math.floor(i/128);
+        for(let bit=0;bit<8;bit++){const p=((band*8+bit)*128+x)*4,on=(byte>>bit)&1;
+          image.data[p]=on?170:0;image.data[p+1]=on?220:0;image.data[p+2]=on?255:0;image.data[p+3]=255}}
+      context.putImageData(image,0,0);
+    }
+    function checkedDisplayPages(){return[...$("#displayPagesList").children].filter(li=>li.querySelector("input").checked)}
+    async function refreshScreenPreviews(){
+      const box=$("#screenPreviews");if(!box||!displayPagesShown)return;box.replaceChildren();
+      for(const li of checkedDisplayPages()){
+        const figure=document.createElement("figure"),canvas=document.createElement("canvas"),caption=document.createElement("figcaption");
+        canvas.width=128;canvas.height=64;caption.textContent=li.querySelector("span").textContent;figure.append(canvas,caption);box.appendChild(figure);
+        try{const response=await fetch("/api/screen/preview?page="+encodeURIComponent(li.dataset.id),{cache:"no-store"});const json=await response.json();
+          if(!response.ok||!json.ok)throw new Error(json.err||"indisponible");drawScreenImage(canvas,json.image)}
+        catch(error){caption.textContent+=" — "+error.message}
+      }
+    }
+    async function applyScreenSettings(){
+      const data=new URLSearchParams();appendDisplaySettings(data);data.delete("displayEnabled");
+      try{const response=await fetch("/api/screen",{method:"POST",body:data});const json=await response.json();
+        if(!response.ok||!json.ok)throw new Error(json.err||"Erreur inconnue");
+        showMessage("Réglages de l’écran appliqués, sans redémarrage.",false,"#screenMessage");setTimeout(refreshScreenPreviews,1500)}
+      catch(error){showMessage("Erreur : "+error.message,true,"#screenMessage")}
     }
     function appendDisplaySettings(data){
       displayFieldIds.forEach(id=>{const el=$("#"+id);if(!el.disabled)data.append(id,el.type==="checkbox"?String(el.checked):el.value)});
@@ -249,7 +282,7 @@
     $("#btnWeatherSearch").addEventListener("click",searchWeatherAddress);
     $("#weatherResults").addEventListener("change",()=>{if($("#weatherResults").value!=="")selectWeatherAddress()});
     $("#weatherLocation").addEventListener("input",()=>{invalidateWeatherSearch();$("#weatherLatitude").value="";$("#weatherLongitude").value=""});
-    $("#wifiStatic").addEventListener("change",updateStatic);["useConnectMode","useSondeMode","useZoneMode1","useZoneMode2","useZoneMode3"].forEach(id=>$("#"+id).addEventListener("change",updatePairButtons));$("#configForm").addEventListener("submit",saveConfig);$("#btnRecupNetworkID").addEventListener("click",recoverNetworkId);$("#btnPairConnect").addEventListener("click",()=>action("/api/connect/pair","Lancement de l’association Connect…"));$("#btnPairSondeExt").addEventListener("click",()=>action("/api/sonde-ext/pair","Lancement de l’association de la sonde…"));[1,2,3].forEach(zone=>$("#btnPairSatZ"+zone).addEventListener("click",()=>action("/api/satellite/z"+zone+"/pair","Association de la zone "+zone+"…")));$("#fwBtn").addEventListener("click",updateFirmware);$("#btnReboot").addEventListener("click",()=>action("/api/reboot","Redémarrage…"));
+    $("#wifiStatic").addEventListener("change",updateStatic);["useConnectMode","useSondeMode","useZoneMode1","useZoneMode2","useZoneMode3"].forEach(id=>$("#"+id).addEventListener("change",updatePairButtons));$("#configForm").addEventListener("submit",saveConfig);$("#btnApplyScreen").addEventListener("click",applyScreenSettings);$("#btnPreviewScreen").addEventListener("click",refreshScreenPreviews);$("#btnRecupNetworkID").addEventListener("click",recoverNetworkId);$("#btnPairConnect").addEventListener("click",()=>action("/api/connect/pair","Lancement de l’association Connect…"));$("#btnPairSondeExt").addEventListener("click",()=>action("/api/sonde-ext/pair","Lancement de l’association de la sonde…"));[1,2,3].forEach(zone=>$("#btnPairSatZ"+zone).addEventListener("click",()=>action("/api/satellite/z"+zone+"/pair","Association de la zone "+zone+"…")));$("#fwBtn").addEventListener("click",updateFirmware);$("#btnReboot").addEventListener("click",()=>action("/api/reboot","Redémarrage…"));
     for(const type of ['input','change']) $('#configForm').addEventListener(type,()=>configEdited=true);
     window.addEventListener('ofv-session-expired',event=>{
       if(!configEdited) return;

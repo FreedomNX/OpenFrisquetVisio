@@ -11,7 +11,16 @@ class LocalScreen {
 public:
     void begin(FrisquetManager& manager, OFVNetworkManager& network);
     void loop();
+    // L'écran détecté, pour le portail ; nullptr sans OLED.
+    static LocalScreen* instance() { return _instance; }
+    // Image d'une page (1024 octets, ordre natif SSD1306 : une colonne de 8 pixels par octet, 8 bandes de
+    // 128 colonnes) pour l'aperçu du portail. Faux si la page n'existe pas ou n'est pas disponible.
+    bool preview(const String& id, uint8_t* image);
+    // Pages, défilement, luminosité et orientation relus dans la configuration, sans redémarrage.
+    void reconfigure() { _reconfigure = true; }
 private:
+    static LocalScreen* _instance;
+    bool _reconfigure = false;
     FrisquetManager* _manager = nullptr;
     OFVNetworkManager* _network = nullptr;
     ScreenNavigation _navigation;
@@ -30,6 +39,8 @@ private:
     String currentPage() const;
     void home();
     void advance();
+    bool applyHardwareSettings();
+    void draw(const String& id, size_t index, uint32_t now);
     void render(uint32_t now);
     void transfer();
 };

@@ -27,6 +27,7 @@ class String : public std::string {
     }
 };
 namespace ScreenPages { constexpr size_t LONGUEUR_MAX = 600; }
+static const char SCREEN_ARGS_ERROR[] = "{}";
 struct IPAddress {
     bool fromString(const String &) { return true; }
 };

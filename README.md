@@ -141,7 +141,16 @@ défaut ; 0 pour toujours allumé), et les pages affichées : cocher, ranger ave
 les flèches. Le bouton **Appliquer à l’écran** les applique tout de suite,
 sans redémarrer la carte (radio et zones restent disponibles), et l’**aperçu**
 montre chaque page cochée telle que l’écran la dessine ; « Enregistrer et
-redémarrer » reste nécessaire pour activer ou désactiver l’écran. L’extinction met seulement l’OLED en
+redémarrer » reste nécessaire pour activer ou désactiver l’écran.
+
+Côté API (session du portail) : `POST /api/screen` reçoit `displayPages` (identifiants
+séparés par des virgules : `accueil`, `zone1` à `zone3`, `exterieure`, `ecs`,
+`production`, `reseau`), `displayCycle` (3 à 120 s), `displayAutoCycle`,
+`displayBrightness`, `displayTimeout` et `displayFlip`, et les applique sans
+redémarrer. `GET /api/screen/preview?page=<id>` renvoie l'image de la page
+(`{"ok":true,"image":"…"}`, 1024 octets en hexadécimal dans l'ordre du SSD1306 :
+8 bandes de 128 colonnes, un octet = 8 pixels verticaux, bit 0 en haut).
+L’extinction met seulement l’OLED en
 veille : Wi-Fi, MQTT et radio restent actifs. Aucun bouton ne modifie la chauffe.
 
 L’image est rafraîchie au plus une fois par seconde, par transferts courts

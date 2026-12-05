@@ -94,7 +94,7 @@ bool FrisquetRadio::bufferUnexpectedPacket(const byte*, size_t) { return false; 
 ''' + extract(satellite, 'static bool reponseComplete(') + r'''
 struct Zone { byte getNumeroZone() { return 1; } };
 #include "Frisquet/BoilerIdentity.h"
-struct Config { byte boilerId() { return 0x80; } };
+struct Config { byte boilerId() { return 0x80; } const char* nomAppareil() { return "chaudière"; } };
 struct Chaudiere {
     float cdc = -1;
     void setTemperatureCDC(float value) { cdc = value; }

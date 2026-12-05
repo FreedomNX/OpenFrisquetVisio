@@ -15,6 +15,8 @@ struct FrisquetRadio {
 struct Config {
     uint8_t boiler = 0x80;
     uint8_t boilerId() const { return boiler; }
+    bool heatPump() const { return BoilerIdentity::heatPump(boiler); }
+    const char* nomAppareil() const { return heatPump() ? "PAC" : "chaudière"; }
 };
 struct Connect {
     BoilerFirmware _boilerFirmware;

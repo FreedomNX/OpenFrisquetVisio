@@ -527,6 +527,10 @@ régulation « température extérieure seule », une zone). La PAC n'a pas de c
 (températures CDC et fumées, puissances instantanées, pression, consommations) ne sont pas
 déclarées et leur découverte est retirée de Home Assistant ; l'état et l'anomalie
 s'appellent « État PAC » et « Anomalie PAC », le mode ECS propose Max, Eco, Eco+ et Stop.
+En Connect actif, l'identifiant `0x84` est confirmé par la mémoire : une PAC répond toujours à la
+lecture de `0x7B70`. Si l'appareil la refuse (`83 02`) trois fois de suite, ce n'est pas une PAC :
+le module repasse au profil chaudière, le garde après un redémarrage et l'oublie si l'identifiant
+change. En Connect passif, `0x84` est traité comme une PAC (la box d'une PAC lit `0x7B70`).
 
 Les valeurs propres à la PAC sont publiées sous `<base>/pac/…`. **Sûr** : vu identique sur
 l'écran de la PAC, changé exactement par un essai sur la PAC ou une écriture radio, ou fait

@@ -66,7 +66,7 @@ public:
     Chaudiere(MqttManager& mqtt, Config& cfg) : _mqtt(mqtt), _cfg(cfg), _pac(mqtt) {}
 
     // Pompe à chaleur (identifiant 0x84) : pas de brûleur, de fumées ni de consommation gaz.
-    bool estPac() const { return BoilerIdentity::heatPump(_cfg.boilerId()); }
+    bool estPac() const { return _cfg.heatPump(); }
 
     PompeAChaleur& pac() { return _pac; }
 

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "connect-model.h"
 // App conserve son délai de 10 ms ; aucune autre attente n'est permise.
 void delay(uint32_t ms) {
@@ -248,6 +249,38 @@ int main() {
         tick(pac, origine + 300000);
         tick(pac, origine + 300030);
         assert(pac._radio.sent.size() == 3 && address(pac._radio) == 0x7b70);
+    }
+    {
+        // 0x84 qui refuse (0x83) la lecture de 0x7B70 : pas une PAC. Trois refus de suite (deux ne suffisent pas)
+        // font passer au profil chaudière, enregistré, et arrêtent les lectures PAC.
+        FrisquetManager pac;
+        pac._cfg.boiler = 0x84;
+        pac._connect._initialReadPending = false;
+        seconds = 200;
+        size_t vus = 0;
+        std::vector<uint16_t> lues;
+        auto avancer = [&](uint32_t debut, uint32_t fin) {
+            for (uint32_t t = debut; t < fin; t += 10) {
+                if (pac._radio.sent.size() > vus) {
+                    vus = pac._radio.sent.size();
+                    lues.push_back(address(pac._radio));
+                    auto p = reply(pac._radio);
+                    if (address(pac._radio) == 0x7b70) { p.data.resize(7); p.data[5] = 0x83; p.data[6] = 0x02; }
+                    pac._radio.packets.push_back(p);
+                }
+                tick(pac, t);
+            }
+        };
+        avancer(150000, 300000 + 20000);
+        assert(pac._connect._refusPac == 2 && !pac._cfg.refusee && pac._cfg.heatPump());
+        assert(std::count(lues.begin(), lues.end(), 0x7aa8) == 2);
+        avancer(300000 + 20000, 450000 + 20000);
+        assert(pac._cfg.refusee && !pac._cfg.heatPump() && pac._cfg.saves == 1);
+        assert(std::count(lues.begin(), lues.end(), 0x7aa8) == 2 && pac._connect._readKind == Kind::None);
+        const size_t avant = lues.size();
+        avancer(450000 + 20000, 1200000);
+        for (size_t i = avant; i < lues.size(); ++i)
+            assert(lues[i] != 0x7b70 && lues[i] != 0x7aa8 && lues[i] != 0x7b8c && lues[i] != 0x7ba8);
     }
     {
         FrisquetManager pac;

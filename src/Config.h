@@ -48,6 +48,7 @@ class Config {
         bool _useZone3 = false;
         uint16_t _pacPollInterval = 150;
         bool _pacVue = false;
+        bool _pacRefusee = false;
     public:
         Config();
         void load();
@@ -84,6 +85,7 @@ class Config {
         bool boilerId(uint8_t id) {
             if (!BoilerIdentity::valid(id)) return false;
             const bool changed = !_boilerIdKnown || _boilerId != id;
+            if (changed) _pacRefusee = false;
             _boilerId = id;
             _boilerIdKnown = true;
             return changed;
@@ -141,4 +143,11 @@ class Config {
         // Entités de la PAC déclarées : à retirer si l'identifiant redevient celui d'une chaudière.
         bool pacVue() const { return _pacVue; }
         void pacVue(bool value) { _pacVue = value; }
+        // 0x84 refusant la lecture de l'état PAC (0x7B70) en Connect actif : pas une PAC, profil chaudière.
+        // Oublié quand l'identifiant change.
+        bool pacRefusee() const { return _pacRefusee; }
+        void pacRefusee(bool value) { _pacRefusee = value; }
+        // Pompe à chaleur : identifiant 0x84, sauf si sa mémoire a refusé la lecture de 0x7B70.
+        bool heatPump() const { return BoilerIdentity::heatPump(_boilerId) && !_pacRefusee; }
+        const char* nomAppareil() const { return heatPump() ? "PAC" : "chaudière"; }
 };

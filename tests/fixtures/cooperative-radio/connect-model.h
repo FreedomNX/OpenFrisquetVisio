@@ -25,6 +25,12 @@ struct Config {
     byte boilerId() const { return boiler; }
     uint16_t pacPollInterval() const { return pacPoll; }
     uint16_t boilerMemoryOffset() const { return BoilerIdentity::memoryOffset(boiler); }
+    bool refusee = false;
+    unsigned saves = 0;
+    bool heatPump() const { return BoilerIdentity::heatPump(boiler) && !refusee; }
+    const char* nomAppareil() const { return heatPump() ? "PAC" : "chaudière"; }
+    void pacRefusee(bool value) { refusee = value; }
+    void save() { ++saves; }
     bool useConnect() { return enabled; }
     bool useConnectPassive() { return passive; }
     bool useZone1() { return true; }

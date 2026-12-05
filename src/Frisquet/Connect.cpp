@@ -116,7 +116,7 @@ bool Connect::recevoirConfirmation(const FrisquetRadio::RadioTrameHeader& h, con
         || !(envoi.messages[h.idMessage / 8] & (1U << (h.idMessage % 8)))
         || !zone.reconnaitreReglages(donnees + 1, taille - 1)) return false;
     info("[CONNECT] Zone %d : commande confirmée par la %s.", zone.getNumeroZone(),
-         BoilerIdentity::name(getConfig().boilerId()));
+         getConfig().nomAppareil());
     return true;
 }
 
@@ -129,8 +129,8 @@ bool Connect::setVersionFirmware(const byte* response, size_t length) {
     // Une lecture quotidienne invalide ne remplace pas une version déjà connue.
     _boilerFirmware = version;
     // Les puissances instantanées n'existent que sur chaudière.
-    const bool pac = BoilerIdentity::heatPump(getConfig().boilerId());
-    info("[CONNECT] Firmware %s %02u.%02u.%04u%s%s.", BoilerIdentity::name(getConfig().boilerId()),
+    const bool pac = getConfig().heatPump();
+    info("[CONNECT] Firmware %s %02u.%02u.%04u%s%s.", getConfig().nomAppareil(),
          static_cast<unsigned>(_boilerFirmware.major), static_cast<unsigned>(_boilerFirmware.minor),
          static_cast<unsigned>(_boilerFirmware.build), pac ? "" : " : puissances ",
          pac ? "" : _boilerFirmware.directPower() ? "en kW directs" : "divisées par 10");
@@ -172,7 +172,7 @@ bool Connect::applyInformation(const byte* data, size_t length, const uint32_t* 
     const size_t prefix = sizeof(buff.header) + 1;
     if (buff.longueurDonnees < sizeof(buff) - prefix || buff.longueurDonnees > length - prefix) return false;
     // PAC : 0x04F6 (pas de sonde, 127,0 °C) sur une zone sans sonde ou absente.
-    const bool pac = BoilerIdentity::heatPump(getConfig().boilerId());
+    const bool pac = getConfig().heatPump();
     auto temperatureZone = [pac](const temperature16& t) {
         return pac && t.bytes[0] == 0x04 && t.bytes[1] == 0xF6 ? NAN : t.toFloat();
     };
@@ -387,7 +387,7 @@ bool Connect::setModeECS(const String& modeECS) {
 }
 
 void Connect::setModeECSFromRaw(uint8_t rawModeECS) {
-    if (BoilerIdentity::heatPump(getConfig().boilerId())) {
+    if (getConfig().heatPump()) {
         const uint8_t mode = BoilerIdentity::heatPumpEcsMode(rawModeECS);
         if (mode == 0xFF) error("[CONNECT] modeECS PAC inconnu : 0x%02X", rawModeECS);
         setModeECS(static_cast<MODE_ECS>(mode));
@@ -400,7 +400,7 @@ void Connect::setModeECSFromRaw(uint8_t rawModeECS) {
 }
 
 uint8_t Connect::encodeModeECSForSend() {
-    if (BoilerIdentity::heatPump(getConfig().boilerId())) {
+    if (getConfig().heatPump()) {
         return BoilerIdentity::heatPumpEcsRaw(static_cast<uint8_t>(getModeECS()));
     }
     return ((uint8_t)getModeECS() & 0x7E) | _modeECSFrameBits;
@@ -452,7 +452,7 @@ bool Connect::envoyerModeECS() {
     } payload;
     
     payload.modeECS = encodeModeECSForSend();
-    if (BoilerIdentity::heatPump(getConfig().boilerId()) && payload.modeECS == 0) {
+    if (getConfig().heatPump() && payload.modeECS == 0) {
         // Mode sans équivalent sur PAC (« Horaires », inconnu) : ne rien écrire en 0xA0FC.
         error("[CONNECT] Mode ECS sans équivalent sur PAC, envoi annulé.");
         return false;
@@ -499,7 +499,7 @@ bool Connect::envoyerModeECS() {
 bool Connect::handlePassiveReadResponse(uint16_t adresseMemoire, const byte* buff, size_t length) {
     // PAC : blocs lus par la box Connect (0x7B70, 0x7B8C, 0x7BA8, 0x7BC4).
     const size_t prefixe = sizeof(FrisquetRadio::RadioTrameHeader) + 1;
-    const bool pac = BoilerIdentity::heatPump(getConfig().boilerId());
+    const bool pac = getConfig().heatPump();
     if (pac && length > prefixe && adresseMemoire >= 0x7B70 && adresseMemoire < 0x7BFC) {
         return applyPac(adresseMemoire, buff, length, buff[prefixe - 1] / 2);
     }
@@ -758,7 +758,7 @@ bool Connect::onReceive(byte* donnees, size_t length) {
             debug("[CONNECT] Réception réponse passive lecture adresse 0x%04X", requete.adresseMemoire.toUInt16());
             // PAC : une réponse dont la taille ne correspond pas à la demande est ignorée (réponse mal
             // associée), pour ne pas fausser les compteurs du jour.
-            if (BoilerIdentity::heatPump(getConfig().boilerId())
+            if (getConfig().heatPump()
                 && buffRx[sizeof(header)] != 2 * requete.tailleMemoire.toUInt16()) return false;
             return handlePassiveReadResponse(requete.adresseMemoire.toUInt16(), buffRx, lengthRx);
         }
@@ -808,7 +808,7 @@ bool Connect::onReceive(byte* donnees, size_t length) {
                     zone.publishMqtt();
                 } else {
                     info("[CONNECT] Zone %d : commande confirmée par la relecture A154 de la %s.", zone.getNumeroZone(),
-                         BoilerIdentity::name(getConfig().boilerId()));
+                         getConfig().nomAppareil());
                 }
             }
 
@@ -861,7 +861,7 @@ void Connect::loop() {
 
     // Une collecte initiale, y compris dans les fenêtres réservées ; pas de
     // rattrapage en rafale après un échec ou une annulation de configuration.
-    const bool pac = BoilerIdentity::heatPump(getConfig().boilerId());
+    const bool pac = getConfig().heatPump();
     if (_initialReadPending) {
         // Rester en attente jusqu'à la fin : une annulation doit permettre
         // de recommencer avec le réseau et l'association courants.
@@ -914,7 +914,7 @@ void Connect::startReads(ReadKind first, ReadKind last) {
         case ReadKind::Firmware: info("[CONNECT] Récupération initiale des informations..."); break;
         case ReadKind::Information: info("[CONNECT] Récupération des températures..."); break;
         case ReadKind::Status:
-            info("[CONNECT] Récupération du statut %s...", BoilerIdentity::name(getConfig().boilerId()));
+            info("[CONNECT] Récupération du statut %s...", getConfig().nomAppareil());
             break;
         case ReadKind::Consumption: info("[CONNECT] Récupération des consommations..."); break;
         case ReadKind::Ecs: info("[CONNECT] Récupération du mode ECS..."); break;
@@ -944,12 +944,12 @@ void Connect::pollReads() {
         if (radio().busy() || _modeEcsCommandPending || static_cast<int32_t>(millis() - _readDeadline) < 0
             || radio().hasPendingPacket()) return;
         // Pas de consommations sur une PAC : 0x7AE0 y contient le mode ECS et des réglages.
-        while (BoilerIdentity::heatPump(getConfig().boilerId()) && lectureConsommation(_readKind)
+        while (getConfig().heatPump() && lectureConsommation(_readKind)
                && _readKind != _lastRead) {
             _readKind = static_cast<ReadKind>(static_cast<uint8_t>(_readKind) + 1);
             _readAttempts = 0;
         }
-        if (BoilerIdentity::heatPump(getConfig().boilerId()) && lectureConsommation(_readKind)) {
+        if (getConfig().heatPump() && lectureConsommation(_readKind)) {
             _readKind = ReadKind::None;
             return;
         }
@@ -1036,7 +1036,7 @@ void Connect::completeRead(bool success, int16_t result) {
             case ReadKind::Status: break;
             case ReadKind::PreviousAnnual: break;
             case ReadKind::Firmware: break;
-            case ReadKind::PacEtat:
+            case ReadKind::PacEtat: _refusPac = 0; break;
             case ReadKind::PacZone:
             case ReadKind::PacCompteurs:
             case ReadKind::PacReglages: break;
@@ -1051,8 +1051,8 @@ void Connect::completeRead(bool success, int16_t result) {
         switch (_readKind) {
             case ReadKind::Firmware:
                 error("[CONNECT] Version %s indisponible ou invalide (code=%d)%s.",
-                      BoilerIdentity::name(getConfig().boilerId()), result,
-                      BoilerIdentity::heatPump(getConfig().boilerId()) ? "" : " : puissances divisées par 10");
+                      getConfig().nomAppareil(), result,
+                      getConfig().heatPump() ? "" : " : puissances divisées par 10");
                 break;
             case ReadKind::Information:
                 error(initial ? "[CONNECT] Échec de la récupération initiale des températures."
@@ -1060,7 +1060,7 @@ void Connect::completeRead(bool success, int16_t result) {
                 break;
             case ReadKind::Status:
                 error("[CONNECT] Statut %s A02E indisponible ; état précédent conservé.",
-                      BoilerIdentity::name(getConfig().boilerId()));
+                      getConfig().nomAppareil());
                 break;
             case ReadKind::Consumption:
                 error(initial ? "[CONNECT] Échec de la récupération initiale des consommations."
@@ -1078,6 +1078,15 @@ void Connect::completeRead(bool success, int16_t result) {
                     : "[CONNECT] Récupération impossible");
                 break;
             case ReadKind::PacEtat:
+                // Une PAC répond toujours à 0x7B70 : trois refus (0x83) de suite désignent un autre appareil en 0x84.
+                if (result == RADIOLIB_ERR_ADDRESS_NOT_FOUND && getConfig().heatPump() && ++_refusPac >= 3) {
+                    error("[CONNECT] 0x%02X refuse la lecture de 0x7B70 : pas une PAC, profil chaudière.",
+                          getConfig().boilerId());
+                    getConfig().pacRefusee(true);
+                    getConfig().save();
+                    break;
+                }
+                [[fallthrough]];
             case ReadKind::PacZone:
             case ReadKind::PacCompteurs:
             case ReadKind::PacReglages:
@@ -1087,7 +1096,9 @@ void Connect::completeRead(bool success, int16_t result) {
             case ReadKind::None: return;
         }
     }
-    if (_readKind != _lastRead) {
+    // Plus de lecture PAC une fois l'appareil reconnu comme chaudière.
+    const bool finPac = _readKind >= ReadKind::PacEtat && !getConfig().heatPump();
+    if (_readKind != _lastRead && !finPac) {
         const uint32_t gap = success || _readKind == ReadKind::Firmware ? 100U : 200U;
         _readKind = static_cast<ReadKind>(static_cast<uint8_t>(_readKind) + 1);
         _readAttempts = 0;

@@ -121,6 +121,7 @@ class Connect : public FrisquetDevice {
         RadioSchedule _pacCompletSchedule;
         // Début de la dernière lecture de l'état de la PAC (millis()).
         uint32_t _lastLecturePac = 0;
+        uint8_t _refusPac = 0;  // refus (0x83) de suite de la lecture de 0x7B70
         bool _initialReadPending = true;
         // Pac* : blocs lus par la box Connect sur une pompe à chaleur (0x7B70, 0x7B8C, 0x7BA8), plus 0x7AA8 (zone 1 vue par la PAC : ambiante et
         // consigne reçues, consigne d'eau, demande de chauffe). Décodés par

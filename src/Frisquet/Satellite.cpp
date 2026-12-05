@@ -192,7 +192,7 @@ bool Satellite::recupererInfosChaudiere() {
     int16_t err;
 
     info("[Satellite %d] Récupération des informations %s.", _zone.getNumeroZone(),
-         BoilerIdentity::name(getConfig().boilerId()));
+         getConfig().nomAppareil());
     
     uint8_t retry = 0;
     do {

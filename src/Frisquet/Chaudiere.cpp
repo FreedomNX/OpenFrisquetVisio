@@ -183,7 +183,7 @@ void Chaudiere::appliquerProfil() {
     if (!_device) return;
     if (_profilPac != estPac()) {
         _profilPac = estPac();
-        info("[CHAUDIERE][MQTT] Entités adaptées à la %s.", BoilerIdentity::name(_cfg.boilerId()));
+        info("[CHAUDIERE][MQTT] Entités adaptées à la %s.", _cfg.nomAppareil());
         nommer();
         _mqtt.registerEntity(*_device, _mqttEntities.etatChaudiere, true);
         _mqtt.registerEntity(*_device, _mqttEntities.anomalieChaudiere, true);

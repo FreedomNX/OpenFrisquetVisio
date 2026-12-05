@@ -20,6 +20,7 @@ struct Config {
     bool passive = false;
     bool useConnectPassive() { return passive; }
     uint8_t boilerId() const { return 0x80; }
+    bool heatPump() const { return false; }
     uint16_t pacPollInterval() const { return 150; }
 };
 struct Radio {

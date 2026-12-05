@@ -220,8 +220,8 @@
       pastille("#pacCompresseur",mesures.pacCompresseur,"Compresseur en marche","Compresseur à l’arrêt","Compresseur · en attente");
       pastille("#pacCirculateur",mesures.pacCirculateur,"Circulateur en marche","Circulateur à l’arrêt","Circulateur · en attente");
       pastille("#pacEcsEnCours",mesures.pacEcsEnCours,"Production ECS en cours","Pas de production ECS","Production ECS · en attente");
-      const sonde=probe.enabled&&probe.temperature!=null;
-      setText("#pacOutdoorTemp",value(sonde?probe.temperature:boiler.outdoorTemperature,"°C"));setText("#pacOutdoorSource",sonde?"Sonde extérieure":"PAC");
+      const meteo=probe.enabled&&probe.openMeteo===true,sonde=probe.enabled&&(meteo||probe.temperature!=null);
+      setText("#pacOutdoorTemp",value(sonde?probe.temperature:boiler.outdoorTemperature,"°C"));setText("#pacOutdoorSource",meteo?"Open-Meteo":sonde?"Sonde extérieure":"PAC");
       setText("#pacTemperatureExterieureMoyenne",value(mesures.pacTemperatureExterieureMoyenne,"°C"));
       setText("#pacTemperatureTampon",value(mesures.pacTemperatureTampon,"°C"));setText("#pacConsigneTampon","Consigne : "+value(mesures.pacConsigneTampon,"°C"));
       // Un seul ballon ECS par PAC : sa température est la température ECS commune.

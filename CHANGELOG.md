@@ -2,8 +2,83 @@
 
 ## À venir
 
+### Ajouts
+
+- Sur pompe à chaleur : commande du circulateur en %, et en diagnostic la pente
+  du circuit 1, l'heure de l'autocontrôle quotidien et l'anti courts cycles de
+  l'appoint, lus dans la copie des réglages (`0x7BA8`).
+- Pompe à chaleur Frisquet (identifiant radio `0x84`, relevé sur une TEAMAO 4
+  SWELL) : état du compresseur et du circulateur, températures et consignes du
+  tampon et du ballon ECS, débit, fréquence, courant, demande de chauffe de la
+  zone 1, énergies produites et consommées du jour, départs mini et maxi, publiés
+  dans Home Assistant avec un Connect. En Connect passif, ces valeurs viennent des
+  lectures de la box ; en Connect actif, le module lit lui-même les blocs `0x7B70`,
+  `0x7AA8`, `0x7B8C` et `0x7BA8`. Le mode ECS utilise les codes de la PAC (`B9` Max,
+  `99` Eco, `91` Eco+, `81` Stop) et les consommations chaudière ne sont plus lues.
+  Si l'identifiant redevient `0x80`, les entités de la PAC sont retirées, même
+  après un redémarrage. En Connect actif, un appareil `0x84` qui refuse trois fois
+  de suite la lecture de `0x7B70` n'est pas traité comme une PAC (profil
+  chaudière, conservé jusqu'à un changement d'identifiant).
+- Sur pompe à chaleur, les entités propres au gaz (température CDC et fumées,
+  puissances instantanées, consommations de la veille et de l'année) ne sont plus
+  déclarées et Home Assistant les supprime, y compris quand l'identifiant `0x84`
+  n'est connu qu'après le démarrage. L'état et l'anomalie s'appellent « État PAC »
+  et « Anomalie PAC » (mêmes entités, historique conservé), le mode ECS ne propose
+  que Max, Eco, Eco+ et Stop. Du bloc d'informations, seuls les zones (une valeur
+  sans sonde reste inconnue au lieu de 127 °C), la température extérieure et celle
+  du ballon ECS sont gardés ; la température de départ de la PAC (sortie du
+  condenseur) remplace celle du corps de chauffe.
+  Aucune consommation n'est collectée ni historisée, et les satellites virtuels ne
+  lisent plus de température CDC.
+- Sur PAC, l'état publié distingue « Production ECS », « Chauffage » (compresseur
+  en marche), « En attente » et « Chauffage arrêté » (état `0x20` : la PAC coupe
+  elle-même le chauffage par temps doux).
+- Sur PAC, le mode ECS vient du mode que la PAC applique (`0x7B73`) : en Connect
+  passif sans attendre une écriture de la box, en Connect actif y compris après un
+  changement sur la façade de la PAC, sauf dans les 10 minutes qui suivent un envoi
+  du module.
+- Sur PAC, plus de valeurs en double : le ballon (`0x7B79`, un seul par PAC) donne la
+  température ECS, y compris en Connect passif ; la consigne d'eau de la zone 1 est
+  sa consigne de départ. Le tampon et sa consigne restent des valeurs de la PAC,
+  communes à toutes les zones : le départ et la consigne de départ de chaque zone
+  viennent du bloc d'informations, comme sur chaudière. La température de départ
+  de la PAC vient de `0x7B78`.
+- Sur PAC, la température extérieure vient de la PAC (`0x7BA7`), aussi en Connect
+  passif.
+- Sur PAC, température de retour du condenseur (`0x7B7D`) et puissance thermique
+  calculée (débit × écart départ-retour). Le tableau de bord n'affiche plus de COP
+  tiré des compteurs du jour : l'électricité comptée par la PAC sous-estime la
+  consommation réelle.
+- Sur PAC, durées du jour : marche du compresseur (`0x7BB7`, par dizaines de minutes) et
+  production ECS (`0x7BB9`).
+- Sur PAC en Connect actif, l'état et la zone 1 sont lus à un intervalle réglable
+  dans les paramètres (150 s par défaut, de 60 à 600 s), hors des créneaux des
+  satellites.
+- Sur PAC, le portail parle de « PAC » et remplace les tuiles gaz (corps de chauffe,
+  fumées, puissances, consommations) par l'état du compresseur, du circulateur et de
+  l'ECS, les températures et consignes, le fonctionnement et les énergies du jour
+  avec le COP du jour ; l'écran affiche une page PAC (tampon, ballon ECS,
+  compresseur). Rien ne change sur chaudière.
+- Sur PAC, le portail ne montre en commun que ce qui vaut pour toute la PAC ; chaque
+  zone activée (1, 2 ou 3) garde dans sa carte son départ et sa consigne de départ,
+  et la carte de la zone 1 reçoit en plus la demande de chauffe et les départs mini
+  et maxi lus dans la PAC, quand ils sont connus.
+
 ### Corrections
 
+- Pompe à chaleur : « Production ECS » ne s'affiche plus pendant le chauffage. Elle
+  vient maintenant de la sortie eau chaude de la PAC (`0x7B71`, bit `0x04`) ou de
+  la consigne de départ au-dessus du départ maxi ; le bit 3 de `0x7B70`, levé
+  15 à 20 minutes en chauffage ballon arrêté, n'est pas l'eau chaude.
+
+- Sur pompe à chaleur, « Température tampon » lit la sonde que la PAC appelle
+  ainsi (`0x7B78`) ; `0x7B75` est le départ vers les radiateurs, déjà publié par
+  la zone 1. L'entité « Température départ PAC », qui doublait le tampon, est
+  retirée de Home Assistant. La pression n'est plus publiée sur PAC : `0x7BAE` ne
+  la contient pas, et la PAC ne l'expose pas en radio.
+- Sur pompe à chaleur, la production ECS est aussi reconnue quand le chauffage est
+  arrêté : la PAC laisse alors le bit 3 de `0x7B70` à 0 ; la consigne de départ
+  (`0x7B7B`) au-dessus du départ maxi la signale.
 - Les entités Home Assistant deviennent indisponibles lorsque la passerelle perd
   sa connexion MQTT, puis redeviennent disponibles à sa reconnexion
   ([#88](https://github.com/FreedomNX/OpenFrisquetVisio/pull/88)).

@@ -21,8 +21,16 @@ uint32_t now() {
 struct Config {
     bool enabled = true, passive = false;
     byte boiler = 0x80;
+    uint16_t pacPoll = 150;
     byte boilerId() const { return boiler; }
+    uint16_t pacPollInterval() const { return pacPoll; }
     uint16_t boilerMemoryOffset() const { return BoilerIdentity::memoryOffset(boiler); }
+    bool refusee = false;
+    unsigned saves = 0;
+    bool heatPump() const { return BoilerIdentity::heatPump(boiler) && !refusee; }
+    const char* nomAppareil() const { return heatPump() ? "PAC" : "chaudière"; }
+    void pacRefusee(bool value) { refusee = value; }
+    void save() { ++saves; }
     bool useConnect() { return enabled; }
     bool useConnectPassive() { return passive; }
     bool useZone1() { return true; }
@@ -86,6 +94,18 @@ struct Chaudiere {
     void setPuissanceInstantaneeChauffage(float v) { powerHeat = v; }
     void setModeFonctionnement(uint16_t v) { state = v; }
     void setPression(float v) { pressure = v; }
+    void publishPression() {}
+    void publishEtat() {}
+    void publishMqtt() {}
+    void appliquerProfil() {}
+    struct Pac {
+        unsigned blocs = 0;
+        uint16_t adresse = 0, mots = 0;
+        const byte* donnees = nullptr;
+        void appliquer(uint16_t a, const byte* d, uint16_t n) { ++blocs; adresse = a; donnees = d; mots = n; }
+        bool mot(uint16_t, uint16_t&) const { return false; }
+    } pacModel;
+    Pac& pac() { return pacModel; }
     uint32_t jourConsommation = 0;
     void setConsommationVeille(int h, int e, uint32_t jour) {
         heat = h;

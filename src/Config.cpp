@@ -90,6 +90,9 @@ void Config::load() {
   _useZone1 = _preferences.getBool("useZone1", true);
   _useZone2 = _preferences.getBool("useZone2", false);
   _useZone3 = _preferences.getBool("useZone3", false);
+  pacPollInterval(_preferences.getUShort("pacPoll", 150));
+  _pacVue = _preferences.getBool("pacVue", false);
+  _pacRefusee = _preferences.getBool("pacRefusee", false);
 
   _preferences.end();
   delay(100);
@@ -172,6 +175,9 @@ void Config::save() {
   _preferences.putBool("useZone1", _useZone1);
   _preferences.putBool("useZone2", _useZone2);
   _preferences.putBool("useZone3", _useZone3);
+  _preferences.putUShort("pacPoll", _pacPollInterval);
+  _preferences.putBool("pacVue", _pacVue);
+  _preferences.putBool("pacRefusee", _pacRefusee);
 
   _preferences.end();
 }

@@ -187,6 +187,22 @@ int main() {
     assert(!screenReboot.displayEnabled() && screenReboot.displayBrightness() == 22 && screenReboot.displayTimeout() == 0);
     assert(screenReboot.displayFlip() && screenReboot.displayAutoCycle());
     screenReboot.displayTimeout(3601); assert(screenReboot.displayTimeout() == 60);
+    // Intervalle de lecture de la PAC : 150 s sans clé enregistrée, de 60 à 600 s, et drapeau « PAC vue ».
+    assert(screenReboot.pacPollInterval() == 150 && !screenReboot.pacVue());
+    screenReboot.pacPollInterval(600); screenReboot.pacVue(true); screenReboot.save();
+    assert(Preferences::nvs.at("sysconfig").count("pacPoll") && Preferences::nvs.at("sysconfig").count("pacVue"));
+    Config pacReboot; pacReboot.load(); assert(pacReboot.pacPollInterval() == 600 && pacReboot.pacVue());
+    // 0x84 qui a refusé la lecture de 0x7B70 : profil chaudière conservé après redémarrage.
+    assert(!pacReboot.pacRefusee()); pacReboot.pacRefusee(true); pacReboot.save();
+    Config refusReboot; refusReboot.load(); assert(refusReboot.pacRefusee());
+    pacReboot.pacPollInterval(59); assert(pacReboot.pacPollInterval() == 150);
+    pacReboot.pacPollInterval(60); assert(pacReboot.pacPollInterval() == 60);
+    pacReboot.pacPollInterval(601); assert(pacReboot.pacPollInterval() == 150);
+    for (uint16_t stored : {0, 59, 601, 65535}) {
+        Preferences::nvs["sysconfig"]["pacPoll"] = Preferences::Bytes(
+            reinterpret_cast<uint8_t*>(&stored), reinterpret_cast<uint8_t*>(&stored) + sizeof(stored));
+        Config invalidPoll; invalidPoll.load(); assert(invalidPoll.pacPollInterval() == 150);
+    }
     puts("OK: current pairing preserved across reboot/settings saves, legacy migration, fresh NVS");
 }
 '''

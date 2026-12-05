@@ -110,30 +110,47 @@ indiquer **Fonctionnement** sans distinguer chauffage et ECS.
 Avec un Connect actif, le thermostat affiche la dernière consigne confirmée. Le capteur **Suivi de commande Z1** indique si la modification est en attente et le bouton **Réessayer la commande Z1** permet de la relancer. Ces deux entités MQTT peuvent être affichées sur une carte Entités standard.
 Les mêmes entités existent pour Z2 et Z3 lorsqu'elles sont pilotées par le Connect actif.
 
-### Écran et bouton du Heltec V3
+### Écran et bouton du Heltec V3, V4 et V4.3
 
-Le firmware Heltec V3 détecte automatiquement l’OLED 128 × 64 à l’adresse I²C
-0x3C. Les cartes sans écran continuent de fonctionner normalement. Cette fonction
-est réservée au V3 ; elle n’active pas l’écran des autres modèles.
+Le firmware Heltec V3, V4 et V4.3 détecte automatiquement l’OLED 128 × 64 à
+l’adresse I²C 0x3C (SDA 17, SCL 18, RST 21, alimenté par Vext). Les cartes sans
+écran continuent de fonctionner normalement. Sur V4 et V4.3, la bibliothèque
+Heltec ne gère pas l’écran : le firmware l’alimente et le pilote lui-même.
 
-Les pages présentent l’heure et l’état général, chaque zone activée (ambiance,
-consigne, mode et Boost), les mesures chaudière, puis l’adresse IP du portail,
-le Wi-Fi, MQTT et l’âge de la dernière trame radio valide. Une valeur inconnue
-est affichée `--`. L’indication « Radio ancienne » apparaît après 15 minutes
-sans trame valide ; elle concerne la réception globale, pas l’âge individuel
-de chaque mesure. L’écran n’ajoute aucune requête radio.
+Chaque page porte son titre et l’heure en haut, sa valeur principale en grand
+(lisible de loin) et sa position en bas. Pages proposées : accueil (état,
+extérieure, Wi-Fi et MQTT), chaque zone (ambiance en grand, mode, consigne,
+Boost), extérieure, eau chaude, résumé chaudière, réseau et radio
+(adresse du portail, Wi-Fi, MQTT, âge de la dernière trame, version). Une zone
+non utilisée est sautée. Une valeur inconnue est affichée `--`.
+L’indication « Radio : rien depuis 15 min » apparaît après 15 minutes sans trame
+valide ; elle concerne la réception globale, pas l’âge individuel de chaque
+mesure. L’écran n’ajoute aucune requête radio.
 
 - **PRG, écran éteint** : réveiller la dernière page, sans changer de page.
 - **PRG, appui court** : page suivante (après le délai de double appui).
-- **PRG, double appui** : retour à l’accueil.
-- **PRG, appui long de 2 secondes** : activer/arrêter le défilement toutes les
-  8 secondes. Ce choix temporaire ne provoque pas d’écriture en mémoire.
+- **PRG, double appui** : retour à la première page.
+- **PRG, appui long de 2 secondes** : activer/arrêter le défilement. Ce choix
+  temporaire ne provoque pas d’écriture en mémoire.
 - **RST** : redémarrage matériel ; ce bouton ne sert pas à naviguer.
 
-Dans **Paramètres → Système → Écran Heltec V3**, régler l’activation, la
-luminosité, la rotation à 180°, le défilement au démarrage et l’extinction après
-inactivité (60 secondes par défaut ; 0 pour toujours allumé). Enregistrer et
-redémarrer pour appliquer les réglages. L’extinction met seulement l’OLED en
+Dans **Paramètres → Système → Écran Heltec**, régler l’activation, la
+luminosité, la rotation à 180°, le défilement au démarrage et la durée d’une
+page (8 secondes par défaut), l’extinction après inactivité (60 secondes par
+défaut ; 0 pour toujours allumé), et les pages affichées : cocher, ranger avec
+les flèches. Le bouton **Appliquer à l’écran** les applique tout de suite,
+sans redémarrer la carte (radio et zones restent disponibles), et l’**aperçu**
+montre chaque page cochée telle que l’écran la dessine ; « Enregistrer et
+redémarrer » reste nécessaire pour activer ou désactiver l’écran.
+
+Côté API (session du portail) : `POST /api/screen` reçoit `displayPages` (identifiants
+séparés par des virgules : `accueil`, `zone1` à `zone3`, `exterieure`, `ecs`,
+`production`, `reseau`), `displayCycle` (3 à 120 s), `displayAutoCycle`,
+`displayBrightness`, `displayTimeout` et `displayFlip`, et les applique sans
+redémarrer. `GET /api/screen/preview?page=<id>` renvoie l'image de la page
+(`{"ok":true,"image":"…"}`, 1024 octets en hexadécimal dans l'ordre du SSD1306 :
+8 bandes de 128 colonnes, un octet = 8 pixels verticaux, bit 0 en haut).
+L’extinction met seulement l’OLED en
 veille : Wi-Fi, MQTT et radio restent actifs. Aucun bouton ne modifie la chauffe.
 
 L’image est rafraîchie au plus une fois par seconde, par transferts courts

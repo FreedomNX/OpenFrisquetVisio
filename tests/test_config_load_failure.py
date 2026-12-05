@@ -99,7 +99,7 @@ unsigned Preferences::failingOpens = 0;
 unsigned Preferences::writes = 0;
 '''
 for header in ('src/Frisquet/NetworkID.h', 'src/RadioSettings.h',
-               'src/Frisquet/BoilerIdentity.h', 'src/Config.h', 'src/Config.cpp'):
+               'src/Frisquet/BoilerIdentity.h', 'src/ScreenPages.h', 'src/Config.h', 'src/Config.cpp'):
     code += without_includes(ROOT / header) + '\n'
 code += r'''
 int main() {

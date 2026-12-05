@@ -6,6 +6,7 @@
 #include "Frisquet/NetworkID.h"
 #include "RadioSettings.h"
 #include "Frisquet/BoilerIdentity.h"
+#include "ScreenPages.h"
 
 class Config {
     private:
@@ -25,6 +26,8 @@ class Config {
         uint16_t _displayTimeout = 60;
         bool _displayFlip = false;
         bool _displayAutoCycle = false;
+        String _displayPages = ScreenPages::DEFAUT;
+        uint8_t _displayCycle = 8;
 
         bool _useConnect = false;
         bool _developerMode = false;
@@ -61,6 +64,12 @@ class Config {
         void displayFlip(bool value) { _displayFlip = value; }
         bool displayAutoCycle() const { return _displayAutoCycle; }
         void displayAutoCycle(bool value) { _displayAutoCycle = value; }
+        // Pages de l'écran, dans l'ordre (voir ScreenPages.h).
+        const String& displayPages() const { return _displayPages; }
+        void displayPages(const String& value) { _displayPages = ScreenPages::nettoyer(value); }
+        // Durée d'une page quand l'écran défile, en secondes (3 à 120).
+        uint8_t displayCycle() const { return _displayCycle; }
+        void displayCycle(uint8_t value) { _displayCycle = value >= 3 && value <= 120 ? value : 8; }
 
         bool developerMode() const { return _developerMode; }
         void developerMode(bool enabled) { _developerMode = enabled; }

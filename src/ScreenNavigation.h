@@ -52,13 +52,14 @@ public:
     bool shouldSleep(uint32_t now, uint16_t seconds) const {
         return _awake && !_pressed && !_click && seconds && now - _activity >= uint32_t(seconds) * 1000;
     }
-    bool cycleDue(uint32_t now) const {
-        return _awake && _cycle && !_pressed && !_click && now - _pageSince >= 8000;
+    bool cycleDue(uint32_t now, uint8_t seconds = 8) const {
+        return _awake && _cycle && !_pressed && !_click && now - _pageSince >= uint32_t(seconds) * 1000;
     }
     void pageChanged(uint32_t now) { _pageSince = now; }
     void sleep() { _awake = false; _click = false; }
     bool awake() const { return _awake; }
     bool cycling() const { return _cycle; }
+    void cycling(bool cycle) { _cycle = cycle; }
 private:
     bool _raw = false, _pressed = false, _long = false, _click = false;
     bool _ignoreRelease = false, _wakePress = false, _doublePress = false, _awake = true, _cycle = false;

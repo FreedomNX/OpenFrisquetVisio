@@ -30,7 +30,7 @@ private:
   OTA _ota;
 
   FrisquetManager _frisquetManager;
-#if defined(OFV_SCREEN_V3)
+#if defined(OFV_SCREEN)
   LocalScreen _screen;
 #endif
 

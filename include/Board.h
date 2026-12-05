@@ -18,8 +18,10 @@
 #else
 #include <heltec.h>
 #define BOARD_HELTEC
-#if defined(WIFI_LoRa_32_V3)
-#define OFV_SCREEN_V3
+// OLED SSD1306 128 x 64 en I2C (SDA 17, SCL 18, RST 21, alimenté par Vext 36) sur V3, V4 et V4.3.
+// La bibliothèque Heltec 1.1.2 ne le gère que sur V3 : LocalScreen pilote l'écran lui-même.
+#if defined(WIFI_LoRa_32_V3) || defined(ARDUINO_HELTEC_WIFI_LORA_32_V4)
+#define OFV_SCREEN
 #endif
 #define RADIO_NSS GPIO_NUM_8
 #define RADIO_RST GPIO_NUM_12

@@ -22,6 +22,7 @@ signatures = (
     "static bool isValidWifiPassword(",
     "static bool isValidMqttBaseTopic(",
     "static bool parseBoolArg(",
+    "template <typename Server, typename Settings>",
     "bool Portal::requireRadioAvailable(",
     "bool Portal::requireDeveloperMode(",
     "void Portal::handlePostConfig(",
@@ -43,7 +44,7 @@ with tempfile.TemporaryDirectory(prefix="ofv-cooperative-portal-") as directory:
         [
             "c++",
             "-std=c++17",
-            "-DOFV_SCREEN_V3",
+            "-DOFV_SCREEN",
             "-Wall",
             "-Wextra",
             "-Werror",

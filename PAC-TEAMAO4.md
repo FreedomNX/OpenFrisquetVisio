@@ -26,10 +26,10 @@ sonde posée sur le départ chauffage. 523 mots lus, 139 ont bougé au moins une
 
 | Statut | Lignes du tableau |
 |---|---|
-| ✅ sûr | 26 |
+| ✅ sûr | 27 |
 | ✅ sûr en partie (un octet ou des bits), le reste probable ou non décodé | 7 |
-| 🟢 probable | 66 |
-| ⬜ non décodé | 25 |
+| 🟢 probable | 67 |
+| ⬜ non décodé | 28 |
 
 **Encore inconnus parmi les mots qui bougent** : `7AB2`/`7ACE`, octet bas de `7AB3`, bit 3 de `7B70`, octet bas de
 `7B80`, `7B81`, `7B82` octet haut, `7B83` octet bas, `7B8B`, `7BA8` octet haut, `7BB3`. Relevés à 60 s du Connect
@@ -37,19 +37,21 @@ actif depuis le 03/12 au soir.
 **Pas encore localisés** : influence d'ambiance (absente en « extérieure seule »),
 dégivrage en cours, appoint en cours, propreté du filtre, température de consigne ECS.
 
-## 0x7533 – 0x7543 : identité
+## 0x7531 – 0x7544 : identité
 
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
-| `7533`–`7540` | vide (`7533` lisible le 04/12 : la zone commence avant `7534`) | | `0000` | ⬜ non décodé | |
+| `7531`–`7540` | vide | | `0000` | ⬜ non décodé | |
 | `7541`–`7542` | version du firmware de la PAC | BCD | `3605 0111` = 36.05.0111 | 🟢 probable | version (lecture initiale) |
-| `7543` | ? | | `0015` | ⬜ non décodé | |
+| `7543`–`7544` | ? | | `0015 0018` | ⬜ non décodé | |
 
-## 0x791C – 0x7963 : associations et réglages
+## 0x7919 – 0x7965 : associations et réglages
 
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
-| `791C`–`791E` | appareils associés : (`CE`, `08`) satellite Z1, (`F2`, `7E`) box Connect | octets | `CE00 CE08 F27E` | ✅ sûr | |
+| `7919` | vide | | `0000` | ⬜ non décodé | |
+| `791A`–`791B` | identifiant réseau radio (NetworkID), comme `9C58`–`9C59` | octets | — | ✅ sûr | |
+| `791C`–`791E` | appareils associés : (`CE`, `08`) satellite Z1, (`F7`, `7E`) Connect (`F2` avec la box, `F7` depuis l'association du module le 03/12) | octets | `CE00 CE08 F77E` | ✅ sûr | |
 | `791F`–`792C` | emplacements d'association libres | | `FFFF` | 🟢 probable | |
 | `7931` | ? | | `3602` | ⬜ non décodé | |
 | `793A`–`793B` | date et heure (une date à venir, minuit) : rôle inconnu | horloge | | 🟢 probable | |
@@ -65,6 +67,7 @@ dégivrage en cours, appoint en cours, propreté du filtre, température de cons
 | `7956`–`7957` | ? | | `5CC7 1200` | ⬜ non décodé | |
 | `7958`–`795E` | numéro de série | ASCII | — | 🟢 probable | |
 | `7960`–`7963` | ? | | `6464 6464 01E7 3404` | ⬜ non décodé | |
+| `7964`–`7965` | vide | | `0000` | ⬜ non décodé | |
 
 ## 0x7AA8 – 0x7B17 : vue « chaudière » de la PAC (disposition chaudière 0x79E0 + 0xC8)
 
@@ -180,12 +183,13 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7BF0`–`7BF4` | ? | | `3404 FF01 6502 0000 0116` | ⬜ non décodé | |
 | `7BF5` | compteur (`36` → `37` lors de la calibration du 01/12 11:01 ?) | entier | `0037` | 🟢 probable | |
 
-## 0x9C40 – 0x9C57, 0xA029 – 0xA09B, 0xA0F0 – 0xA103, 0xA154 – 0xA16A
+## 0x9C40 – 0x9C5A, 0xA029 – 0xA09B, 0xA0F0 – 0xA104 ; mémoire du satellite 0xA154 – 0xA16A
 
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
 | `9C54`–`9C57` | date et heure, état et jour (copie de `A02B`–`A02E`) | BCD | | ✅ sûr | |
 | `9C58`–`9C59` | identifiant réseau radio (NetworkID) de l'installation | octets | — | ✅ sûr | |
+| `9C5A` | identifiant radio de l'appareil (`84` = la PAC) | b | `0084` | 🟢 probable | |
 | `A029` | température extérieure | t10 | | ✅ sûr | extérieure |
 | `A02B`–`A02D` | date et heure | BCD | `26 12 01 22 07 48` | ✅ sûr | |
 | `A02E` | **état** : `28` chauffage actif, `20` chauffage arrêté par la PAC (au-dessus d'environ 8,8 °C dehors, reprise sous 7 °C), `24` hors gel contact sec ; octet bas = jour | h / b | `2802` | 🟢 probable | état et anomalie PAC |
@@ -201,7 +205,8 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `A095`, `A097`, `A099`, `A09B` | 1760, 16, 1980, 19 | entier | | ⬜ non décodé | |
 | `A0FC` | **mode ECS** écrit par la box : `B9` Max, `99` Eco, `91` Eco+, `81` Stop (écrit ~10 s après l'API) | b | `0081` | ✅ sûr | mode ECS |
 | `A0FD`–`A103` | numéro de série | ASCII | — | 🟢 probable | |
-| `A154`–`A16A` | mémoire du satellite Z1 (`A16B` refusé en lecture le 04/12) : réglages Confort / Réduit / Hors gel ((v+50)/10 °C), sélecteur, options, programme 7 × 6 octets | octets | `5A7D 5A06 0100 …` | ✅ sûr | zone 1 |
+| `A104` | vide | | `FFFF` | ⬜ non décodé | |
+| `A154`–`A16A` | mémoire **du satellite** Z1, pas de la PAC (lue à travers la PAC par une trame `17`, voir Comportements observés ; une lecture `03` adressée à la PAC est refusée) : réglages Confort / Réduit / Hors gel ((v+50)/10 °C), sélecteur, options, programme 7 × 6 octets | octets | `5A7D 5A06 0100 …` | ✅ sûr | zone 1 |
 
 ## Couverture
 
@@ -213,9 +218,10 @@ circuit 1, qui ne se changent que sur l'écran de la PAC) ; les autres adresses 
 
 Balayages : le 02/12, une adresse sur 8 (lecture d'un mot) de `0x7000` à `0x7FFF` et de `0x9800` à `0xA3FF` ; le
 03/12, le reste de la mémoire (`0x0000`–`0x6FFF`, `0x8000`–`0x97FF`, `0xA400`–`0xFFFF`) par blocs de 28 mots
-jointifs, 2 088 lectures, toutes refusées. D'après la règle ci-dessus, une zone de moins de 8 mots dans les deux
-premières plages, ou de moins de 28 mots ailleurs, a pu échapper à ces balayages ; un balayage mot par mot de
-`0x7000`–`0x7FFF` et `0x9800`–`0xA3FF` le complète.
+jointifs, 2 088 lectures, toutes refusées. Le 04/12, un balayage mot par mot de `0x7000`–`0x7FFF` et
+`0x9800`–`0xA3FF` (7 168 lectures, les 75 adresses restées sans réponse relues le 05/12, toutes refusées) donne les
+seules zones lisibles de la PAC : `7531`–`7544`, `7919`–`7965`, `7AA8`–`7B17`, `7B70`–`7BFB`, `9C40`–`9C5A`,
+`A029`–`A09B` et `A0F0`–`A104`. Aucune autre zone, même d'un seul mot.
 
 Non trouvés dans la mémoire lisible : pression du circuit (affichée par la PAC, `7BAE` vaut toujours 130),
 historique des anomalies et des pressions, consommations mensuelles, réglages ECS Boost, antilégionelle, eco

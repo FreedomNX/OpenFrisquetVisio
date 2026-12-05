@@ -724,20 +724,47 @@ void verifierPartageRadio() {
     avancer(banc, 119999);
     assert(emissions.empty());
     avancer(banc, 120000);
+    assert(emissions.size() == 1 && emissions.back()[4] == ID_ZONE_1);
+    avancer(banc, 120300);
+    assert(emissions.size() == 1);
     avancer(banc, 121000);
+    assert(emissions.size() == 2 && emissions.back()[4] == ID_ZONE_2);
     avancer(banc, 122000);
     assert(emissions.size() == 3 && emissions.back()[4] == ID_ZONE_1);
     avancer(banc, 144299);
     assert(emissions.size() == 3);
     avancer(banc, 144300);
-    assert(emissions.size() == 4 && emissions.back()[4] == ID_ZONE_2);
+    assert(emissions.size() == 3);
     banc.radio.suspend(FrisquetRadio::Pause::HttpOta, true);
     avancer(banc, 145300);
     banc.radio.suspend(FrisquetRadio::Pause::HttpOta, false);
     avancer(banc, 146300);
-    assert(emissions.size() == 4);
+    assert(emissions.size() == 3);
     banc.z1.setTemperatureReduit(18);
     assert(banc.z1.demande().reduit == 18);
+}
+
+void verifierRattrapageZonesSecondaires() {
+    Banc banc;
+    preparerConnect(banc);
+    banc.config.useZone2(true);
+    initialiser(banc.z2, Zone::CONNECT);
+    banc.z2.setMode(Zone::HORS_GEL);
+    banc.z2.setTemperatureHorsGel(8);
+    banc.z2.setProgrammation(programmeReduit(), true);
+    observer(banc, statut(ID_ZONE_2));
+    assert(banc.z2.appliquerPreset("Confort"));
+
+    // Le statut Z2 est 24,3 s après Z1 : sa première fenêtre radio globale
+    // arrive 95,7 s après ce statut, puis les essais restent espacés d'une seconde.
+    for(uint32_t delta : {95700U, 96700U, 97700U}) avancer(banc, delta);
+    assert(emissions.size() == 3);
+    assert(std::all_of(emissions.begin(), emissions.end(),
+                       [](const Trame& trame) { return trame[4] == ID_ZONE_2; }));
+
+    // Sans accusé, la fenêtre suivante attend le créneau radio correspondant.
+    for(uint32_t delta : {239699U, 239700U, 240700U, 241700U}) avancer(banc, delta);
+    assert(emissions.size() == 6);
 }
 
 void verifierCinqFenetres() {
@@ -792,7 +819,8 @@ void verifierFenetresSimultanees() {
     initialiser(banc.z2, Zone::CONNECT);
     banc.z2.setMode(Zone::CONFORT);
     banc.z2.setProgrammation(programmeReduit(), true);
-    banc.connect.observerSatellite(statut(ID_ZONE_2).data(), 23, banc.origine);
+    tempsMs = banc.origine + 24300;
+    banc.connect.observerSatellite(statut(ID_ZONE_2).data(), 23, tempsMs);
     assert(banc.z1.appliquerConsigne(21) && banc.z2.appliquerConsigne(22));
     for(uint32_t delta : {0U, 200U, 1000U, 1100U, 2000U, 2300U})
         avancer(banc, 120000 + delta);
@@ -858,9 +886,9 @@ void verifierSynchronisation() {
     repere[7] = repere[11] + 4;
     repere[9] = 1;
     observer(banc, repere);
-    avancer(banc, 730500); // Premier départ manqué, aucun rattrapage.
+    avancer(banc, 683000); // Premier départ global manqué, aucun rattrapage.
     assert(emissions.empty());
-    avancer(banc, 731000);
+    avancer(banc, 825400);
     assert(emissions.size() == 1 && emissions.back()[4] == ID_ZONE_3);
 }
 
@@ -1054,6 +1082,7 @@ int main(int argc, char** argv) {
     verifierAccuses();
     verifierModeInconnuAccuse();
     verifierPartageRadio();
+    verifierRattrapageZonesSecondaires();
     verifierCinqFenetres();
     verifierAccuseIntermediaire();
     verifierStatutManquantAuChangementDeCycle();

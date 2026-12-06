@@ -145,10 +145,21 @@ void LocalScreen::render(uint32_t now) {
         line(34, "Consigne " + number(zone.getTemperatureConsigne()));
         line(49, zone.boostActif() ? "Boost actif" : stale ? "Radio ancienne >15min" : "PRG : page suivante");
     } else if (_page == 4) {
-        line(0, stale ? "Chaudiere - RX ancien" : "Chaudiere");
-        line(12, "ECS " + number(boiler.getTemperatureECS()));
-        line(25, "Chauffage " + number(boiler.getPuissanceInstantaneeChauffage(), " kW"));
-        line(38, "Puiss. ECS " + number(boiler.getPuissanceInstantaneeECS(), " kW"));
+        if (boiler.estPac()) {
+            // 0x7B70 : bit 0 de l'octet haut = compresseur ; 0x7B78 : tampon en dixièmes (0x04F6 = pas de sonde).
+            uint16_t etat = 0, tampon = 0x04F6;
+            const bool etatConnu = boiler.pac().mot(0x7B70, etat);
+            boiler.pac().mot(0x7B78, tampon);
+            line(0, stale ? "PAC - RX ancien" : "PAC");
+            line(12, "Tampon " + number(tampon == 0x04F6 ? NAN : static_cast<int16_t>(tampon) / 10.0f));
+            line(25, "Ballon ECS " + number(boiler.getTemperatureECS()));
+            line(38, String("Compresseur ") + (!etatConnu ? "--" : (etat >> 8) & 0x01 ? "ON" : "OFF"));
+        } else {
+            line(0, stale ? "Chaudiere - RX ancien" : "Chaudiere");
+            line(12, "ECS " + number(boiler.getTemperatureECS()));
+            line(25, "Chauffage " + number(boiler.getPuissanceInstantaneeChauffage(), " kW"));
+            line(38, "Puiss. ECS " + number(boiler.getPuissanceInstantaneeECS(), " kW"));
+        }
         line(51, !boiler.etatChaudiereConnu() ? "Anomalie : --"
             : boiler.getEtatChaudiere().anomalie ? "Anomalie detectee" : "Anomalie : aucune");
     } else {

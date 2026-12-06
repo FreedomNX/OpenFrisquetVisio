@@ -176,6 +176,8 @@ void Chaudiere::publishMqtt() {
     }
     if (!isnan(getTemperatureFumees())) {
         _mqtt.publishState(_mqttEntities.tempFumees, getTemperatureFumees());
+    } else {
+        _mqtt.publishState(_mqttEntities.tempFumees, "None");
     }
     if (!_cfg.useSondeExterieure() && !isnan(getTemperatureExterieure())) {
         _mqtt.publishState(_mqttEntities.tempExterieure, getTemperatureExterieure());

@@ -4,6 +4,9 @@
 
 ### Corrections
 
+- Lorsque la chaudière renvoie zéro pour les fumées, Home Assistant et le portail
+  indiquent que la température des fumées n’est pas renseignée
+  ([#94](https://github.com/FreedomNX/OpenFrisquetVisio/issues/94)).
 - Les entités Home Assistant deviennent indisponibles lorsque la passerelle perd
   sa connexion MQTT, puis redeviennent disponibles à sa reconnexion
   ([#88](https://github.com/FreedomNX/OpenFrisquetVisio/pull/88)).

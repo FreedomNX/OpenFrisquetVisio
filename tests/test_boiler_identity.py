@@ -18,7 +18,8 @@ def extract(path, signature):
 radio_types = '\n'.join(extract('src/Frisquet/FrisquetRadio.h', signature) + ';' for signature in (
     'enum MessageType', 'struct RadioTrameHeader', 'struct RadioTrameAsk'))
 config_methods = '\n'.join(extract('src/Config.h', signature) for signature in (
-    'uint8_t boilerId()', 'bool boilerIdKnown()', 'uint16_t boilerMemoryOffset()', 'bool boilerId(uint8_t id)'))
+    'uint8_t boilerId()', 'bool boilerIdKnown()', 'uint16_t boilerMemoryOffset()', 'bool boilerId(uint8_t id)',
+    'bool heatPump()', 'const char* nomAppareil()'))
 passive = extract('src/Frisquet/Connect.cpp', 'bool Connect::onReceive(')
 # Keep the actual passive READ path; INIT decoding belongs to other tests.
 passive = passive[:passive.index('    if(header.type == FrisquetRadio::MessageType::INIT)')] + '    return false;\n}'
@@ -46,7 +47,7 @@ void logRadio(bool,byte*,size_t,float=0){}
 std::string byteArrayToHexString(byte*,size_t){return "synthetic";}
 ''' + extract('src/Frisquet/Utils.h', 'struct fword') + ';\n' + extract('src/Frisquet/Utils.h', 'struct Date') + r''';
 struct Config {
-    uint8_t _boilerId=0x80;bool _boilerIdKnown=false,passive=false;
+    uint8_t _boilerId=0x80;bool _boilerIdKnown=false,passive=false,_pacRefusee=false;
     unsigned saves=0;
     NetworkID network{1,2,3,4};
     bool useConnectPassive(){return passive;}
@@ -129,6 +130,15 @@ struct FrisquetManager {
     ('src/FrisquetManager.cpp', 'bool FrisquetManager::recupererNetworkID('),
 )) + '\n' + passive + r'''
 int main(){
+    {   // 0x84 sans mémoire de PAC : profil chaudière, oublié dès que l'identifiant change.
+        Config cfg;cfg._boilerId=0x84;cfg._boilerIdKnown=true;
+        assert(cfg.heatPump() && std::string(cfg.nomAppareil())=="PAC");
+        cfg._pacRefusee=true;
+        assert(!cfg.heatPump() && std::string(cfg.nomAppareil())=="chaudière" && cfg.boilerMemoryOffset()==0xC8);
+        assert(!cfg.boilerId(0x84) && cfg._pacRefusee);
+        assert(cfg.boilerId(0x80) && !cfg._pacRefusee && !cfg.heatPump());
+        assert(!cfg.boilerId(0x80) && cfg.boilerId(0x84) && cfg.heatPump());
+    }
     for(byte id: {0x80,0x84})for(byte device: {0x7E,0x08,0x09,0x0A}){
         Config cfg;FrisquetRadio radio;radio.responding=id;
         FrisquetDevice d{radio,cfg};d.device=device;

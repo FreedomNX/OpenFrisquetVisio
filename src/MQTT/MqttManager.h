@@ -70,6 +70,11 @@ public:
     if (!isRegistered(&d)) registerDevice(d);
     e.device = &d;
     d.entities[e.id] = &e;
+    // Une entité de nouveau déclarée (changement de machine) n'est plus retirée aux reconnexions.
+    const String topic = e.discoveryTopic();
+    for (auto it = _removedDiscoveryTopics.begin(); it != _removedDiscoveryTopics.end(); ++it) {
+      if (*it == topic) { _removedDiscoveryTopics.erase(it); break; }
+    }
 
     if (publishDiscovery) publishEntityDiscovery(e);
 

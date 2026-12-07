@@ -49,6 +49,7 @@ class Config {
         uint16_t _pacPollInterval = 150;
         bool _pacVue = false;
         bool _pacRefusee = false;
+        bool _pacConfirmee = false;
     public:
         Config();
         void load();
@@ -77,7 +78,13 @@ class Config {
         OFVNetworkManager::Options& getWiFiOptions() { return _wifiOpts; }
         MqttManager::Options& getMQTTOptions() { return _mqttOpts; }
         NetworkID& getNetworkID() { return _networkId; }
-        void setNetworkID(NetworkID networkId) { _networkId = networkId; }
+        void setNetworkID(NetworkID networkId) {
+            if (memcmp(_networkId.bytes, networkId.bytes, sizeof(_networkId.bytes)) != 0) {
+                _pacConfirmee = false;
+                _pacRefusee = false;
+            }
+            _networkId = networkId;
+        }
         uint8_t boilerId() const { return _boilerId; }
         bool boilerIdKnown() const { return _boilerIdKnown; }
         uint16_t boilerMemoryOffset() const { return BoilerIdentity::memoryOffset(_boilerId); }
@@ -85,7 +92,7 @@ class Config {
         bool boilerId(uint8_t id) {
             if (!BoilerIdentity::valid(id)) return false;
             const bool changed = !_boilerIdKnown || _boilerId != id;
-            if (changed) _pacRefusee = false;
+            if (changed) { _pacRefusee = false; _pacConfirmee = false; }
             _boilerId = id;
             _boilerIdKnown = true;
             return changed;
@@ -146,8 +153,11 @@ class Config {
         // 0x84 refusant la lecture de l'état PAC (0x7B70) en Connect actif : pas une PAC, profil chaudière.
         // Oublié quand l'identifiant change.
         bool pacRefusee() const { return _pacRefusee; }
-        void pacRefusee(bool value) { _pacRefusee = value; }
-        // Pompe à chaleur : identifiant 0x84, sauf si sa mémoire a refusé la lecture de 0x7B70.
-        bool heatPump() const { return BoilerIdentity::heatPump(_boilerId) && !_pacRefusee; }
+        void pacRefusee(bool value) { _pacRefusee = value; if (value) _pacConfirmee = false; }
+        bool pacConfirmee() const { return _pacConfirmee; }
+        void pacConfirmee(bool value) { _pacConfirmee = value; if (value) _pacRefusee = false; }
+        // 0x84 est un candidat : seul un bloc PAC valide confirme le profil.
+        bool pacAIdentifier() const { return BoilerIdentity::heatPump(_boilerId) && !_pacConfirmee && !_pacRefusee; }
+        bool heatPump() const { return BoilerIdentity::heatPump(_boilerId) && _pacConfirmee && !_pacRefusee; }
         const char* nomAppareil() const { return heatPump() ? "PAC" : "chaudière"; }
 };

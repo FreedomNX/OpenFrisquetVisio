@@ -171,8 +171,10 @@ void PompeAChaleur::appliquer(uint16_t adresse, const byte* donnees, uint16_t mo
     // Après une reconnexion au broker (redémarré sans persistance, valeurs retenues perdues), republier
     // toutes les valeurs connues, comme les zones.
     const bool connecte = _mqtt.connected();
-    const bool tout = connecte && !_mqttConnecte;
+    const uint32_t generation = _mqtt.connectionGeneration();
+    const bool tout = connecte && (!_mqttConnecte || generation != _mqttGeneration);
     _mqttConnecte = connecte;
+    if (connecte) _mqttGeneration = generation;
     for (size_t i = 0; i < NB_VALEURS; ++i) {
         const Valeur& v = VALEURS[i];
         if (!tout && (v.adresse < adresse || v.adresse >= adresse + mots)) continue;

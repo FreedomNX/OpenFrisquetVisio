@@ -192,6 +192,12 @@ int main() {
     screenReboot.pacPollInterval(600); screenReboot.pacVue(true); screenReboot.save();
     assert(Preferences::nvs.at("sysconfig").count("pacPoll") && Preferences::nvs.at("sysconfig").count("pacVue"));
     Config pacReboot; pacReboot.load(); assert(pacReboot.pacPollInterval() == 600 && pacReboot.pacVue());
+    pacReboot.boilerId(0x84);
+    assert(!pacReboot.heatPump() && pacReboot.pacAIdentifier());
+    pacReboot.pacConfirmee(true); pacReboot.save();
+    Config knownPac; knownPac.load(); assert(knownPac.heatPump());
+    knownPac.boilerId(0x80); assert(!knownPac.heatPump() && !knownPac.pacConfirmee());
+    knownPac.boilerId(0x84); assert(knownPac.pacAIdentifier() && !knownPac.heatPump());
     // 0x84 qui a refusé la lecture de 0x7B70 : profil chaudière conservé après redémarrage.
     assert(!pacReboot.pacRefusee()); pacReboot.pacRefusee(true); pacReboot.save();
     Config refusReboot; refusReboot.load(); assert(refusReboot.pacRefusee());

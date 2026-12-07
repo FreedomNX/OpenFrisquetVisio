@@ -61,6 +61,7 @@ struct Client {
     void subscribe(const char*) {}
 };
 struct Manager {
+    uint32_t _connectionGeneration = 0;
     Client _mqtt;
     std::map<String,MqttDevice*> _devices;
     std::vector<String> _removedDiscoveryTopics;

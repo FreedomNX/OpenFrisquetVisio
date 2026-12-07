@@ -231,6 +231,12 @@ bool Connect::applyInformation(const byte* data, size_t length, const uint32_t* 
 bool Connect::applyPac(uint16_t address, const byte* data, size_t length, uint16_t words) {
     const size_t prefix = sizeof(FrisquetRadio::RadioTrameHeader) + 1;
     if (!data || !words || length < prefix + words * 2U || data[prefix - 1] != words * 2U) return false;
+    if (getConfig().pacAIdentifier() && address == 0x7B70 && words == 28) {
+        getConfig().pacConfirmee(true);
+        getConfig().save();
+        _chaudiere.appliquerProfil();
+        info("[CONNECT] Profil PAC confirmé par la lecture de 0x7B70.");
+    }
     auto& pac = _chaudiere.pac();
     pac.appliquer(address, data + prefix, words);
     // Dixièmes de degré signés ; 0x04F6 (pas de sonde) donne NAN.
@@ -414,6 +420,10 @@ void Connect::handleModeEcsCommand(const String& payload) {
         info("[CONNECT] Mode passif actif, envoi du mode ECS ignoré.");
         return;
     }
+    if (getConfig().pacAIdentifier()) {
+        error("[CONNECT] Profil 0x84 en attente d'identification : commande ECS non envoyée.");
+        return;
+    }
     if (!setModeECS(payload)) {
         error("[CONNECT] Mode ECS invalide : %s", payload.c_str());
         return;
@@ -434,14 +444,14 @@ void Connect::handleModeEcsCommand(const String& payload) {
 bool Connect::sendPendingModeEcs() {
     if (!_modeEcsCommandPending || radio().busy()) return false;
     _modeEcsCommandPending = false;
-    if (getConfig().useConnectPassive() || !estAssocie()) return false;
+    if (getConfig().useConnectPassive() || !estAssocie() || getConfig().pacAIdentifier()) return false;
     setModeECS(_requestedModeEcs);
     if (envoyerModeECS()) _chaudiere.publishModeEcs();
     return true;
 }
 
 bool Connect::envoyerModeECS() {
-    if (radio().busy()) return false;
+    if (radio().busy() || getConfig().pacAIdentifier()) return false;
     if(! estAssocie()) {
         return false;
     }
@@ -501,6 +511,8 @@ bool Connect::envoyerModeECS() {
 bool Connect::handlePassiveReadResponse(uint16_t adresseMemoire, const byte* buff, size_t length) {
     // PAC : blocs lus par la box Connect (0x7B70, 0x7B8C, 0x7BA8, 0x7BC4).
     const size_t prefixe = sizeof(FrisquetRadio::RadioTrameHeader) + 1;
+    if (getConfig().pacAIdentifier() && adresseMemoire == 0x7B70)
+        return applyPac(adresseMemoire, buff, length, 28);
     const bool pac = getConfig().heatPump();
     if (pac && length > prefixe && adresseMemoire >= 0x7B70 && adresseMemoire < 0x7BFC) {
         return applyPac(adresseMemoire, buff, length, buff[prefixe - 1] / 2);
@@ -865,6 +877,18 @@ void Connect::loop() {
     // Une collecte initiale, y compris dans les fenêtres réservées ; pas de
     // rattrapage en rafale après un échec ou une annulation de configuration.
     const bool pac = getConfig().heatPump();
+    // Sur 0x84 inconnu, identifier la mémoire avant toute lecture de consommation
+    // ou tout décodage ECS propre à une machine. Un délai radio ne vaut pas refus.
+    if (getConfig().pacAIdentifier()) {
+        if ((!_identificationTentee || millis() - _lastLecturePac >= getConfig().pacPollInterval() * 1000UL)
+            && (_initialReadPending || !RadioSchedule::quietWindow(RadioSchedule::clockSeconds()))) {
+            _identificationTentee = true;
+            _lastLecturePac = millis();
+            _identificationPac = true;
+            startReads(ReadKind::PacEtat, ReadKind::PacEtat);
+        }
+        return;
+    }
     if (_initialReadPending) {
         // Rester en attente jusqu'à la fin : une annulation doit permettre
         // de recommencer avec le réseau et l'association courants.
@@ -939,6 +963,7 @@ void Connect::pollReads() {
         || getIdAssociation() != _readAssociation || radio().operationGeneration() != _readGeneration) {
         if (radio().ownsRead(getId())) radio().cancelRead();
         _readKind = ReadKind::None;
+        _identificationPac = false;
         return;
     }
     if (!radio().ownsRead(getId())) {
@@ -1082,7 +1107,8 @@ void Connect::completeRead(bool success, int16_t result) {
                 break;
             case ReadKind::PacEtat:
                 // Une PAC répond toujours à 0x7B70 : trois refus (0x83) de suite désignent un autre appareil en 0x84.
-                if (result == RADIOLIB_ERR_ADDRESS_NOT_FOUND && getConfig().heatPump() && ++_refusPac >= 3) {
+                if (result == RADIOLIB_ERR_ADDRESS_NOT_FOUND
+                    && (getConfig().heatPump() || getConfig().pacAIdentifier()) && ++_refusPac >= 3) {
                     error("[CONNECT] 0x%02X refuse la lecture de 0x7B70 : pas une PAC, profil chaudière.",
                           getConfig().boilerId());
                     getConfig().pacRefusee(true);
@@ -1098,6 +1124,13 @@ void Connect::completeRead(bool success, int16_t result) {
                 break;
             case ReadKind::None: return;
         }
+    }
+    if (_identificationPac) {
+        _identificationPac = false;
+        _readKind = ReadKind::None;
+        // Le prochain tour lance la collecte complète après identification ;
+        // les échecs de transport sont réessayés à l'intervalle PAC, sans rafale.
+        return;
     }
     // Plus de lecture PAC une fois l'appareil reconnu comme chaudière.
     const bool finPac = _readKind >= ReadKind::PacEtat && !getConfig().heatPump();

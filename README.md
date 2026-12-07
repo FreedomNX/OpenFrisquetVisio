@@ -527,10 +527,20 @@ régulation « température extérieure seule », une zone). La PAC n'a pas de c
 (températures CDC et fumées, puissances instantanées, consommations) ne sont pas
 déclarées et leur découverte est retirée de Home Assistant ; l'état et l'anomalie
 s'appellent « État PAC » et « Anomalie PAC », le mode ECS propose Max, Eco, Eco+ et Stop.
-En Connect actif, l'identifiant `0x84` est confirmé par la mémoire : une PAC répond toujours à la
-lecture de `0x7B70`. Si l'appareil la refuse (`83 02`) trois fois de suite, ce n'est pas une PAC :
-le module repasse au profil chaudière, le garde après un redémarrage et l'oublie si l'identifiant
-change. En Connect passif, `0x84` est traité comme une PAC (la box d'une PAC lit `0x7B70`).
+L'identifiant `0x84` seul ne suffit pas à activer le profil PAC : une réponse valide
+au bloc spécifique `0x7B70` (28 mots) est nécessaire. En Connect passif, elle doit
+être observée dans les échanges de la box, sans aucune émission supplémentaire.
+Les entités gaz restent présentes jusqu'à cette confirmation.
+En Connect actif, cette identification précède la collecte initiale : aucune
+consommation gaz n'est lue et aucune commande ECS n'est envoyée tant que le profil
+est indéterminé. Un échec de transport laisse l'identification en attente ; trois
+refus explicites (`83 02`) permettent de poursuivre avec le profil chaudière.
+La confirmation ou le refus sont conservés au redémarrage et oubliés si le
+NetworkID ou l'identifiant de l'appareil change. Sans Connect, aucune lecture
+supplémentaire d'identification n'est émise : le profil PAC nécessite une
+confirmation déjà enregistrée ; sinon le comportement historique est conservé.
+Les valeurs PAC connues sont republiées à la lecture suivant une reconnexion MQTT,
+même si la coupure complète est survenue entre deux lectures.
 
 Les valeurs propres à la PAC sont publiées sous `<base>/pac/…`. **Sûr** : vu identique sur
 l'écran de la PAC, changé exactement par un essai sur la PAC ou une écriture radio, ou fait
@@ -751,4 +761,4 @@ Mais bon, si ça marche, vous pouvez toujours m’offrir un café ☕ 😉
 **Année :** 2025  
 **Plateforme :** ESP32 (Heltec V3/V4/V4.3, SX1262 ; LilyGo LoRa32 V2.1, SX1276)\
 **Compatibilité :** Home Assistant, MQTT, Frisquet Chaudière série Eco Radio Visio  
-**Version :** 26.12.06.2104
+**Version :** 26.12.02.1700

@@ -122,6 +122,50 @@ int main() {
     FrisquetRadio::receivedFlag = false;
     clockMs = 0;
     seconds = 0;
+    {
+        // Aucun profil PAC ni consommation sur un 0x84 encore non identifié.
+        FrisquetManager unknown;
+        unknown._cfg.boiler = 0x84;
+        unknown._cfg.confirmee = false;
+        unknown._connect.handleModeEcsCommand("Eco");
+        assert(unknown.boiler.writes == 0 && unknown.boiler.mode == Chaudiere::MODE_ECS::INCONNU);
+        tick(unknown, 0); tick(unknown, 30);
+        assert(address(unknown._radio) == 0x7b70 && !unknown._cfg.heatPump());
+        answer(unknown, 40);
+        assert(unknown._cfg.heatPump() && unknown._cfg.saves == 1);
+        assert(unknown._connect._initialReadPending && unknown._connect._readKind == Kind::Firmware);
+        tick(unknown, 50); tick(unknown, 80);
+        assert(address(unknown._radio) == 0x7541); // La collecte normale commence après la preuve.
+    }
+    {
+        // Un délai radio ne transforme pas un candidat en chaudière gaz.
+        FrisquetManager unknown;
+        unknown._cfg.boiler = 0x84; unknown._cfg.confirmee = false;
+        for (uint32_t t = 0; t < 10000; t += 10) tick(unknown, t);
+        assert(unknown._cfg.pacAIdentifier() && !unknown._cfg.refusee && !unknown._cfg.saves);
+        for (const auto& frame : unknown._radio.sent)
+            assert((uint16_t(frame[6]) << 8 | frame[7]) == 0x7b70);
+    }
+    {
+        // Trois refus explicites identifient un 0x84 gaz ; aucune lecture gaz avant ces refus.
+        FrisquetManager gas;
+        gas._cfg.boiler = 0x84; gas._cfg.confirmee = false;
+        size_t vus = 0;
+        for (uint32_t t = 0; t < 470000; t += 10) {
+            if (gas._radio.sent.size() > vus) {
+                vus = gas._radio.sent.size();
+                const uint16_t a = address(gas._radio);
+                auto p = reply(gas._radio);
+                if (a == 0x7b70) { p.data.resize(7); p.data[5] = 0x83; p.data[6] = 0x02; }
+                else assert(gas._cfg.refusee);
+                gas._radio.packets.push_back(p);
+            }
+            tick(gas, t);
+        }
+        assert(gas._cfg.refusee && !gas._cfg.heatPump() && !gas._connect._initialReadPending);
+    }
+    clockMs = 0;
+    seconds = 0;
     FrisquetManager boot;
     boot._zone2.source = Zone::SOURCE::SATELLITE;
     tick(boot, 0);

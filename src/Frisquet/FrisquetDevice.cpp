@@ -92,7 +92,7 @@ bool FrisquetDevice::associer(NetworkID& networkId, uint8_t& idAssociation) {
 void FrisquetDevice::confirmerChaudiere(uint8_t id) {
     if (getConfig().boilerId(id)) {
         getConfig().save();
-        info("[RADIO] Identifiant %s confirmé : 0x%02X.", BoilerIdentity::name(id), id);
+        info("[RADIO] Identifiant appareil confirmé : 0x%02X.", id);
     }
 }
 

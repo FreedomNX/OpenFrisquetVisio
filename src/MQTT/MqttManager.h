@@ -52,6 +52,8 @@ public:
     }
     return _mqtt.loop();
   }
+  uint32_t connectionGeneration() const { return _connectionGeneration; }
+
   bool connected() { return _mqtt.connected(); }
 
   // --- Device & Entity registration ---
@@ -181,6 +183,7 @@ private:
   static constexpr uint32_t kRetryMs = 15000;
   uint32_t _lastAttemptMs = 0;
   bool _triedOnce = false;
+  uint32_t _connectionGeneration = 0;
 
   std::map<String, MqttDevice*> _devices;
   std::vector<String> _removedDiscoveryTopics;
@@ -207,6 +210,7 @@ private:
                       will ? will->payloadNotAvailable.c_str() : nullptr,
                       _opts.cleanSession)) {
 
+      ++_connectionGeneration;
       // Birth de chaque device + (re)publication des discovery + resubscribe
       for (auto i : _devices) {
         MqttDevice *d = i.second;

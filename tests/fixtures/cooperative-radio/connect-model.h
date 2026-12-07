@@ -25,11 +25,13 @@ struct Config {
     byte boilerId() const { return boiler; }
     uint16_t pacPollInterval() const { return pacPoll; }
     uint16_t boilerMemoryOffset() const { return BoilerIdentity::memoryOffset(boiler); }
-    bool refusee = false;
+    bool refusee = false, confirmee = true; // Scénarios de décodage : PAC déjà identifiée.
     unsigned saves = 0;
-    bool heatPump() const { return BoilerIdentity::heatPump(boiler) && !refusee; }
+    bool heatPump() const { return BoilerIdentity::heatPump(boiler) && confirmee && !refusee; }
+    bool pacAIdentifier() const { return boiler == 0x84 && !confirmee && !refusee; }
+    void pacConfirmee(bool value) { confirmee = value; if (value) refusee = false; }
     const char* nomAppareil() const { return heatPump() ? "PAC" : "chaudière"; }
-    void pacRefusee(bool value) { refusee = value; }
+    void pacRefusee(bool value) { refusee = value; if (value) confirmee = false; }
     void save() { ++saves; }
     bool useConnect() { return enabled; }
     bool useConnectPassive() { return passive; }

@@ -18,7 +18,11 @@
   Si l'identifiant redevient `0x80`, les entités de la PAC sont retirées, même
   après un redémarrage. En Connect actif, un appareil `0x84` qui refuse trois fois
   de suite la lecture de `0x7B70` n'est pas traité comme une PAC (profil
-  chaudière, conservé jusqu'à un changement d'identifiant).
+  chaudière, conservé jusqu'à un changement d'identifiant ou de NetworkID).
+  Le profil PAC n'est activé qu'après une réponse valide de `0x7B70` (en actif
+  comme en passif). En actif, aucune lecture gaz ni commande ECS n'est lancée
+  pendant l'identification. Les reconnexions MQTT déclenchent la republication
+  des valeurs PAC connues même si aucune lecture n'a eu lieu durant la coupure.
 - Sur pompe à chaleur, les entités propres au gaz (température CDC et fumées,
   puissances instantanées, consommations de la veille et de l'année) ne sont plus
   déclarées et Home Assistant les supprime, y compris quand l'identifiant `0x84`

@@ -21,6 +21,7 @@ struct Config {
     bool useConnectPassive() { return passive; }
     uint8_t boilerId() const { return 0x80; }
     bool heatPump() const { return false; }
+    bool pacAIdentifier() const { return false; }
     uint16_t pacPollInterval() const { return 150; }
 };
 struct Radio {
@@ -32,6 +33,7 @@ struct Boiler {
     void publishModeEcs() { ++publishes; }
 };
 struct Connect {
+    bool _identificationPac = false, _identificationTentee = false;
     bool _initialReadPending = false;
     uint32_t _lastRecuperationTemperatures = 0, _lastRecuperationConsommation = 0,
              _lastRecuperationModeECS = 0, _lastEnvoiZone = 0;

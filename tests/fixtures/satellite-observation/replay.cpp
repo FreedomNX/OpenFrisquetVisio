@@ -169,7 +169,7 @@ int main() {
         assert(!satellite._observationPending && zone._modeObserve==Zone::INCONNU);
         assert(!mqtt.publications);
     }
-    for (unsigned raw : {0x21,0x24,0x22,0x23,0x26,0x27,0x00,0x04,0x10,0x41,0x08,0x40,0x60,0x80,0xff}) {
+    for (unsigned raw : {0x21,0x24,0x22,0x23,0x26,0x27,0x00,0x04,0x10,0x14,0x41,0x08,0x40,0x60,0x80,0xff}) {
         for (unsigned zoneNumber=1;zoneNumber<=3;++zoneNumber) {
             MqttManager mqtt; Config config; FrisquetRadio radio; Chaudiere boiler;
             const byte id=zoneNumber+7;
@@ -186,8 +186,9 @@ int main() {
             const bool invalid=raw==0x08 || raw==0x40 || raw==0x60 || raw==0x80 || raw==0xff;
             if (invalid) assert(zone._modeObserve==Zone::INCONNU);
             else {
-                const auto expected=raw==0x10 ? Zone::HORS_GEL : (raw&0x22) ? Zone::AUTO : (raw&1) ? Zone::CONFORT : Zone::REDUIT;
+                const auto expected=(raw==0x10 || raw==0x14) ? Zone::HORS_GEL : (raw&0x22) ? Zone::AUTO : (raw&1) ? Zone::CONFORT : Zone::REDUIT;
                 assert(zone._modeObserve==expected);
+                if (raw==0x10 || raw==0x14) assert(zone._mqttEntities.preset.value=="Hors Gel");
                 if (raw&2) assert(zone._mqttEntities.preset.value==((raw&1) ? "Dérogation Confort" : "Dérogation Réduit"));
                 assert(bool(zone._optionsObservees&0x40)==bool(raw&0x40));
             }

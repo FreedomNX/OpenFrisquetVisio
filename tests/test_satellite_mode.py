@@ -54,10 +54,14 @@ int main() {
     assert(s.decodeModeFromRaw(0x00) == M::REDUIT_PERMANENT);   // Éco permanent depuis l'appli
     assert(s.decodeModeFromRaw(0x04) == M::REDUIT_PERMANENT);
     assert(s.decodeModeFromRaw(0x10) == M::HORS_GEL);
+    assert(s.decodeModeFromRaw(0x14) == M::HORS_GEL);  // bit d'état interne actif
     // Bits non documentés : refus explicite.
     assert(s.decodeModeFromRaw(0x08) == M::INCONNU);
     assert(s.decodeModeFromRaw(0x11) == M::INCONNU);
+    assert(s.decodeModeFromRaw(0x15) == M::INCONNU);
+    assert(s.decodeModeFromRaw(0x18) == M::INCONNU);
     assert(s.decodeModeFromRaw(0x40) == M::INCONNU);
+    assert(s.decodeModeFromRaw(0x50) == M::INCONNU);
     assert(s.decodeModeFromRaw(0x80) == M::INCONNU);
     assert(s.decodeModeFromRaw(0xFF) == M::INCONNU);
     // Les valeurs émises sont celles d'un satellite physique et se relisent à l'identique.

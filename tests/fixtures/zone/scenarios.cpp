@@ -1109,20 +1109,47 @@ void verifierPartageRadio() {
     avancer(banc, 119999);
     assert(emissions.empty());
     avancer(banc, 120000);
+    assert(emissions.size() == 1 && emissions.back()[4] == ID_ZONE_1);
+    avancer(banc, 120300);
+    assert(emissions.size() == 1);
     avancer(banc, 121000);
+    assert(emissions.size() == 2 && emissions.back()[4] == ID_ZONE_2);
     avancer(banc, 122000);
     assert(emissions.size() == 3 && emissions.back()[4] == ID_ZONE_1);
     avancer(banc, 144299);
     assert(emissions.size() == 3);
     avancer(banc, 144300);
-    assert(emissions.size() == 4 && emissions.back()[4] == ID_ZONE_2);
+    assert(emissions.size() == 3);
     banc.radio.suspend(FrisquetRadio::Pause::HttpOta, true);
     avancer(banc, 145300);
     banc.radio.suspend(FrisquetRadio::Pause::HttpOta, false);
     avancer(banc, 146300);
-    assert(emissions.size() == 4);
+    assert(emissions.size() == 3);
     banc.z1.setTemperatureReduit(18);
     assert(banc.z1.demande().reduit == 18);
+}
+
+void verifierRattrapageZonesSecondaires() {
+    Banc banc;
+    preparerConnect(banc);
+    banc.config.useZone2(true);
+    initialiser(banc.z2, Zone::CONNECT);
+    banc.z2.setMode(Zone::HORS_GEL);
+    banc.z2.setTemperatureHorsGel(8);
+    banc.z2.setProgrammation(programmeReduit(), true);
+    observer(banc, statut(ID_ZONE_2));
+    assert(banc.z2.appliquerPreset("Confort"));
+
+    // Le statut Z2 est 24,3 s après Z1 : sa première fenêtre radio globale
+    // arrive 95,7 s après ce statut, puis les essais restent espacés d'une seconde.
+    for(uint32_t delta : {95700U, 96700U, 97700U}) avancer(banc, delta);
+    assert(emissions.size() == 3);
+    assert(std::all_of(emissions.begin(), emissions.end(),
+                       [](const Trame& trame) { return trame[4] == ID_ZONE_2; }));
+
+    // Sans accusé, la fenêtre suivante attend le créneau radio correspondant.
+    for(uint32_t delta : {239699U, 239700U, 240700U, 241700U}) avancer(banc, delta);
+    assert(emissions.size() == 6);
 }
 
 void verifierCinqFenetres() {
@@ -1170,6 +1197,57 @@ void verifierStatutManquantAuChangementDeCycle() {
     assert(emissions.size() == 1);
 }
 
+void verifierChangementCycleToutesZones() {
+    for(uint32_t origine : {0U, 0xffff0000U}) {
+        for(unsigned numero : {1U, 2U, 3U}) {
+            for(bool quatreFenetres : {false, true}) {
+                Banc banc;
+                tempsMs = origine;
+                preparerConnect(banc);
+                banc.config.useZone2(true);
+                banc.config.useZone3(true);
+                Zone& zone = numero == 1 ? banc.z1 : numero == 2 ? banc.z2 : banc.z3;
+                const byte id = ID_ZONE_1 + numero - 1;
+                const uint32_t decalage = 24300 * (numero - 1);
+                if(numero != 1) {
+                    initialiser(zone, Zone::CONNECT);
+                    zone.setMode(Zone::CONFORT);
+                    zone.setProgrammation(programmeReduit(), true);
+                    tempsMs = banc.origine + decalage;
+                    observer(banc, statut(id));
+                }
+                if(quatreFenetres) {
+                    assert(zone.appliquerConsigne(21));
+                    for(uint32_t debut : {120000U, 264000U, 408000U, 552000U}) {
+                        for(uint32_t delta : {0U, 1000U, 2000U, 5000U}) avancer(banc, debut + delta);
+                    }
+                    assert(emissions.size() == 12 && zone.tentative() == 5);
+                } else {
+                    avancer(banc, 560000);
+                    assert(zone.appliquerConsigne(21) && zone.tentative() == 1);
+                }
+                const size_t avant = emissions.size();
+                avancer(banc, 600000 + decalage);
+                observer(banc, statut(id));
+                assert(zone.tentative() == (quatreFenetres ? 5 : 1));
+                // Le nouveau statut confirme le repère sans décaler le départ global.
+                avancer(banc, 719999);
+                assert(emissions.size() == avant);
+                for(uint32_t delta : {0U, 1000U, 2000U}) {
+                    avancer(banc, 720000 + delta);
+                    assert(emissions.size() == avant + delta / 1000 + 1);
+                    assert(emissions.back()[4] == id);
+                }
+                avancer(banc, 725000);
+                if(quatreFenetres) assert(zone.nonConfirmee());
+                else assert(zone.enAttente() && zone.tentative() == 2);
+                avancer(banc, 720000 + decalage + 6000);
+                assert(emissions.size() == avant + 3);
+            }
+        }
+    }
+}
+
 void verifierFenetresSimultanees() {
     Banc banc;
     preparerConnect(banc);
@@ -1177,7 +1255,8 @@ void verifierFenetresSimultanees() {
     initialiser(banc.z2, Zone::CONNECT);
     banc.z2.setMode(Zone::CONFORT);
     banc.z2.setProgrammation(programmeReduit(), true);
-    banc.connect.observerSatellite(statut(ID_ZONE_2).data(), 23, banc.origine);
+    tempsMs = banc.origine + 24300;
+    banc.connect.observerSatellite(statut(ID_ZONE_2).data(), 23, tempsMs);
     assert(banc.z1.appliquerConsigne(21) && banc.z2.appliquerConsigne(22));
     for(uint32_t delta : {0U, 200U, 1000U, 1100U, 2000U, 2300U})
         avancer(banc, 120000 + delta);
@@ -1243,9 +1322,9 @@ void verifierSynchronisation() {
     repere[7] = repere[11] + 4;
     repere[9] = 1;
     observer(banc, repere);
-    avancer(banc, 730500); // Premier départ manqué, aucun rattrapage.
+    avancer(banc, 683000); // Premier départ global manqué, aucun rattrapage.
     assert(emissions.empty());
-    avancer(banc, 731000);
+    avancer(banc, 825400);
     assert(emissions.size() == 1 && emissions.back()[4] == ID_ZONE_3);
 }
 
@@ -1443,9 +1522,11 @@ int main(int argc, char** argv) {
     verifierAccuses();
     verifierModeInconnuAccuse();
     verifierPartageRadio();
+    verifierRattrapageZonesSecondaires();
     verifierCinqFenetres();
     verifierAccuseIntermediaire();
     verifierStatutManquantAuChangementDeCycle();
+    verifierChangementCycleToutesZones();
     verifierFenetresSimultanees();
     verifierSynchronisation();
     verifierRepriseConsommation();

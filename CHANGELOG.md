@@ -4,6 +4,8 @@
 
 ### Ajouts
 
+- Écran OLED et navigation par PRG sur les Heltec V4 et V4.3, avec les mêmes
+  réglages et pages que sur la V3.
 - Sur pompe à chaleur, en diagnostic : la pente du circuit 1, l'heure de
   l'autocontrôle quotidien et l'anti courts cycles de l'appoint, lus dans la copie
   des réglages (`0x7BA8`).

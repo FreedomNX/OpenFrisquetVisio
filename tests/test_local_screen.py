@@ -34,7 +34,7 @@ struct WireMock {
     int endTransmission() {packets.push_back(packet); return failed ? 4 : 0;}
 } Wire;
 struct Display {uint8_t buffer[1024] = {}; } display;
-struct { Display* display; } Heltec{&display};
+Display* screenDisplay() {return &display;}
 uint32_t clockMs = 0;
 uint32_t millis() {return clockMs;}
 constexpr uint8_t BUTTON = 0;

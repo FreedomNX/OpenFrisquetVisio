@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory(prefix="ofv-cooperative-portal-") as directory:
         [
             "c++",
             "-std=c++17",
-            "-DOFV_SCREEN_V3",
+            "-DOFV_SCREEN",
             "-Wall",
             "-Wextra",
             "-Werror",

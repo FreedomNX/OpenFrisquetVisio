@@ -1,23 +1,34 @@
 #include "LocalScreen.h"
-#if defined(OFV_SCREEN_V3)
+#if defined(OFV_SCREEN)
 #include "FrisquetManager.h"
 #include "OFVNetworkManager.h"
 #include "Version.h"
 #include <Wire.h>
 #include <TimeLib.h>
+#include "oled/SSD1306Wire.h"
 
 namespace {
 constexpr uint8_t ADDRESS = 0x3C, BUTTON = 0;
+SSD1306Wire* screenDisplay() {
+#if defined(WIFI_LoRa_32_V3)
+    return Heltec.display;
+#else
+    // La bibliothèque Heltec ne crée pas d'instance OLED sur V4 et V4.3.
+    static SSD1306Wire display(ADDRESS, SDA_OLED, SCL_OLED, RST_OLED, GEOMETRY_128_64);
+    return &display;
+#endif
+}
 String number(float value, const char* unit = " C") {
     return isfinite(value) ? String(value, 1) + unit : String("--");
 }
 void line(int y, const String& text, bool large = false) {
-    Heltec.display->setFont(large ? ArialMT_Plain_16 : ArialMT_Plain_10);
+    auto& display = *screenDisplay();
+    display.setFont(large ? ArialMT_Plain_16 : ArialMT_Plain_10);
     // Ne pas laisser un texte long déborder de sa ligne sur le petit OLED.
     String visible = text;
-    while (visible.length() && Heltec.display->getStringWidth(visible) > 128)
+    while (visible.length() && display.getStringWidth(visible) > 128)
         visible.remove(visible.length() - 1);
-    Heltec.display->drawString(0, y, visible);
+    display.drawString(0, y, visible);
 }
 }
 
@@ -40,8 +51,12 @@ void LocalScreen::begin(FrisquetManager& manager, OFVNetworkManager& network) {
         return;
     }
     pinMode(BUTTON, INPUT_PULLUP);
-    // Heltec.begin(false, false, ...) a déjà activé Vext. Ne jamais couper
-    // cette alimentation partagée pour mettre simplement l'écran en veille.
+#if !defined(WIFI_LoRa_32_V3)
+    // Sur V4 et V4.3, alimenter l'OLED avant son reset et sa détection I²C.
+    pinMode(Vext, OUTPUT);
+    digitalWrite(Vext, LOW);
+    delay(50);
+#endif
     pinMode(RST_OLED, OUTPUT);
     digitalWrite(RST_OLED, LOW);
     delay(5);
@@ -55,7 +70,8 @@ void LocalScreen::begin(FrisquetManager& manager, OFVNetworkManager& network) {
         Wire.end();
         return;
     }
-    if (!Heltec.display || !Heltec.display->init()) {
+    auto* display = screenDisplay();
+    if (!display || !display->init()) {
         error("[ECRAN] Initialisation OLED impossible.");
         return;
     }
@@ -65,7 +81,7 @@ void LocalScreen::begin(FrisquetManager& manager, OFVNetworkManager& network) {
     const uint8_t setup[] = {0xAE, 0x20, 0x00, uint8_t(cfg.displayFlip() ? 0xA0 : 0xA1),
                              uint8_t(cfg.displayFlip() ? 0xC0 : 0xC8), 0x81, cfg.displayBrightness()};
     if (!command(setup, sizeof(setup))) { fail(); return; }
-    Heltec.display->setTextAlignment(TEXT_ALIGN_LEFT);
+    display->setTextAlignment(TEXT_ALIGN_LEFT);
     _present = true;
     _navigation.begin(millis(), digitalRead(BUTTON) == LOW, cfg.displayAutoCycle());
     render(millis());
@@ -124,7 +140,7 @@ void LocalScreen::loop() {
 void LocalScreen::render(uint32_t now) {
     auto& boiler = _manager->chaudiere();
     auto& radio = _manager->radio();
-    Heltec.display->clear();
+    screenDisplay()->clear();
     const bool stale = radio.hasValidReception() && now - radio.lastValidReceptionMs() > 900000;
     if (_page == 0) {
         const float probe = _manager->sondeExterieure().getTemperatureExterieure();
@@ -196,7 +212,7 @@ void LocalScreen::transfer() {
     const size_t start = _offset - 1;
     Wire.beginTransmission(ADDRESS);
     Wire.write(uint8_t(0x40));
-    Wire.write(Heltec.display->buffer + start, 32);
+    Wire.write(screenDisplay()->buffer + start, 32);
     if (Wire.endTransmission() != 0) { fail(); return; }
     _offset += 32;
     if (_offset == 1025) {

@@ -18,8 +18,9 @@
 #else
 #include <heltec.h>
 #define BOARD_HELTEC
-#if defined(WIFI_LoRa_32_V3)
-#define OFV_SCREEN_V3
+// V4.3 utilise la même variante Arduino que V4.
+#if defined(WIFI_LoRa_32_V3) || defined(ARDUINO_HELTEC_WIFI_LORA_32_V4)
+#define OFV_SCREEN
 #endif
 #define RADIO_NSS GPIO_NUM_8
 #define RADIO_RST GPIO_NUM_12

@@ -1,6 +1,6 @@
 #pragma once
 #include <Board.h>
-#if defined(OFV_SCREEN_V3)
+#if defined(OFV_SCREEN)
 #include "ScreenNavigation.h"
 
 class FrisquetManager;

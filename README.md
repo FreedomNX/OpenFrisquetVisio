@@ -110,11 +110,10 @@ indiquer **Fonctionnement** sans distinguer chauffage et ECS.
 Avec un Connect actif, le thermostat affiche la dernière consigne confirmée. Le capteur **Suivi de commande Z1** indique si la modification est en attente et le bouton **Réessayer la commande Z1** permet de la relancer. Ces deux entités MQTT peuvent être affichées sur une carte Entités standard.
 Les mêmes entités existent pour Z2 et Z3 lorsqu'elles sont pilotées par le Connect actif.
 
-### Écran et bouton du Heltec V3
+### Écran et bouton des Heltec V3, V4 et V4.3
 
-Le firmware Heltec V3 détecte automatiquement l’OLED 128 × 64 à l’adresse I²C
-0x3C. Les cartes sans écran continuent de fonctionner normalement. Cette fonction
-est réservée au V3 ; elle n’active pas l’écran des autres modèles.
+Les firmwares Heltec V3, V4 et V4.3 détectent automatiquement l’OLED 128 × 64
+à l’adresse I²C 0x3C. Les cartes sans écran continuent de fonctionner normalement.
 
 Les pages présentent l’heure et l’état général, chaque zone activée (ambiance,
 consigne, mode et Boost), les mesures chaudière, puis l’adresse IP du portail,
@@ -123,6 +122,10 @@ est affichée `--`. L’indication « Radio ancienne » apparaît après 15 minu
 sans trame valide ; elle concerne la réception globale, pas l’âge individuel
 de chaque mesure. L’écran n’ajoute aucune requête radio.
 
+La page de production affiche la température ECS et les puissances sur une
+chaudière gaz. Sur une PAC, elle affiche la température du tampon et du ballon
+ECS, l’état du compresseur et l’indication d’anomalie.
+
 - **PRG, écran éteint** : réveiller la dernière page, sans changer de page.
 - **PRG, appui court** : page suivante (après le délai de double appui).
 - **PRG, double appui** : retour à l’accueil.
@@ -130,7 +133,7 @@ de chaque mesure. L’écran n’ajoute aucune requête radio.
   8 secondes. Ce choix temporaire ne provoque pas d’écriture en mémoire.
 - **RST** : redémarrage matériel ; ce bouton ne sert pas à naviguer.
 
-Dans **Paramètres → Système → Écran Heltec V3**, régler l’activation, la
+Dans **Paramètres → Système → Écran Heltec**, régler l’activation, la
 luminosité, la rotation à 180°, le défilement au démarrage et l’extinction après
 inactivité (60 secondes par défaut ; 0 pour toujours allumé). Enregistrer et
 redémarrer pour appliquer les réglages. L’extinction met seulement l’OLED en

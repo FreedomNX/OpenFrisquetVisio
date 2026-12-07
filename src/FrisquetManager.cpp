@@ -123,6 +123,7 @@ void FrisquetManager::loop()
         onRadioReceive();
     }
     if (_radio.busy()) return;
+    _chaudiere.appliquerProfil();
 
     if(_cfg.useZone1()) _zone1.loop();
     if(_cfg.useZone2()) _zone2.loop();

@@ -46,6 +46,8 @@ class Config {
         bool _useZone1 = true;
         bool _useZone2 = false;
         bool _useZone3 = false;
+        uint16_t _pacPollInterval = 150;
+        bool _pacVue = false;
     public:
         Config();
         void load();
@@ -132,4 +134,14 @@ class Config {
         bool useZone2(bool useZone2) { _useZone2 = useZone2; return _useZone2; }
         bool useZone3() { return _useZone3; }
         bool useZone3(bool useZone3) { _useZone3 = useZone3; return _useZone3; }
+
+        // Pompe à chaleur en Connect actif : secondes entre deux lectures de l'état (0x7B70) et de la zone 1.
+        uint16_t pacPollInterval() const { return _pacPollInterval; }
+        void pacPollInterval(uint16_t value) { _pacPollInterval = value >= 60 && value <= 600 ? value : 150; }
+        // Entités de la PAC déclarées : à retirer si l'identifiant redevient celui d'une chaudière.
+        bool pacVue() const { return _pacVue; }
+        void pacVue(bool value) { _pacVue = value; }
+        // Profil de machine déterminé par l'identifiant radio.
+        bool heatPump() const { return BoilerIdentity::heatPump(_boilerId); }
+        const char* nomAppareil() const { return heatPump() ? "PAC" : "chaudière"; }
 };

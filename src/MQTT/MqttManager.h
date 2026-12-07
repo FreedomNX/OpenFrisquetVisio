@@ -52,6 +52,8 @@ public:
     }
     return _mqtt.loop();
   }
+  uint32_t connectionGeneration() const { return _connectionGeneration; }
+
   bool connected() { return _mqtt.connected(); }
 
   // --- Device & Entity registration ---
@@ -70,6 +72,11 @@ public:
     if (!isRegistered(&d)) registerDevice(d);
     e.device = &d;
     d.entities[e.id] = &e;
+    // Une entité de nouveau déclarée (changement de machine) n'est plus retirée aux reconnexions.
+    const String topic = e.discoveryTopic();
+    for (auto it = _removedDiscoveryTopics.begin(); it != _removedDiscoveryTopics.end(); ++it) {
+      if (*it == topic) { _removedDiscoveryTopics.erase(it); break; }
+    }
 
     if (publishDiscovery) publishEntityDiscovery(e);
 
@@ -176,6 +183,7 @@ private:
   static constexpr uint32_t kRetryMs = 15000;
   uint32_t _lastAttemptMs = 0;
   bool _triedOnce = false;
+  uint32_t _connectionGeneration = 0;
 
   std::map<String, MqttDevice*> _devices;
   std::vector<String> _removedDiscoveryTopics;
@@ -202,6 +210,7 @@ private:
                       will ? will->payloadNotAvailable.c_str() : nullptr,
                       _opts.cleanSession)) {
 
+      ++_connectionGeneration;
       // Birth de chaque device + (re)publication des discovery + resubscribe
       for (auto i : _devices) {
         MqttDevice *d = i.second;

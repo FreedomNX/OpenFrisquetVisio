@@ -9,7 +9,7 @@ void delay(unsigned ms) {
     clockMs += ms;
 }
 struct Service {
-    unsigned calls = 0, polls = 0;
+    unsigned calls = 0, polls = 0, profils = 0;
     bool *arrivee = nullptr;
     void loop() {
         ++calls;
@@ -18,6 +18,7 @@ struct Service {
     void pollObservation() { ++polls; }
     void pollReads() {}
     void envoiZones() {}
+    void appliquerProfil() { ++profils; }
     bool historiqueEnAttente() const { return true; }
     void traiterHistorique() { ++calls; }
 };
@@ -73,7 +74,7 @@ int main() {
         app.loop();
     assert(clockMs == 500 && app._ota.calls == 50 && app.portal.calls == 50 &&
            app._mqtt.calls == 50);
-    assert(m._chaudiere.calls == 0);
+    assert(m._chaudiere.calls == 0 && m._chaudiere.profils == 0);
     assert(m._radio.polls == 50 && m.dispatches == 1 && !m._connect.calls && !m._zone1.calls);
     assert(m._satelliteZ1.polls == 50 && m._satelliteZ2.polls == 50 && m._satelliteZ3.polls == 50);
     // Un paquet arrivé pendant l'observation appartient encore à son propriétaire.
@@ -86,6 +87,8 @@ int main() {
     app.loop();
     assert(m._connect.calls == 1 && m._zone1.calls == 1 && m._satelliteZ1.calls == 1 &&
            clockMs == 520);
+    // Bascule chaudière / PAC dans la boucle principale, radio libre, hors du chemin de réception.
+    assert(m._chaudiere.profils == 1);
     assert(m._chaudiere.calls == 0);
     // Une deuxième trame relance les deux secondes, même autour du débordement de millis().
     m._radio.lastActivity = UINT32_MAX - 1500;

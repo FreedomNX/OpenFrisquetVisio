@@ -53,6 +53,9 @@ class Chaudiere {public:
     bool etatChaudiereConnu()const{return _etatChaudiereConnu;}
     void setModeFonctionnement(uint16_t);
     String getNomEtatChaudiere()const;
+    bool pac=false;
+    bool estPac()const{return pac;}
+    String nomEtatPac()const{return "PAC";}
 ''' + extract(header, 'void setEtatChaudiere(') + '\nvoid publish(){\n' + publish + '\n}\n};\n'
 code += extract(source, 'void Chaudiere::setModeFonctionnement(') + '\n'
 code += extract(source, 'String Chaudiere::getNomEtatChaudiere(') + r'''
@@ -97,6 +100,7 @@ int main(){
         b.setEtatChaudiere(0x28);b.setModeFonctionnement(0);assert(b.getNomEtatChaudiere()=="Fonctionnement");
     }
     b.setEtatChaudiere(0x20);b.publish();assert(!strcmp(b._mqtt.states[1],"OFF"));
+    b.pac=true;assert(b.getNomEtatChaudiere()=="PAC");b.pac=false;
     puts("OK: heating/DHW/idle/unknown, powers ignored, independent anomaly and recovery");
 }
 '''

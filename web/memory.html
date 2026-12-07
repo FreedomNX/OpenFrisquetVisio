@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang='fr'><head>
 <meta charset='utf-8'>
 <meta name='viewport' content='width=device-width,initial-scale=1'>
-<title>OpenFrisquetVisio – Mémoire chaudière</title>
+<title data-pac="OpenFrisquetVisio – Mémoire PAC">OpenFrisquetVisio – Mémoire chaudière</title>
 <style>
   :root{
     --bg:#f3f6fa;--card:#ffffff;--muted:#687386;--txt:#172033;
@@ -70,7 +70,7 @@
 
   <div class='topnav'>
     <a href='/' class='btn'>&larr;&nbsp;Retour</a>
-    <span class='badge'>OpenFrisquetVisio – Mémoire chaudière</span>
+    <span class='badge' data-pac="OpenFrisquetVisio – Mémoire PAC">OpenFrisquetVisio – Mémoire chaudière</span>
   </div>
 
   <div class='card'>
@@ -112,9 +112,7 @@
       <button class='btn' id='btnScan'>Scanner</button>
       <button class='btn' id='btnStop'>Stop</button>
     </div>
-    <div class='row muted'>
-      Utilise l'association Connect pour interroger la mémoire chaudière.
-    </div>
+    <div class='row muted' data-pac="Utilise l'association Connect pour interroger la mémoire de la PAC.">Utilise l'association Connect pour interroger la mémoire chaudière.</div>
     <pre id='dump'>(aucune donnée)</pre>
     <div id='msg' class='msg'></div>
   </div>
@@ -268,6 +266,19 @@ btnStop.addEventListener("click", ()=>{
   updateTimer();
 });
 selRef.addEventListener("change", updateTimer);
+
+// Sur pompe à chaleur, data-pac remplace le libellé ; celui de la chaudière est gardé pour y revenir.
+function libellesMachine(pac){
+  document.querySelectorAll("[data-pac]").forEach(element => {
+    element.dataset.chaudiere ??= element.textContent;
+    element.textContent = pac ? element.dataset.pac : element.dataset.chaudiere;
+  });
+}
+
+fetch("/api/status", { cache:"no-store" })
+  .then(r => r.json())
+  .then(status => libellesMachine(status.heatPump === true))
+  .catch(() => {});
 </script>
 
 </body></html>

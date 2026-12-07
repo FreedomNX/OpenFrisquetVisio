@@ -17,6 +17,10 @@ constexpr uint32_t espacement = 1000, margeEmission = 400;
 constexpr uint32_t finEmissions = 2 * espacement + margeEmission;
 constexpr uint32_t finConfirmation = 5000, attenteStatut = 610000;
 
+uint32_t decalageStatut(uint8_t numeroZone) {
+    return numeroZone > 0 ? decalageStatutZone * (numeroZone - 1) : 0;
+}
+
 String nomPreset(Zone::MODE_ZONE mode, byte options) {
     if(mode == Zone::MODE_ZONE::AUTO) {
         if(options & 0x02) return (options & 0x01) ? "Dérogation Confort" : "Dérogation Réduit";
@@ -830,7 +834,7 @@ void Zone::observerStatut(uint32_t reception, byte association) {
     _statutConnu = true;
     _associationSatellite = association;
     if(enAttente() && _fenetre == Fenetre::CycleSuivant) {
-        _ouverture = reception + ouvertures[0];
+        _ouverture = reception + ouvertures[0] - decalageStatut(getNumeroZone());
         _fenetre = Fenetre::CycleEnCours;
         publishMqtt();
     }
@@ -851,9 +855,7 @@ bool Zone::planifierFenetre(uint32_t maintenant) {
     if(!_statutConnu || _tentative >= MAX_FENETRES) return false;
     const uint32_t age = maintenant - _statut;
     if(age > cycleStatut + toleranceStatut) return false;
-    const uint8_t numeroZone = getNumeroZone();
-    const uint32_t decalage = numeroZone > 0
-        ? decalageStatutZone * (numeroZone - 1) : 0;
+    const uint32_t decalage = decalageStatut(getNumeroZone());
     // Après le dernier pic, la carte peut déjà estimer le premier du cycle
     // suivant. Seul le prochain statut de cette zone autorisera son émission.
     _fenetre = Fenetre::CycleSuivant;

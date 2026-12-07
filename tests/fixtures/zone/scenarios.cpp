@@ -1197,6 +1197,57 @@ void verifierStatutManquantAuChangementDeCycle() {
     assert(emissions.size() == 1);
 }
 
+void verifierChangementCycleToutesZones() {
+    for(uint32_t origine : {0U, 0xffff0000U}) {
+        for(unsigned numero : {1U, 2U, 3U}) {
+            for(bool quatreFenetres : {false, true}) {
+                Banc banc;
+                tempsMs = origine;
+                preparerConnect(banc);
+                banc.config.useZone2(true);
+                banc.config.useZone3(true);
+                Zone& zone = numero == 1 ? banc.z1 : numero == 2 ? banc.z2 : banc.z3;
+                const byte id = ID_ZONE_1 + numero - 1;
+                const uint32_t decalage = 24300 * (numero - 1);
+                if(numero != 1) {
+                    initialiser(zone, Zone::CONNECT);
+                    zone.setMode(Zone::CONFORT);
+                    zone.setProgrammation(programmeReduit(), true);
+                    tempsMs = banc.origine + decalage;
+                    observer(banc, statut(id));
+                }
+                if(quatreFenetres) {
+                    assert(zone.appliquerConsigne(21));
+                    for(uint32_t debut : {120000U, 264000U, 408000U, 552000U}) {
+                        for(uint32_t delta : {0U, 1000U, 2000U, 5000U}) avancer(banc, debut + delta);
+                    }
+                    assert(emissions.size() == 12 && zone.tentative() == 5);
+                } else {
+                    avancer(banc, 560000);
+                    assert(zone.appliquerConsigne(21) && zone.tentative() == 1);
+                }
+                const size_t avant = emissions.size();
+                avancer(banc, 600000 + decalage);
+                observer(banc, statut(id));
+                assert(zone.tentative() == (quatreFenetres ? 5 : 1));
+                // Le nouveau statut confirme le repère sans décaler le départ global.
+                avancer(banc, 719999);
+                assert(emissions.size() == avant);
+                for(uint32_t delta : {0U, 1000U, 2000U}) {
+                    avancer(banc, 720000 + delta);
+                    assert(emissions.size() == avant + delta / 1000 + 1);
+                    assert(emissions.back()[4] == id);
+                }
+                avancer(banc, 725000);
+                if(quatreFenetres) assert(zone.nonConfirmee());
+                else assert(zone.enAttente() && zone.tentative() == 2);
+                avancer(banc, 720000 + decalage + 6000);
+                assert(emissions.size() == avant + 3);
+            }
+        }
+    }
+}
+
 void verifierFenetresSimultanees() {
     Banc banc;
     preparerConnect(banc);
@@ -1475,6 +1526,7 @@ int main(int argc, char** argv) {
     verifierCinqFenetres();
     verifierAccuseIntermediaire();
     verifierStatutManquantAuChangementDeCycle();
+    verifierChangementCycleToutesZones();
     verifierFenetresSimultanees();
     verifierSynchronisation();
     verifierRepriseConsommation();

@@ -31,7 +31,11 @@ with tempfile.TemporaryDirectory(prefix="ofv-zone-replay-") as tmp:
             r"^#.*\n", "", (ROOT / "src/Frisquet/Satellite.h").read_text(), flags=re.M
         ).replace("private:", "public:")
     )
-    methods = zone[zone.index("namespace {") : zone.index("void Zone::loadConfig")]
+    # Ce scénario utilise les libellés de mode, sans le planificateur radio.
+    methods = "namespace {\n" + "\n".join(
+        extract(zone, signature)
+        for signature in ["String nomPreset(", "String nomRegime("]
+    ) + "\n}\n"
     for signature in [
         "Zone::MODE_ZONE Zone::getMode(",
         "void Zone::setMode(MODE_ZONE",

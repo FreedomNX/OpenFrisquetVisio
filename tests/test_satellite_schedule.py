@@ -89,7 +89,7 @@ struct Zone {
     void publishMqtt(){}
 };
 struct Config {bool connect=true;bool useConnect(){return connect;}};
-struct Boiler {void publishMqtt(){}};
+struct Boiler {bool pac=false;void publishMqtt(){}bool estPac(){return pac;}};
 struct Satellite {
     Zone _zone;Config cfg;Boiler _chaudiere;FrisquetRadio radioMock;
     byte zone;
@@ -112,7 +112,8 @@ struct Satellite {
     bool recupererDate(){++dates;return exchange(false);}
     bool recupererInfosChaudiere(){++infos;return exchange(false);}
     bool envoyerConsigne(){++consignes;return exchange(true);}
-    bool recupererTemperatureCDC(){return true;}
+    unsigned cdc=0;
+    bool recupererTemperatureCDC(){++cdc;return true;}
     void loop();
     RadioSchedule _consigneSchedule;
 ''' + satellite_fields + '\n};\n' + extract('src/Frisquet/Satellite.cpp', 'void Satellite::loop(') + r'''
@@ -242,6 +243,12 @@ int main(){
     }
     tick=30000;Satellite sameSlot(1);sameSlot._zone.lastChange=tick;
     sameSlot.loop();sameSlot.loop();assert(sameSlot.consignes==1);
+    // Without Connect, Z1 reads the heating body at :03 and :08, never on a heat pump.
+    for(bool pac: {false,true}){
+        tick=0;Satellite alone(1);alone.cfg.connect=false;alone._chaudiere.pac=pac;
+        for(uint32_t step=0;step<7000;++step){alone.loop();delay(100);}
+        assert(pac ? alone.cdc==0 : alone.cdc>=2);
+    }
     tick=0;Satellite physical(1);physical._modeVirtuel=false;physical.loop();
     assert(physical.radioMock.sent.empty());
     synced=false;tick=30000;assert(RadioSchedule::clockSeconds()==30);

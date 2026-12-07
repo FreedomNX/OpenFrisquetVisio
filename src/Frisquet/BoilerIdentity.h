@@ -8,8 +8,9 @@ inline uint8_t alternate(uint8_t id) { return id == 0x84 ? 0x80 : 0x84; }
 inline uint16_t memoryOffset(uint8_t id) { return id == 0x84 ? 0xC8 : 0; }
 // Pompe à chaleur (observé sur une TEAMAO 4 SWELL, identifiant 0x84, firmware 36.05.0111) : mode ECS codé
 // autrement, pas de consommations en 0x7AE0 / 0xA063, état de la PAC dans 0x7B70-0x7BD2.
-// Candidat uniquement : le profil effectif exige une confirmation de la mémoire.
 inline bool heatPump(uint8_t id) { return id == 0x84; }
+// Nom de la machine dans les messages du journal.
+inline const char* name(uint8_t id) { return heatPump(id) ? "PAC" : "chaudière"; }
 // Mode ECS en 0xA0FC sur une PAC (écrit par la box Connect) : B9 Max, 99 Eco, 91 Eco+, 81 Stop.
 // Conversion vers / depuis les codes de mode ECS de la chaudière (Chaudiere::MODE_ECS) ; 0xFF = inconnu.
 constexpr uint8_t HEAT_PUMP_ECS[][2] = {{0xB9, 0x00}, {0x99, 0x08}, {0x91, 0x18}, {0x81, 0x28}};

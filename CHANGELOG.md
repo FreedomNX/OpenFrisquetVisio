@@ -16,13 +16,11 @@
   `0x7AA8`, `0x7B8C` et `0x7BA8`. Le mode ECS utilise les codes de la PAC (`B9` Max,
   `99` Eco, `91` Eco+, `81` Stop) et les consommations chaudière ne sont plus lues.
   Si l'identifiant redevient `0x80`, les entités de la PAC sont retirées, même
-  après un redémarrage. En Connect actif, un appareil `0x84` qui refuse trois fois
-  de suite la lecture de `0x7B70` n'est pas traité comme une PAC (profil
-  chaudière, conservé jusqu'à un changement d'identifiant ou de NetworkID).
-  Le profil PAC n'est activé qu'après une réponse valide de `0x7B70` (en actif
-  comme en passif). En actif, aucune lecture gaz ni commande ECS n'est lancée
-  pendant l'identification. Les reconnexions MQTT déclenchent la republication
-  des valeurs PAC connues même si aucune lecture n'a eu lieu durant la coupure.
+  après un redémarrage. Le profil dépend uniquement de l'identifiant radio :
+  `0x80` désigne une chaudière gaz, `0x84` une PAC. Les erreurs de lecture ne
+  changent pas ce profil et ne déclenchent pas de lectures gaz sur une PAC.
+  Les valeurs PAC connues sont republiées après une reconnexion MQTT même si
+  aucune lecture n'a eu lieu durant la coupure.
 - Sur pompe à chaleur, les entités propres au gaz (température CDC et fumées,
   puissances instantanées, consommations de la veille et de l'année) ne sont plus
   déclarées et Home Assistant les supprime, y compris quand l'identifiant `0x84`

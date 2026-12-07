@@ -122,50 +122,6 @@ int main() {
     FrisquetRadio::receivedFlag = false;
     clockMs = 0;
     seconds = 0;
-    {
-        // Aucun profil PAC ni consommation sur un 0x84 encore non identifié.
-        FrisquetManager unknown;
-        unknown._cfg.boiler = 0x84;
-        unknown._cfg.confirmee = false;
-        unknown._connect.handleModeEcsCommand("Eco");
-        assert(unknown.boiler.writes == 0 && unknown.boiler.mode == Chaudiere::MODE_ECS::INCONNU);
-        tick(unknown, 0); tick(unknown, 30);
-        assert(address(unknown._radio) == 0x7b70 && !unknown._cfg.heatPump());
-        answer(unknown, 40);
-        assert(unknown._cfg.heatPump() && unknown._cfg.saves == 1);
-        assert(unknown._connect._initialReadPending && unknown._connect._readKind == Kind::Firmware);
-        tick(unknown, 50); tick(unknown, 80);
-        assert(address(unknown._radio) == 0x7541); // La collecte normale commence après la preuve.
-    }
-    {
-        // Un délai radio ne transforme pas un candidat en chaudière gaz.
-        FrisquetManager unknown;
-        unknown._cfg.boiler = 0x84; unknown._cfg.confirmee = false;
-        for (uint32_t t = 0; t < 10000; t += 10) tick(unknown, t);
-        assert(unknown._cfg.pacAIdentifier() && !unknown._cfg.refusee && !unknown._cfg.saves);
-        for (const auto& frame : unknown._radio.sent)
-            assert((uint16_t(frame[6]) << 8 | frame[7]) == 0x7b70);
-    }
-    {
-        // Trois refus explicites identifient un 0x84 gaz ; aucune lecture gaz avant ces refus.
-        FrisquetManager gas;
-        gas._cfg.boiler = 0x84; gas._cfg.confirmee = false;
-        size_t vus = 0;
-        for (uint32_t t = 0; t < 470000; t += 10) {
-            if (gas._radio.sent.size() > vus) {
-                vus = gas._radio.sent.size();
-                const uint16_t a = address(gas._radio);
-                auto p = reply(gas._radio);
-                if (a == 0x7b70) { p.data.resize(7); p.data[5] = 0x83; p.data[6] = 0x02; }
-                else assert(gas._cfg.refusee);
-                gas._radio.packets.push_back(p);
-            }
-            tick(gas, t);
-        }
-        assert(gas._cfg.refusee && !gas._cfg.heatPump() && !gas._connect._initialReadPending);
-    }
-    clockMs = 0;
-    seconds = 0;
     FrisquetManager boot;
     boot._zone2.source = Zone::SOURCE::SATELLITE;
     tick(boot, 0);
@@ -295,36 +251,28 @@ int main() {
         assert(pac._radio.sent.size() == 3 && address(pac._radio) == 0x7b70);
     }
     {
-        // 0x84 qui refuse (0x83) la lecture de 0x7B70 : pas une PAC. Trois refus de suite (deux ne suffisent pas)
-        // font passer au profil chaudière, enregistré, et arrêtent les lectures PAC.
+        // Les refus de mémoire ne changent pas le profil identifié par 0x84.
         FrisquetManager pac;
         pac._cfg.boiler = 0x84;
         pac._connect._initialReadPending = false;
         seconds = 200;
         size_t vus = 0;
-        std::vector<uint16_t> lues;
-        auto avancer = [&](uint32_t debut, uint32_t fin) {
-            for (uint32_t t = debut; t < fin; t += 10) {
-                if (pac._radio.sent.size() > vus) {
-                    vus = pac._radio.sent.size();
-                    lues.push_back(address(pac._radio));
-                    auto p = reply(pac._radio);
-                    if (address(pac._radio) == 0x7b70) { p.data.resize(7); p.data[5] = 0x83; p.data[6] = 0x02; }
-                    pac._radio.packets.push_back(p);
+        unsigned refus = 0;
+        for (uint32_t t = 150000; t < 1200000; t += 10) {
+            if (pac._radio.sent.size() > vus) {
+                vus = pac._radio.sent.size();
+                const uint16_t a = address(pac._radio);
+                assert(a != 0x7ae0 && a != 0xa063 && a != 0xa07b);
+                auto p = reply(pac._radio);
+                if (a == 0x7b70) {
+                    ++refus; p.data.resize(7); p.data[5] = 0x83; p.data[6] = 0x02;
                 }
-                tick(pac, t);
+                pac._radio.packets.push_back(p);
             }
-        };
-        avancer(150000, 300000 + 20000);
-        assert(pac._connect._refusPac == 2 && !pac._cfg.refusee && pac._cfg.heatPump());
-        assert(std::count(lues.begin(), lues.end(), 0x7aa8) == 2);
-        avancer(300000 + 20000, 450000 + 20000);
-        assert(pac._cfg.refusee && !pac._cfg.heatPump() && pac._cfg.saves == 1);
-        assert(std::count(lues.begin(), lues.end(), 0x7aa8) == 2 && pac._connect._readKind == Kind::None);
-        const size_t avant = lues.size();
-        avancer(450000 + 20000, 1200000);
-        for (size_t i = avant; i < lues.size(); ++i)
-            assert(lues[i] != 0x7b70 && lues[i] != 0x7aa8 && lues[i] != 0x7b8c && lues[i] != 0x7ba8);
+            tick(pac, t);
+            assert(pac._cfg.heatPump());
+        }
+        assert(refus >= 6 && pac._cfg.saves == 0);
     }
     {
         FrisquetManager pac;

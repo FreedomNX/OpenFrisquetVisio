@@ -527,18 +527,10 @@ régulation « température extérieure seule », une zone). La PAC n'a pas de c
 (températures CDC et fumées, puissances instantanées, consommations) ne sont pas
 déclarées et leur découverte est retirée de Home Assistant ; l'état et l'anomalie
 s'appellent « État PAC » et « Anomalie PAC », le mode ECS propose Max, Eco, Eco+ et Stop.
-L'identifiant `0x84` seul ne suffit pas à activer le profil PAC : une réponse valide
-au bloc spécifique `0x7B70` (28 mots) est nécessaire. En Connect passif, elle doit
-être observée dans les échanges de la box, sans aucune émission supplémentaire.
-Les entités gaz restent présentes jusqu'à cette confirmation.
-En Connect actif, cette identification précède la collecte initiale : aucune
-consommation gaz n'est lue et aucune commande ECS n'est envoyée tant que le profil
-est indéterminé. Un échec de transport laisse l'identification en attente ; trois
-refus explicites (`83 02`) permettent de poursuivre avec le profil chaudière.
-La confirmation ou le refus sont conservés au redémarrage et oubliés si le
-NetworkID ou l'identifiant de l'appareil change. Sans Connect, aucune lecture
-supplémentaire d'identification n'est émise : le profil PAC nécessite une
-confirmation déjà enregistrée ; sinon le comportement historique est conservé.
+Le profil dépend directement de l'identifiant radio : **`0x80` = chaudière gaz,
+`0x84` = pompe à chaleur**, en Connect actif, passif ou avec un satellite seul.
+Un refus de lecture mémoire est signalé, sans faire basculer une PAC en chaudière
+ni déclencher de lectures de consommation gaz.
 Les valeurs PAC connues sont republiées à la lecture suivant une reconnexion MQTT,
 même si la coupure complète est survenue entre deux lectures.
 

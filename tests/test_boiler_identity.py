@@ -47,7 +47,7 @@ void logRadio(bool,byte*,size_t,float=0){}
 std::string byteArrayToHexString(byte*,size_t){return "synthetic";}
 ''' + extract('src/Frisquet/Utils.h', 'struct fword') + ';\n' + extract('src/Frisquet/Utils.h', 'struct Date') + r''';
 struct Config {
-    uint8_t _boilerId=0x80;bool _boilerIdKnown=false,passive=false,_pacRefusee=false,_pacConfirmee=false;
+    uint8_t _boilerId=0x80;bool _boilerIdKnown=false,passive=false;
     unsigned saves=0;
     NetworkID network{1,2,3,4};
     bool useConnectPassive(){return passive;}
@@ -130,16 +130,13 @@ struct FrisquetManager {
     ('src/FrisquetManager.cpp', 'bool FrisquetManager::recupererNetworkID('),
 )) + '\n' + passive + r'''
 int main(){
-    {   // 0x84 sans mémoire de PAC : profil chaudière, oublié dès que l'identifiant change.
-        Config cfg;cfg._boilerId=0x84;cfg._boilerIdKnown=true;
-        assert(!cfg.heatPump());
-        cfg._pacConfirmee = true;
-        assert(cfg.heatPump() && std::string(cfg.nomAppareil())=="PAC");
-        cfg._pacRefusee=true;
-        assert(!cfg.heatPump() && std::string(cfg.nomAppareil())=="chaudière" && cfg.boilerMemoryOffset()==0xC8);
-        assert(!cfg.boilerId(0x84) && cfg._pacRefusee);
-        assert(cfg.boilerId(0x80) && !cfg._pacRefusee && !cfg.heatPump());
-        assert(!cfg.boilerId(0x80) && cfg.boilerId(0x84) && !cfg.heatPump() && !cfg._pacConfirmee);
+    {   // Le profil ne dépend que de l'identifiant radio.
+        Config cfg;
+        assert(!cfg.heatPump() && std::string(cfg.nomAppareil())=="chaudière");
+        assert(cfg.boilerId(0x84) && cfg.heatPump() && cfg.boilerMemoryOffset()==0xC8);
+        assert(std::string(cfg.nomAppareil())=="PAC");
+        assert(!cfg.boilerId(0x84) && cfg.heatPump());
+        assert(cfg.boilerId(0x80) && !cfg.heatPump() && cfg.boilerMemoryOffset()==0);
     }
     for(byte id: {0x80,0x84})for(byte device: {0x7E,0x08,0x09,0x0A}){
         Config cfg;FrisquetRadio radio;radio.responding=id;

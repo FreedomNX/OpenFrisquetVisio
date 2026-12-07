@@ -225,7 +225,7 @@ void verifierStatutChaudiereConnect() {
     for (byte boiler : {0x80, 0x84}) {
         Banc banc;
         banc.config.useConnect(true);
-        banc.config.boilerId(boiler); banc.config.pacConfirmee(boiler == 0x84);
+        banc.config.boilerId(boiler);
         banc.connect.setIdAssociation(0xAC);
         initialiser(banc.z1, Zone::CONNECT);
         initialiser(banc.z2, Zone::CONNECT);
@@ -388,7 +388,7 @@ void verifierStatutChaudiereConnect() {
 
         Banc passif;
         passif.config.useConnect(true); passif.config.useConnectPassive(true);
-        passif.config.boilerId(boiler); passif.config.pacConfirmee(boiler == 0x84); passif.connect.setIdAssociation(0xAC);
+        passif.config.boilerId(boiler); passif.connect.setIdAssociation(0xAC);
         passif.chaudiere.begin();
         passif.connect.loop(); passif.connect.pollReads();
         assert(emissions.empty() && !passif.radio.busy());
@@ -437,7 +437,7 @@ void verifierProfilPac() {
     {
         Banc banc;
         banc.config.useConnect(true); banc.config.useConnectPassive(true);
-        banc.config.boilerId(0x84); banc.config.pacConfirmee(true);
+        banc.config.boilerId(0x84);
         banc.connect.setIdAssociation(0xAC);
         initialiser(banc.z1, Zone::CONNECT);
         initialiser(banc.z2, Zone::CONNECT);
@@ -524,7 +524,7 @@ void verifierProfilPac() {
         banc.chaudiere.begin();
         verifierEntitesMachine(false);
         banc.chaudiere.setTemperatureCDC(60);
-        banc.config.boilerId(0x84); banc.config.pacConfirmee(true);
+        banc.config.boilerId(0x84);
         assert(!banc.chaudiere.pac().active() && !publications.count(configuration("binary_sensor", "pacCompresseur")));
         banc.chaudiere.appliquerProfil();
         banc.chaudiere.publishMqtt();
@@ -544,7 +544,7 @@ void verifierProfilPac() {
 void verifierPacSansConnect() {
     Banc banc;
     banc.config.useSatelliteZ1(true);
-    banc.config.boilerId(0x84); banc.config.pacConfirmee(true);
+    banc.config.boilerId(0x84);
     banc.chaudiere.begin();
     banc.chaudiere.appliquerProfil();
     for (const char* id : ENTITES_GAZ) assert(publications.at(configuration("sensor", id)).empty());
@@ -565,7 +565,7 @@ void verifierRetraitPacApresRedemarrage() {
         Banc banc;
         banc.config.load();
         banc.config.useConnect(true);
-        banc.config.boilerId(0x84); banc.config.pacConfirmee(true);
+        banc.config.boilerId(0x84);
         banc.chaudiere.begin();
         assert(banc.chaudiere.pac().active() && pacVueEnregistree());
     }
@@ -602,7 +602,7 @@ void verifierRetraitPacApresRedemarrage() {
 void verifierModeEcsPacActif() {
     Banc banc;
     banc.config.useConnect(true);
-    banc.config.boilerId(0x84); banc.config.pacConfirmee(true);
+    banc.config.boilerId(0x84);
     banc.connect.setIdAssociation(0xAC);
     initialiser(banc.z1, Zone::CONNECT);
     initialiser(banc.z2, Zone::CONNECT);
@@ -1421,46 +1421,7 @@ void verifierModeInconnuAccuse() {
     }
 }
 
-void verifierIdentificationPacPassive() {
-    Banc b;
-    b.config.load();
-    b.config.setNetworkID(NetworkID(1,2,3,4));
-    b.config.boilerId(0x84);
-    b.config.useConnect(true); b.config.useConnectPassive(true);
-    b.connect.setIdAssociation(0xAC);
-    initialiser(b.z1, Zone::CONNECT); initialiser(b.z2, Zone::CONNECT); initialiser(b.z3, Zone::CONNECT);
-    b.chaudiere.begin();
-    assert(!b.config.heatPump() && b.config.pacAIdentifier());
-    assert(b.appareil.entities.count("temperatureCDC") != 0 && !b.chaudiere.pac().active());
-    auto lire = [&](uint16_t adresse, byte declare) {
-        Trame requete = {0x84,0x7E,0xAC,0x41,1,3,byte(adresse>>8),byte(adresse),0,28};
-        reception = {0x7E,0x84,0xAC,0x41,0x81,3,declare};
-        reception.resize(7 + declare, 0); reception[7] = 3;
-        return b.connect.onReceive(requete.data(), requete.size());
-    };
-    assert(lire(0x7AA8, 56)); // Le bloc commun ne constitue pas une preuve PAC.
-    assert(!b.config.heatPump() && b.appareil.entities.count("temperatureCDC") != 0);
-    assert(lire(0x7AE0, 56)); // Un 0x84 gaz passif garde aussi ses consommations.
-    assert(b.chaudiere.getConsommationECS() == 0 && b.chaudiere.getConsommationChauffage() == 0);
-    assert(!lire(0x7B70, 54));
-    assert(!b.config.heatPump() && b.config.pacAIdentifier());
-    assert(lire(0x7B70, 56));
-    assert(b.config.heatPump() && b.chaudiere.pac().active());
-    assert(!b.appareil.entities.count("temperatureCDC"));
-    assert(publications.at("frisquet/pac/pacCompresseur") == "ON");
-    assert(emissions.empty()); // L'identification passive n'a jamais émis.
-    Config reboot; reboot.load();
-    assert(reboot.heatPump() && reboot.pacConfirmee());
-    reboot.setNetworkID(NetworkID(9,8,7,6));
-    assert(!reboot.heatPump() && reboot.pacAIdentifier());
-    reboot.pacRefusee(true); reboot.save();
-    Config gas; gas.load(); assert(!gas.heatPump() && gas.pacRefusee());
-    gas.setNetworkID(NetworkID(2,2,2,2));
-    assert(!gas.pacRefusee() && gas.pacAIdentifier());
-}
-
 int main(int argc, char** argv) {
-    verifierIdentificationPacPassive();
     verifierStatutChaudiereConnect();
     verifierProfilPac();
     verifierPacSansConnect();

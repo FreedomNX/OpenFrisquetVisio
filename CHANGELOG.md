@@ -68,6 +68,9 @@
 
 ### Corrections
 
+- Lorsque la chaudière renvoie zéro pour les fumées, Home Assistant et le portail
+  indiquent que la température des fumées n’est pas renseignée
+  ([#94](https://github.com/FreedomNX/OpenFrisquetVisio/issues/94)).
 - Pompe à chaleur : « Production ECS » ne s'affiche plus pendant le chauffage. Elle
   vient maintenant de la sortie eau chaude de la PAC (`0x7B71`, bit `0x04`) ou de
   la consigne de départ au-dessus du départ maxi ; le bit 3 de `0x7B70`, levé

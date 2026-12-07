@@ -1328,6 +1328,24 @@ void verifierSynchronisation() {
     assert(emissions.size() == 1 && emissions.back()[4] == ID_ZONE_3);
 }
 
+void verifierTemperatureFumeesNonRenseignee() {
+    Banc banc;
+    banc.chaudiere.begin();
+    const String sujet = "frisquet/chaudiere/temperatureFumees";
+    auto publier = [&](float temperature) {
+        banc.chaudiere.setTemperatureFumees(temperature);
+        banc.chaudiere.publishMqtt();
+    };
+
+    publier(53.5f);
+    assert(publications.at(sujet) == "53.50");
+    publier(0.0f);
+    assert(isnan(banc.chaudiere.getTemperatureFumees()));
+    assert(publications.at(sujet) == "None");
+    publier(0.05f);
+    assert(publications.at(sujet) == "0.05");
+}
+
 void verifierRepriseConsommation() {
     Banc banc;
     auto& chaudiere = banc.chaudiere;
@@ -1529,6 +1547,7 @@ int main(int argc, char** argv) {
     verifierChangementCycleToutesZones();
     verifierFenetresSimultanees();
     verifierSynchronisation();
+    verifierTemperatureFumeesNonRenseignee();
     verifierRepriseConsommation();
     verifierStatistiquesConsommation();
     verifierPilotagePhysiqueEtPortail();

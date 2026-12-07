@@ -82,7 +82,10 @@ public:
     void setTemperatureExterieure(float temperature);
     void setTemperatureECS(float temperature);
     void setTemperatureCDC(float temperature);
-    void setTemperatureFumees(float temperature) { _temperatureFumees = temperature; }
+    void setTemperatureFumees(float temperature) {
+        // Pour les fumées, traiter le mot radio 0x0000 comme une mesure non renseignée.
+        _temperatureFumees = temperature == 0.0f ? NAN : temperature;
+    }
     void setPuissanceInstantaneeECS(float puissance) { _puissanceInstantaneeECS = puissance; }
     void setPuissanceInstantaneeChauffage(float puissance) { _puissanceInstantaneeChauffage = puissance; }
 

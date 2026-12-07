@@ -239,6 +239,8 @@ void Chaudiere::publierGaz() {
     }
     if (!isnan(getTemperatureFumees())) {
         _mqtt.publishState(_mqttEntities.tempFumees, getTemperatureFumees());
+    } else {
+        _mqtt.publishState(_mqttEntities.tempFumees, "None");
     }
     if (!isnan(getPuissanceInstantaneeECS())) {
         _mqtt.publishState(_mqttEntities.puissanceInstantaneeECS, getPuissanceInstantaneeECS());

@@ -40,6 +40,8 @@ public:
     // Mots lus à partir de `adresse` (octets de données de la réponse, poids fort d'abord).
     void appliquer(uint16_t adresse, const byte* donnees, uint16_t mots);
     bool mot(uint16_t adresse, uint16_t& valeur) const;
+    float temperatureTampon() const; // NAN avant la première lecture ou sans sonde.
+    bool etatCompresseur(bool& enMarche) const; // Faux tant que l'état n'a pas été lu.
     // Production ECS en cours : sortie eau chaude (bit 0x04 de 0x7B71), ou consigne de départ (0x7B7B) au-dessus
     // du départ maxi du circuit 1 (0x7BAA), que seule la consigne ECS dépasse.
     bool productionEcs() const;

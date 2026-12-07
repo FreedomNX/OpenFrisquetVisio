@@ -292,6 +292,9 @@ void verifierStatutChaudiereConnect() {
         collecter(initiales, 0x29);
         assert(banc.chaudiere.etatChaudiereConnu() && publications.at(topic) == "ON");
         if (boiler == 0x84) {
+            bool compresseur = false;
+            assert(banc.chaudiere.pac().etatCompresseur(compresseur) && compresseur);
+            assert(banc.chaudiere.pac().temperatureTampon() == 24.6f);
             assert(publications.at("frisquet/pac/pacCompresseur") == "ON");
             assert(publications.at("frisquet/pac/pacCirculateur") == "ON");
             assert(publications.at("frisquet/pac/pacEcsEnCours") == "OFF");
@@ -477,6 +480,9 @@ void verifierProfilPac() {
             return banc.connect.onReceive(demande.data(), demande.size());
         };
         assert(!lecturePac(0x53, 0x7B70, 40));
+        auto& pac = banc.chaudiere.pac();
+        bool compresseur = true;
+        assert(!pac.etatCompresseur(compresseur) && isnan(pac.temperatureTampon()));
         assert(!publications.count("frisquet/pac/pacCompresseur"));
         // La bonne taille est décodée.
         assert(lecturePac(0x54, 0x7B70, 56));
@@ -499,6 +505,20 @@ void verifierProfilPac() {
         publications.clear();
         assert(lecturePac(0x57, 0x7B8C, 56));
         assert(publications.at("frisquet/pac/pacCompresseur") == "ON");
+
+        // L'OLED et MQTT distinguent arrêt, absence de sonde et température négative.
+        const byte etatArret[] = {0x02, 0x01};
+        const byte sansSonde[] = {0x04, 0xF6};
+        const byte tamponNegatif[] = {0xFF, 0xEC};
+        pac.appliquer(0x7B70, etatArret, 1);
+        pac.appliquer(0x7B78, sansSonde, 1);
+        assert(pac.etatCompresseur(compresseur) && !compresseur);
+        assert(isnan(pac.temperatureTampon()));
+        assert(publications.at("frisquet/pac/pacCompresseur") == "OFF");
+        assert(publications.at("frisquet/pac/pacTemperatureTampon") == "None");
+        pac.appliquer(0x7B78, tamponNegatif, 1);
+        assert(pac.temperatureTampon() == -2.0f);
+        assert(publications.at("frisquet/pac/pacTemperatureTampon") == "-2.0");
 
         // Pas de consommation : 0x7AE0 contient autre chose, 0xA063 n'a pas de sens.
         requete = {0x84, 0x7E, 0xAC, 0x52, 1, 3, 0x7A, 0xE0, 0, 0x1C};

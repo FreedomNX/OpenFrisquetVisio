@@ -3,11 +3,22 @@
 
 namespace {
 using D = PompeAChaleur::Decodage;
+constexpr uint16_t ADRESSE_ETAT = 0x7B70, ADRESSE_TAMPON = 0x7B78;
+constexpr uint8_t BIT_COMPRESSEUR = 0;
+constexpr uint16_t PAS_DE_SONDE = 0x04F6;
+
+double temperatureEnDixiemes(uint16_t mot) {
+    return mot == PAS_DE_SONDE ? NAN : static_cast<int16_t>(mot) / 10.0;
+}
+
+bool bitOctetHaut(uint16_t mot, uint8_t bit) {
+    return ((mot >> 8) >> bit) & 1;
+}
 
 // Seules les valeurs recoupées (écran de la PAC, cloud Frisquet, compteur électrique, essais) sont publiées.
 const PompeAChaleur::Valeur VALEURS[] = {
     // 0x7B70 : octet haut = bits d'état
-    {"pacCompresseur", "Compresseur", 0x7B70, D::BitHaut, 0, nullptr, "running", nullptr, false},
+    {"pacCompresseur", "Compresseur", ADRESSE_ETAT, D::BitHaut, BIT_COMPRESSEUR, nullptr, "running", nullptr, false},
     {"pacCirculateur", "Circulateur", 0x7B70, D::BitHaut, 1, nullptr, "running", nullptr, false},
     {"pacEcsEnCours", "Production ECS en cours", 0x7B70, D::ProductionEcs, 0, nullptr, "heat", nullptr, false},
     // 0x7B73 : mode ECS appliqué par la PAC (E0 Max, 60 Eco, 40 Eco+, 00 Stop)
@@ -15,7 +26,7 @@ const PompeAChaleur::Valeur VALEURS[] = {
     {"pacDebitCondenseur", "Débit condenseur", 0x7B74, D::Entier, 0, "L/h", "volume_flow_rate", "measurement", false},
     // 0x7B78 : « T tampon » du menu Info de la PAC (eau chauffée par le condenseur, aussi dans le champ « corps de
     // chauffe » du bloc Information) ; 0x7B75 est le départ vers les radiateurs, publié par la zone 1 (0x7AC6).
-    {"pacTemperatureTampon", "Température tampon", 0x7B78, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
+    {"pacTemperatureTampon", "Température tampon", ADRESSE_TAMPON, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
     {"pacConsigneTampon", "Consigne tampon", 0x7B77, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
     // Retour d'eau du condenseur : avec le tampon et le débit, la chaleur intégrée suit le compteur 0x7B8E.
     {"pacTemperatureRetour", "Température retour PAC", 0x7B7D, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
@@ -50,7 +61,6 @@ constexpr size_t NB_VALEURS = sizeof(VALEURS) / sizeof(VALEURS[0]);
 // consigne de départ Z1) ou avec le tampon (0x7B78, publié avant sous le nom « Température départ PAC »), ou mal
 // décodée (octet bas de 0x7BA8, pris pour la commande du circulateur en % : il vaut aussi 0x81).
 const char* const OBSOLETES[] = {"pacTemperatureBallonEcs", "pacConsigneEauZ1", "pacTemperatureDepart", "pacCommandeCirculateur"};
-constexpr uint16_t PAS_DE_SONDE = 0x04F6;
 const char* composant(const PompeAChaleur::Valeur& v) {
     return v.decodage == D::BitHaut || v.decodage == D::BitBas || v.decodage == D::ProductionEcs ? "binary_sensor" : "sensor";
 }
@@ -111,6 +121,18 @@ bool PompeAChaleur::mot(uint16_t adresse, uint16_t& valeur) const {
     return true;
 }
 
+float PompeAChaleur::temperatureTampon() const {
+    uint16_t valeur;
+    return mot(ADRESSE_TAMPON, valeur) ? temperatureEnDixiemes(valeur) : NAN;
+}
+
+bool PompeAChaleur::etatCompresseur(bool& enMarche) const {
+    uint16_t valeur;
+    if (!mot(ADRESSE_ETAT, valeur)) return false;
+    enMarche = bitOctetHaut(valeur, BIT_COMPRESSEUR);
+    return true;
+}
+
 bool PompeAChaleur::productionEcs() const {
     // 0x7B71 bit 0x04 : sortie eau chaude de la PAC, levée pendant toute la chauffe du ballon (03/12 22:08-22:45)
     // et jamais en chauffage. Le bit 3 de l'octet haut de 0x7B70 n'est pas l'ECS : il se lève 15 à 20 minutes en
@@ -126,13 +148,14 @@ String PompeAChaleur::texte(const Valeur& v) const {
     if (!mot(v.adresse, w)) return String();
     char b[16];
     switch (v.decodage) {
-        case D::Dixiemes:
-            if (w == PAS_DE_SONDE) return "None";
-            return dtostrf(static_cast<int16_t>(w) / 10.0, 0, 1, b);
+        case D::Dixiemes: {
+            const double temperature = temperatureEnDixiemes(w);
+            return isnan(temperature) ? String("None") : String(dtostrf(temperature, 0, 1, b));
+        }
         case D::Entier: return String(w);
         case D::OctetHaut: return String(w >> 8);
         case D::OctetBas: return String(w & 0xFF);
-        case D::BitHaut: return ((w >> 8) >> v.bit) & 1 ? "ON" : "OFF";
+        case D::BitHaut: return bitOctetHaut(w, v.bit) ? "ON" : "OFF";
         case D::BitBas: return ((w & 0xFF) >> v.bit) & 1 ? "ON" : "OFF";
         case D::Centiemes: return dtostrf(w / 100.0, 0, 2, b);
         case D::Dizaines: return String(static_cast<unsigned>(w) * 10U);
@@ -142,11 +165,11 @@ String PompeAChaleur::texte(const Valeur& v) const {
             return b;
         case D::ProductionEcs: return productionEcs() ? "ON" : "OFF";
         case D::PuissanceThermique: {
-            uint16_t etat, depart, retour;
-            if (!mot(0x7B70, etat) || !mot(0x7B78, depart) || !mot(0x7B7D, retour)) return String();
+            uint16_t depart, retour;
+            bool compresseur;
+            if (!etatCompresseur(compresseur) || !mot(ADRESSE_TAMPON, depart) || !mot(0x7B7D, retour)) return String();
             if (depart == PAS_DE_SONDE || retour == PAS_DE_SONDE) return "None";
             const float ecart = (static_cast<int16_t>(depart) - static_cast<int16_t>(retour)) / 10.0f;
-            const bool compresseur = (etat >> 8) & 1;
             return dtostrf(compresseur && ecart > 0 ? w * 1.163 * ecart : 0.0, 0, 0, b);
         }
         case D::ModeEcs:

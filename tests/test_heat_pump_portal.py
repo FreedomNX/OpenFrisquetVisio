@@ -1,4 +1,4 @@
-"""Pompe à chaleur : réponses du portail sans valeurs gaz, et page PAC de l'écran Heltec V3.
+"""Pompe à chaleur : réponses du portail sans valeurs gaz et page PAC de l'écran Heltec.
 
 Run: python3 tests/test_heat_pump_portal.py
 """
@@ -38,11 +38,6 @@ for handler in ("void Portal::handleStatus(", "void Portal::handleGetConfig("):
 
 render = extract(screen, "void LocalScreen::render(")
 pac_page = extract(render, "if (boiler.estPac()) {")
-assert '"PAC - RX ancien" : "PAC"' in pac_page and "Chaudiere" not in pac_page and "Puiss" not in pac_page
-# Le tampon est une valeur de la PAC (0x7B78), pas le départ d'une zone ; le ballon est la température ECS
-# commune. Les mots sont lus directement, sans reconstruire le JSON de la PAC à chaque image.
-assert "getZone1" not in pac_page and "json()" not in pac_page and "pacValeur" not in screen
-assert '"Ballon ECS " + number(boiler.getTemperatureECS())' in pac_page
 number = extract(screen, "String number(")
 # L'intervalle de lecture de la PAC est renvoyé par GET /api/config.
 assert '"\\"pacPollInterval\\":" + String(_frisquetManager.config().pacPollInterval())' in extract(
@@ -53,7 +48,6 @@ program = r"""
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <map>
 #include <string>
 #include <vector>
 using std::isfinite;
@@ -66,12 +60,13 @@ struct String : std::string {
 String operator+(const char* a, const String& b) { return String(a) + std::string(b); }
 String operator+(const String& a, const char* b) { return std::string(a) + b; }
 struct Pac {
-    std::map<uint16_t, uint16_t> memoire;
-    bool mot(uint16_t adresse, uint16_t& valeur) const {
-        auto it = memoire.find(adresse);
-        if (it == memoire.end()) return false;
-        valeur = it->second;
-        return true;
+    float tampon = NAN;
+    bool compresseurConnu = false;
+    bool compresseurEnMarche = false;
+    float temperatureTampon() const { return tampon; }
+    bool etatCompresseur(bool& enMarche) const {
+        enMarche = compresseurEnMarche;
+        return compresseurConnu;
     }
 };
 struct Boiler {
@@ -92,15 +87,17 @@ int main() {
     Boiler boiler;
     page(boiler, true);
     assert((lignes == std::vector<String>{"PAC - RX ancien", "Tampon --", "Ballon ECS --", "Compresseur --"}));
-    boiler.p.memoire = {{0x7B70, 0x0302}, {0x7B78, 0x00EA}};
+    boiler.p.tampon = 23.4f;
+    boiler.p.compresseurConnu = true;
+    boiler.p.compresseurEnMarche = true;
     boiler.ecs = 52.5f;
     page(boiler, false);
     assert((lignes == std::vector<String>{"PAC", "Tampon 23.4 C", "Ballon ECS 52.5 C", "Compresseur ON"}));
-    // Compresseur à l'arrêt (bit 0 de l'octet haut), tampon sans sonde (0x04F6) ou négatif.
-    boiler.p.memoire = {{0x7B70, 0x0201}, {0x7B78, 0x04F6}};
+    boiler.p.tampon = NAN;
+    boiler.p.compresseurEnMarche = false;
     page(boiler, false);
     assert(lignes[1] == "Tampon --" && lignes[3] == "Compresseur OFF");
-    boiler.p.memoire[0x7B78] = 0xFFEC;
+    boiler.p.tampon = -2.0f;
     page(boiler, false);
     assert(lignes[1] == "Tampon -2.0 C");
     puts("OK");

@@ -5,6 +5,8 @@
 #include "../MQTT/MqttManager.h"
 #include "../Config.h"
 #include "HistoriqueVeille.h"
+#include "PompeAChaleur.h"
+#include "BoilerIdentity.h"
 
 class Chaudiere {
 public:
@@ -61,11 +63,21 @@ public:
         CHAUFFAGE_ECS = 0x07
     };
 
-    Chaudiere(MqttManager& mqtt, Config& cfg) : _mqtt(mqtt), _cfg(cfg) {}
+    Chaudiere(MqttManager& mqtt, Config& cfg) : _mqtt(mqtt), _cfg(cfg), _pac(mqtt) {}
+
+    // Pompe à chaleur (identifiant 0x84) : pas de brûleur, de fumées ni de consommation gaz.
+    bool estPac() const { return _cfg.heatPump(); }
+
+    PompeAChaleur& pac() { return _pac; }
 
     void begin(std::function<void(const String&)> modeEcsCommandCb = {});
+    // L'identifiant peut n'être connu qu'après begin() (association, première réponse radio) : appelé par la
+    // boucle principale, hors du chemin de réception radio, pour que les entités suivent la machine présente.
+    void appliquerProfil();
     void publishMqtt();
     void publishModeEcs();
+    void publishPression();
+    void publishEtat();
 
     void setTemperatureExterieure(float temperature);
     void setTemperatureECS(float temperature);
@@ -107,6 +119,8 @@ public:
     uint16_t getModeFonctionnementRaw() const { return _modeFonctionnementRaw; }
     String getNomModeFonctionnement() const;
     String getNomEtatChaudiere() const;
+    // PAC : état radio (0xA02E) complété par les bits de 0x7B70 (compresseur, production ECS).
+    String nomEtatPac() const;
     bool etatChaudiereConnu() const { return _etatChaudiereConnu; }
 
     void setPression(float pression);
@@ -118,6 +132,13 @@ public:
 private:
     MqttManager& _mqtt;
     Config& _cfg;
+    PompeAChaleur _pac;
+    MqttDevice* _device = nullptr;
+    // Machine pour laquelle les entités sont déclarées.
+    bool _profilPac = false;
+    void nommer();
+    void declarerGaz(MqttEntity& entite);
+    void publierGaz();
 
     float _temperatureECS = NAN;
     float _temperatureCDC = NAN;

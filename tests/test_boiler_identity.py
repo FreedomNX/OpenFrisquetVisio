@@ -18,7 +18,8 @@ def extract(path, signature):
 radio_types = '\n'.join(extract('src/Frisquet/FrisquetRadio.h', signature) + ';' for signature in (
     'enum MessageType', 'struct RadioTrameHeader', 'struct RadioTrameAsk'))
 config_methods = '\n'.join(extract('src/Config.h', signature) for signature in (
-    'uint8_t boilerId()', 'bool boilerIdKnown()', 'uint16_t boilerMemoryOffset()', 'bool boilerId(uint8_t id)'))
+    'uint8_t boilerId()', 'bool boilerIdKnown()', 'uint16_t boilerMemoryOffset()', 'bool boilerId(uint8_t id)',
+    'bool heatPump()', 'const char* nomAppareil()'))
 passive = extract('src/Frisquet/Connect.cpp', 'bool Connect::onReceive(')
 # Keep the actual passive READ path; INIT decoding belongs to other tests.
 passive = passive[:passive.index('    if(header.type == FrisquetRadio::MessageType::INIT)')] + '    return false;\n}'
@@ -129,6 +130,14 @@ struct FrisquetManager {
     ('src/FrisquetManager.cpp', 'bool FrisquetManager::recupererNetworkID('),
 )) + '\n' + passive + r'''
 int main(){
+    {   // Le profil ne dépend que de l'identifiant radio.
+        Config cfg;
+        assert(!cfg.heatPump() && std::string(cfg.nomAppareil())=="chaudière");
+        assert(cfg.boilerId(0x84) && cfg.heatPump() && cfg.boilerMemoryOffset()==0xC8);
+        assert(std::string(cfg.nomAppareil())=="PAC");
+        assert(!cfg.boilerId(0x84) && cfg.heatPump());
+        assert(cfg.boilerId(0x80) && !cfg.heatPump() && cfg.boilerMemoryOffset()==0);
+    }
     for(byte id: {0x80,0x84})for(byte device: {0x7E,0x08,0x09,0x0A}){
         Config cfg;FrisquetRadio radio;radio.responding=id;
         FrisquetDevice d{radio,cfg};d.device=device;

@@ -128,8 +128,6 @@ function page(name) {
 
 for(const name of pages)test(name+' : une session perdue renvoie à la connexion sans rien afficher d’autre',async()=>{
   const p=page(name);
-  // Seule la page mémoire n’appelle l’API qu’à la demande.
-  if(name==='memory')p.element('#btnRead').handlers.get('click')();
   await flush();
   assert.equal(p.requests.length,1,'premier appel de la page');
   assert.match(p.requests[0].url,/^\/api\//);

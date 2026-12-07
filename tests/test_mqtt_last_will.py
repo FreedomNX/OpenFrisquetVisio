@@ -135,6 +135,8 @@ int main() {
     clockMs += 60000;
     mqtt.loop();
     assert(broker.connected && broker.retained.at(deviceTopic) == "online");
+    assert(mqtt.connectionGeneration() == 2);
+    mqtt.loop(); assert(mqtt.connectionGeneration() == 2); // Aucun incrément sans reconnexion.
     puts("ok");
 }
 '''

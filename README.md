@@ -520,6 +520,55 @@ En écoute passive, l'identifiant est appris à partir d'une réponse correspond
 émettre de requête de détection. La valeur détectée est partagée entre les
 modules et ajuste également le décalage mémoire `0xC8` du Connect pour `0x84`.
 
+**Pompe à chaleur (`0x84`).** Relevé sur une TEAMAO 4 SWELL 8 kW (firmware PAC 36.05.0111,
+régulation « température extérieure seule », une zone). La PAC n'a pas de consommations en
+`0x7AE0` ni en `0xA063` : ces lectures sont sautées. Le mode ECS est codé `B9` (Max), `99`
+(Eco), `91` (Eco+), `81` (Stop) en `0xA0FC`. Sur PAC, les entités propres au gaz
+(températures CDC et fumées, puissances instantanées, consommations) ne sont pas
+déclarées et leur découverte est retirée de Home Assistant ; l'état et l'anomalie
+s'appellent « État PAC » et « Anomalie PAC », le mode ECS propose Max, Eco, Eco+ et Stop.
+Le profil dépend directement de l'identifiant radio : **`0x80` = chaudière gaz,
+`0x84` = pompe à chaleur**, en Connect actif, passif ou avec un satellite seul.
+Un refus de lecture mémoire est signalé, sans faire basculer une PAC en chaudière
+ni déclencher de lectures de consommation gaz.
+Les valeurs PAC connues sont republiées à la lecture suivant une reconnexion MQTT,
+même si la coupure complète est survenue entre deux lectures.
+
+Les valeurs propres à la PAC sont publiées sous `<base>/pac/…`. **Sûr** : vu identique sur
+l'écran de la PAC, changé exactement par un essai sur la PAC ou une écriture radio, ou fait
+du protocole ; **probable** : cohérent avec les mesures (compteur électrique, sondes,
+bilans), sans preuve directe. Détail mot par mot : [`PAC-TEAMAO4.md`](PAC-TEAMAO4.md).
+
+| Entité (`<base>/pac/…`) | Adresse | Statut |
+|---|---|---|
+| `pacCompresseur`, `pacCirculateur` | `0x7B70` bits 0 et 1 de l'octet haut | sûr |
+| `pacModeEcs` (mode ECS appliqué) | `0x7B73` | sûr |
+| `pacDebitCondenseur` (L/h) | `0x7B74` | sûr |
+| `pacTemperatureTampon` (« T tampon » du menu Info) | `0x7B78` | sûr |
+| `pacPenteZ1`, `pacDepartMiniZ1`, `pacDepartMaxiZ1` | `0x7BA9`–`0x7BAA` (copie de `0x7943`–`0x7944`) | sûr |
+| `pacHeureAutocontrole`, `pacAntiCourtsCycles` | `0x7BAD`, `0x7BB5` octets hauts | sûr |
+| `pacEcsEnCours` (production ECS en cours) | `0x7B71` bit `0x04`, ou `0x7B7B` au-dessus du départ maxi | probable |
+| `pacConsigneTampon` (loi d'eau), `pacConsigneDepart` | `0x7B77`, `0x7B7B` | probable |
+| `pacTemperatureRetour`, `pacPuissanceThermique` (débit × écart tampon-retour) | `0x7B7D` | probable |
+| `pacFrequenceCompresseur` (Hz), `pacCourant` (A) | `0x7B82` octet bas, `0x7B8A` | probable |
+| énergies du jour : chaleur et électricité, chauffage et ECS (kWh entiers, remis à 0 à minuit) | `0x7B8E`–`0x7B91` | probable |
+| `pacMarcheCompresseurJour`, `pacProductionEcsJour` (min) | `0x7BB7`, `0x7BB9` | probable |
+| `pacTemperatureExterieureMoyenne` | `0x7BA0` | probable |
+| `pacDemandeChauffeZ1` | `0x7AB3` bit 6 de l'octet haut | probable |
+
+Le ballon ECS, la température extérieure, le départ, l'ambiante et la consigne de la zone 1
+alimentent les entités communes, comme la pression d'eau (`0x7ACE`, même codage que sur
+chaudière, probable). En Connect passif, les valeurs viennent des lectures de la
+box (`0x7B70` toutes les 3 min, `0x7B8C`, `0x7BA8`, `0x7BC4`) ; en Connect actif, le module lit
+`0x7B70` et `0x7AA8` à l'intervalle réglé dans les paramètres (150 s par défaut, de 60 à
+600 s, hors des créneaux des satellites), `0x7B8C` et `0x7BA8` toutes les 10 min ; sans
+Connect, elles ne sont pas déclarées.
+
+La PAC refuse (`83 02`) toute lecture qui déborde d'une zone lisible. Ne sont pas lisibles en
+radio sur la TEAMAO 4 : l'historique des anomalies et des pressions, les consommations
+mensuelles, et les réglages SAV eco circulateur, dégivrage préférentiel, antilégionelle et
+ECS Boost.
+
 #### 🔹 Connect virtuel actif
 1. Sur la chaudière : **lancer l’association Connect**  
   a. Accédez au menu de configuration

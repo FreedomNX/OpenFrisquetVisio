@@ -90,8 +90,8 @@ void Satellite::loop() {
         return;
     }
 
-    // Sans Connect : :03 et :08 de chaque tranche, hors créneaux des satellites.
-    if (this->getId() == ID_ZONE_1 && !cdcGereeParConnect
+    // Sans Connect : :03 et :08 de chaque tranche, hors créneaux des satellites. Pas de corps de chauffe sur PAC.
+    if (this->getId() == ID_ZONE_1 && !cdcGereeParConnect && !_chaudiere.estPac()
         && (_cdcSchedules[0].due(600, 180) || _cdcSchedules[1].due(600, 480))) {
         info("[SATELLITE Z%d] Récupération de la température CDC...", getNumeroZone());
         if (recupererTemperatureCDC()) {
@@ -191,7 +191,8 @@ bool Satellite::recupererInfosChaudiere() {
     size_t length = 0;
     int16_t err;
 
-    info("[Satellite %d] Récupération des informations chaudière.", _zone.getNumeroZone());
+    info("[Satellite %d] Récupération des informations %s.", _zone.getNumeroZone(),
+         getConfig().nomAppareil());
     
     uint8_t retry = 0;
     do {
@@ -425,7 +426,9 @@ bool Satellite::envoyerConsigne() {
     size_t length = 0;
     int16_t err;
 
-    info("[Satellite %d] Envoi de la consigne %0.2f, amb %0.2f, mode %s %d.", _zone.getNumeroZone(), payload.temperatureConsigne.toFloat(), _zone.getTemperatureAmbiante(), _zone.getNomMode(), payload.mode);
+    info("[Satellite %d] Envoi de la consigne %0.2f, amb %0.2f, mode %s %d.",
+         _zone.getNumeroZone(), payload.temperatureConsigne.toFloat(),
+         _zone.getTemperatureAmbiante(), _zone.getNomMode().c_str(), payload.mode);
     
     uint8_t retry = 0;
     do {
@@ -677,6 +680,8 @@ String Satellite::getNomMode() {
             return "Confort - Dérog";
         case MODE::REDUIT_DEROGATION:
             return "Réduit - Dérog";
+        case MODE::HORS_GEL:
+            return "Hors Gel";
     }
 
     return "Inconnu";
@@ -728,8 +733,9 @@ void Satellite::setMode(Satellite::MODE mode) {
 }
 
 Satellite::MODE Satellite::decodeModeFromRaw(uint8_t rawMode) const {
-    if (rawMode == MODE::HORS_GEL) {
-        return MODE::HORS_GEL;
+    if (rawMode & MODE_BIT_HORS_GEL) {
+        return (rawMode & ~(MODE_BIT_HORS_GEL | MODE_BIT_ETAT_INTERNE)) == 0
+            ? MODE::HORS_GEL : MODE::INCONNU;
     }
     if (rawMode & ~MODE_BITS_CONNUS) {
         return MODE::INCONNU;

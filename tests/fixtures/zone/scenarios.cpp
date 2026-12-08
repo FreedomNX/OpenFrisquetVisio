@@ -731,6 +731,8 @@ void verifierTamponPac30Passif() {
     banc.config.useConnectPassive(true);
     banc.config.boilerId(0x84);
     banc.connect.setIdAssociation(0xAC);
+    banc.z1.setSource(Zone::SOURCE::CONNECT);
+    banc.z1.begin();
     banc.chaudiere.begin();
     const String compresseur = configuration("binary_sensor", "pacCompresseur");
     const String energie = configuration("sensor", "pacElectriciteChauffageJour");
@@ -744,12 +746,15 @@ void verifierTamponPac30Passif() {
     auto information2 = [&](byte id, uint16_t tampon, uint16_t ballon = 525) {
         Trame requete = {0x84, 0x7E, 0xAC, id, 1, 3, 0x7A, 0xC4, 0, 0x1C};
         reception = {0x7E, 0x84, 0xAC, id, 0x81, 3, 56, byte(ballon >> 8), byte(ballon),
-                     byte(tampon >> 8), byte(tampon)};
+                     byte(tampon >> 8), byte(tampon), 0x01, 0x86}; // Départ Z1 : 39 °C.
         reception.resize(63, 0);
         assert(banc.connect.onReceive(requete.data(), requete.size()));
     };
     information2(0x52, 0x00F3);
     assert(banc.chaudiere.pac().temperatureTampon() == 24.3f);
+    assert(publications.at("frisquet/z1/temperatureDepart") == "39.00");
+    assert(!banc.appareil.entities.count("temperatureDepartZ2"));
+    assert(!banc.appareil.entities.count("temperatureDepartZ3"));
     const String ecs = "frisquet/chaudiere/temperatureECS";
     assert(publications.at(ecs) == "52.50");
     information2(0x55, 0x00F3, 0x270F);

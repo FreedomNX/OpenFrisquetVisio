@@ -1,7 +1,7 @@
 #include "Connect.h"
 #include "../Buffer.h"
 #include <cstring>
-#include <math.h>
+#include <cmath>
 
 void Connect::loadConfig() {
     bool checkMigration = false;
@@ -50,8 +50,8 @@ bool Connect::envoyerZone(Zone& zone, uint8_t rang) {
         envoi.rangsEmis = 0;
     }
     if(rang < envoi.prochainRang) return false;
-    if(!isfinite(d.confort) || !isfinite(d.reduit) || !isfinite(d.horsGel) || d.mode == Zone::INCONNU
-        || ((d.options & 0x40) && !isfinite(d.boost))) {
+    if(!std::isfinite(d.confort) || !std::isfinite(d.reduit) || !std::isfinite(d.horsGel) || d.mode == Zone::INCONNU
+        || ((d.options & 0x40) && !std::isfinite(d.boost))) {
         if(envoi.etat != EtatEnvoi::Incomplet)
             error("[CONNECT] Impossible d'envoyer la zone %d, configuration incomplète.", zone.getNumeroZone());
         envoi.etat = EtatEnvoi::Incomplet;
@@ -205,7 +205,7 @@ bool Connect::applyInformation(const byte* data, size_t length, const uint32_t* 
 
     // Sur PAC, le mot 0x7AC3 du bloc Information donne la température extérieure.
     const float exterieure = temperatureZone(buff.temperatureExterieure);
-    if(isfinite(exterieure) && exterieure != 129) {
+    if(std::isfinite(exterieure) && exterieure != 129) {
         setTemperatureExterieure(exterieure);
     }
     setTemperatureECS(buff.temperatureECS.toFloat());

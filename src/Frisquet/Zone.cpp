@@ -596,33 +596,34 @@ bool Zone::derogationActive() {
 
 
 void Zone::publishMqtt() {
+    if(!_mqttPret) return;
     actualiserDecouverte();
     if(_mqttEntities.suivi.stateTopic.full.length()) mqtt().publishState(_mqttEntities.suivi, suiviJson());
     mqtt().publishAvailability(_mqttEntities.mode, pilotageDisponible());
     publierMode();
     if(!isnan(getTemperatureAmbiante())) {
-        mqtt().publishState(*mqtt().getDevice("openFrisquetVisio")->getEntity("temperatureAmbianteZ" + String(getNumeroZone())), getTemperatureAmbiante());
+        mqtt().publishState(_mqttEntities.temperatureAmbiante, getTemperatureAmbiante());
     }
     if(!isnan(getTemperatureConsigne())) {
-        mqtt().publishState(*mqtt().getDevice("openFrisquetVisio")->getEntity("temperatureConsigneZ" + String(getNumeroZone())), getTemperatureConsigne());
+        mqtt().publishState(_mqttEntities.temperatureConsigne, getTemperatureConsigne());
     }
     if(!isnan(getTemperatureDepart())) {
-        mqtt().publishState(*mqtt().getDevice("openFrisquetVisio")->getEntity("temperatureDepartZ" + String(getNumeroZone())), getTemperatureDepart());
+        mqtt().publishState(_mqttEntities.temperatureDepart, getTemperatureDepart());
     }
     if(!isnan(getTemperatureConsigneDepart())) {
-        mqtt().publishState(*mqtt().getDevice("openFrisquetVisio")->getEntity("temperatureConsigneDepartZ" + String(getNumeroZone())), getTemperatureConsigneDepart());
+        mqtt().publishState(_mqttEntities.temperatureConsigneDepart, getTemperatureConsigneDepart());
     }
     if(!isnan(getTemperatureConfort())) {
-        mqtt().publishState(*mqtt().getDevice("openFrisquetVisio")->getEntity("temperatureConfortZ" + String(getNumeroZone())), getTemperatureConfort());
+        mqtt().publishState(_mqttEntities.temperatureConfort, getTemperatureConfort());
     }
     if(!isnan(getTemperatureReduit())) {
-        mqtt().publishState(*mqtt().getDevice("openFrisquetVisio")->getEntity("temperatureReduitZ" + String(getNumeroZone())), getTemperatureReduit());
+        mqtt().publishState(_mqttEntities.temperatureReduit, getTemperatureReduit());
     }
     if(!isnan(getTemperatureHorsGel())) {
-        mqtt().publishState(*mqtt().getDevice("openFrisquetVisio")->getEntity("temperatureHorsGelZ" + String(getNumeroZone())), getTemperatureHorsGel());
+        mqtt().publishState(_mqttEntities.temperatureHorsGel, getTemperatureHorsGel());
     }
     if(!isnan(getTemperatureBoost())) {
-        mqtt().publishState(*mqtt().getDevice("openFrisquetVisio")->getEntity("temperatureBoostZ" + String(getNumeroZone())), getTemperatureBoost());
+        mqtt().publishState(_mqttEntities.temperatureBoost, getTemperatureBoost());
     }
 }
 

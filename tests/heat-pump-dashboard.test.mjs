@@ -7,11 +7,17 @@ const page = name => readFileSync(new URL('../web/' + name, import.meta.url), 'u
 const script = html => html.match(/<script>([\s\S]*?)<\/script>/)[1];
 
 // Éléments portant un attribut data-*, avec leur texte direct, comme querySelectorAll les rendrait.
-function marques(html, attribut) {
+function marques(html, attribut, noeuds = new Map()) {
   return [...html.matchAll(new RegExp(`<(\\w+)([^>]*\\sdata-${attribut}="([^"]*)"[^>]*)>([^<]*)`, 'g'))]
-    .map(([, , attributs, valeur, texte]) => ({
-      dataset: { [attribut]: valeur }, hidden: /\shidden(\s|$)/.test(attributs), textContent: texte,
-    }));
+    .map(match => {
+      const [, , attributs, valeur, texte] = match;
+      if (!noeuds.has(match.index)) {
+        noeuds.set(match.index, { dataset: {}, hidden: /\shidden(\s|$)/.test(attributs), textContent: texte });
+      }
+      const element = noeuds.get(match.index);
+      element.dataset[attribut] = valeur;
+      return element;
+    });
 }
 
 // Texte visible d'une page sur PAC : sans script, style, blocs réservés à la chaudière, ni libellés remplacés.
@@ -28,7 +34,9 @@ const GAZ = /chaudi[eè]re|gaz|fumées|corps de chauffe|brûleur|puissance (inst
 function dashboard() {
   const html = page('index.html');
   const elements = new Map();
-  const groupes = { '[data-pac]': marques(html, 'pac'), '[data-machine]': marques(html, 'machine') };
+  const noeuds = new Map();
+  const groupes = Object.fromEntries(['pac', 'machine', 'pac-extended'].map(attribut =>
+    [`[data-${attribut}]`, marques(html, attribut, noeuds)]));
   const context = vm.createContext({
     document: {
       querySelectorAll: selector => groupes[selector] ?? [],
@@ -105,6 +113,28 @@ test('sur PAC, le tableau de bord affiche les valeurs de la pompe à chaleur et 
     '#gasPeriod', '#monthlyConsumptionRows', '#previousYearConsumptionRows']) {
     assert.equal(d.el(id)?.textContent, undefined, id);
   }
+});
+
+test('sur PAC 30.xx, les sections étendues disparaissent et les mesures de zone restent visibles', () => {
+  const d = dashboard();
+  const etendus = d.groupes['[data-pac-extended]'];
+  assert.equal(etendus.length, 6);
+  d.render({ heatPump: true, heatPumpExtendedMetrics: false,
+    heatPumpValues: { pacTemperatureTampon: 24.3, pacDemandeChauffeZ1: true }, boiler,
+    zones: [zone(1, 31.0, 32.0)] });
+  assert.ok(etendus.every(element => element.hidden));
+  assert.equal(d.groupes['[data-machine]'].filter(element => !element.hidden).length, 1);
+  assert.equal(d.el('#pacTemperatureTampon').textContent, '24.3 °C');
+  assert.equal(d.el('#pacTemperatureBallonEcs').textContent, '48.2 °C');
+  assert.equal(d.el('#pacOutdoorTemp').textContent, '4.5 °C');
+  assert.equal(d.el('#pacPression').textContent, '1.52 bar');
+  const [z1] = cartes(d);
+  assert.equal(valeurZone(z1, 'Départ'), '31.0 °C');
+  assert.equal(valeurZone(z1, 'Consigne départ'), '32.0 °C');
+  assert.equal(valeurZone(z1, 'Demande de chauffe'), 'Oui');
+  assert.equal(valeurZone(z1, 'Départ mini / maxi'), undefined);
+  d.render({ heatPump: true, heatPumpExtendedMetrics: true, heatPumpValues: mesures, boiler });
+  assert.ok(etendus.every(element => !element.hidden));
 });
 
 test('sur PAC, les valeurs absentes restent inconnues', () => {

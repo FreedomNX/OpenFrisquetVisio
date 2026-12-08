@@ -9,6 +9,7 @@ struct RadioSchedule {
 };
 struct Zone { void publishMqtt() {} };
 #include "Frisquet/BoilerIdentity.h"
+#include "Frisquet/BoilerFirmware.h"
 #include <string>
 #include <cstdio>
 using String = std::string;
@@ -32,6 +33,9 @@ struct Boiler {
     void publishModeEcs() { ++publishes; }
 };
 struct Connect {
+    BoilerFirmware _boilerFirmware;
+    bool _legacyEcsFrameBitsKnown = false;
+    bool canSendModeECS();
     bool _initialReadPending = false;
     uint32_t _lastRecuperationTemperatures = 0, _lastRecuperationConsommation = 0,
              _lastRecuperationModeECS = 0, _lastEnvoiZone = 0;

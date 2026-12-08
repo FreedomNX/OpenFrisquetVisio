@@ -567,6 +567,15 @@ box (`0x7B70` toutes les 3 min, `0x7B8C`, `0x7BA8`, `0x7BC4`) ; en Connect actif
 600 s, hors des créneaux des satellites), `0x7B8C` et `0x7BA8` toutes les 10 min ; sans
 Connect, elles ne sont pas déclarées.
 
+En Connect actif, les blocs à partir de `0x7B70` sont interrogés uniquement si la
+PAC annonce un firmware `36.xx`. Pour les autres versions et tant que la version
+est inconnue, le module lit les informations communes, la zone 1 et le mode ECS
+via `0xA0FC`. Sur `30.xx`, le mode ECS utilise le format gaz (`00A8` = Stop).
+En Connect actif, les écritures conservent les bits de trame de la première
+lecture du mode ECS. Sur `36.xx`, le codage spécifique à cette famille s'applique.
+La température du tampon utilise le champ CDC du bloc Information (`0x7AC5`)
+sur `30.xx` et le registre `0x7B78` sur `36.xx`.
+
 La PAC refuse (`83 02`) toute lecture qui déborde d'une zone lisible. Ne sont pas lisibles en
 radio sur la TEAMAO 4 : l'historique des anomalies et des pressions, les consommations
 mensuelles, et les réglages SAV eco circulateur, dégivrage préférentiel, antilégionelle et
@@ -756,4 +765,4 @@ Mais bon, si ça marche, vous pouvez toujours m’offrir un café ☕ 😉
 **Année :** 2025  
 **Plateforme :** ESP32 (Heltec V3/V4/V4.3, SX1262 ; LilyGo LoRa32 V2.1, SX1276)\
 **Compatibilité :** Home Assistant, MQTT, Frisquet Chaudière série Eco Radio Visio  
-**Version :** 26.12.02.1700
+**Version :** 26.12.08.1122

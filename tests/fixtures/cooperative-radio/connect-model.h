@@ -73,7 +73,7 @@ struct Zone {
 struct Chaudiere {
     bool historiqueEnAttente() const { return false; }
     void traiterHistorique() { assert(false); }
-    enum class MODE_ECS : byte { INCONNU = 255, ECO = 8, MAX = 0 };
+    enum class MODE_ECS : byte { INCONNU = 255, ECO = 8, MAX = 0, STOP = 0x28 };
     MODE_ECS mode = MODE_ECS::INCONNU, lastSent = MODE_ECS::INCONNU;
     std::vector<MODE_ECS> publishedModes;
     unsigned publishes = 0, writes = 0, zoneWrites = 0;
@@ -100,6 +100,7 @@ struct Chaudiere {
         unsigned blocs = 0;
         uint16_t adresse = 0, mots = 0;
         const byte* donnees = nullptr;
+        void configurerProfil30(bool) {}
         void appliquer(uint16_t a, const byte* d, uint16_t n) { ++blocs; adresse = a; donnees = d; mots = n; }
         bool mot(uint16_t, uint16_t&) const { return false; }
     } pacModel;

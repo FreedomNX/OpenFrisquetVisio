@@ -207,6 +207,7 @@ void Chaudiere::appliquerProfil() {
         _cfg.pacVue(false);
         _cfg.save();
     }
+    if (entitesPac) _pac.actualiserDecouverte(*_device);
 }
 
 void Chaudiere::publishMqtt() {
@@ -332,8 +333,8 @@ String Chaudiere::getNomEtatChaudiere() const {
 }
 
 void Chaudiere::setTemperatureECS(float temperature) {
-    // 0x04F6 en dixièmes = 127 °C : sentinelle indiquant une ECS non gérée.
-    _temperatureECS = temperature == 127.0f ? NAN : temperature;
+    // 0x04F6 (127 °C) et 0x270F (999,9 °C) signalent un ballon ECS absent.
+    _temperatureECS = (temperature == 127.0f || temperature == 999.9f) ? NAN : temperature;
 }
 
 void Chaudiere::setTemperatureCDC(float temperature) {

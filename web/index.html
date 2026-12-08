@@ -79,7 +79,7 @@
       </div>
       <div class="panel boiler-state"><div class="state-line"><div class="state-icon" data-pac="🌀">🔥</div><div><div class="state-caption" data-pac="État de la PAC">État de la chaudière</div><div class="state-value skeleton" id="boilerState">Chargement…</div></div></div>
         <div class="status-row"><span class="status" id="boilerAnomaly">Anomalie…</span><span class="status" id="hotWaterMode">ECS…</span></div>
-        <div class="status-row" data-machine="pac" hidden><span class="status" id="pacCompresseur">Compresseur…</span><span class="status" id="pacCirculateur">Circulateur…</span><span class="status" id="pacEcsEnCours">Production ECS…</span></div>
+        <div class="status-row" data-machine="pac" data-pac-extended="" hidden><span class="status" id="pacCompresseur">Compresseur…</span><span class="status" id="pacCirculateur">Circulateur…</span><span class="status" id="pacEcsEnCours">Production ECS…</span></div>
       </div>
     </section>
 
@@ -96,13 +96,13 @@
     </section>
     <section class="metrics" data-machine="pac" hidden>
       <article class="metric"><div class="metric-icon">🏡</div><div class="metric-label">Température extérieure</div><div class="metric-value skeleton" id="pacOutdoorTemp">—</div><div class="metric-note" id="pacOutdoorSource">PAC</div></article>
-      <article class="metric"><div class="metric-icon">📈</div><div class="metric-label">Extérieure moyenne</div><div class="metric-value skeleton" id="pacTemperatureExterieureMoyenne">—</div><div class="metric-note">Moyenne calculée par la PAC</div></article>
-      <article class="metric"><div class="metric-icon">🛢️</div><div class="metric-label">Ballon tampon</div><div class="metric-value skeleton" id="pacTemperatureTampon">—</div><div class="metric-note" id="pacConsigneTampon">Consigne : —</div></article>
-      <article class="metric"><div class="metric-icon">🚿</div><div class="metric-label">Ballon ECS</div><div class="metric-value skeleton" id="pacTemperatureBallonEcs">—</div><div class="metric-note" id="pacModeEcs">Mode ECS appliqué : —</div></article>
-      <article class="metric"><div class="metric-icon">🎯</div><div class="metric-label">Consigne de départ PAC</div><div class="metric-value skeleton" id="pacConsigneDepart">—</div><div class="metric-note">Eau demandée au condenseur</div></article>
+      <article class="metric" data-pac-extended=""><div class="metric-icon">📈</div><div class="metric-label">Extérieure moyenne</div><div class="metric-value skeleton" id="pacTemperatureExterieureMoyenne">—</div><div class="metric-note">Moyenne calculée par la PAC</div></article>
+      <article class="metric"><div class="metric-icon">🛢️</div><div class="metric-label">Ballon tampon</div><div class="metric-value skeleton" id="pacTemperatureTampon">—</div><div class="metric-note" id="pacConsigneTampon" data-pac-extended="">Consigne : —</div></article>
+      <article class="metric"><div class="metric-icon">🚿</div><div class="metric-label">Ballon ECS</div><div class="metric-value skeleton" id="pacTemperatureBallonEcs">—</div><div class="metric-note" id="pacModeEcs" data-pac-extended="">Mode ECS appliqué : —</div></article>
+      <article class="metric" data-pac-extended=""><div class="metric-icon">🎯</div><div class="metric-label">Consigne de départ PAC</div><div class="metric-value skeleton" id="pacConsigneDepart">—</div><div class="metric-note">Eau demandée au condenseur</div></article>
       <article class="metric"><div class="metric-icon">💧</div><div class="metric-label">Pression</div><div class="metric-value skeleton" id="pacPression">—</div><div class="metric-note">Circuit de chauffage</div></article>
     </section>
-    <div data-machine="pac" hidden>
+    <div data-machine="pac" data-pac-extended="" hidden>
       <div class="section-head"><h2>⚙️ Fonctionnement</h2></div>
       <section class="metrics trio">
         <article class="metric"><div class="metric-icon">🌀</div><div class="metric-label">Fréquence compresseur</div><div class="metric-value skeleton" id="pacFrequenceCompresseur">—</div><div class="metric-note">Vitesse du compresseur</div></article>
@@ -239,6 +239,8 @@
       const network=data.connectivity||{},boiler=data.boiler||{},probe=data.outdoorProbe||{},pac=data.heatPump===true;
       libellesMachine(pac);
       document.querySelectorAll("[data-machine]").forEach(element=>element.hidden=element.dataset.machine!==(pac?"pac":"chaudiere"));
+      const afficherPacEtendue=pac&&data.heatPumpExtendedMetrics!==false;
+      document.querySelectorAll("[data-pac-extended]").forEach(element=>element.hidden=!afficherPacEtendue);
       setStatus("#wifiStatus",network.wifiConnected?`Wi‑Fi · ${network.ssid||network.ip||"connecté"}`:"Wi‑Fi déconnecté",network.wifiConnected?"ok":"bad");
       setStatus("#mqttStatus",network.mqttConnected?"MQTT connecté":"MQTT déconnecté",network.mqttConnected?"ok":"warn");setStatus("#uptimeStatus","Actif depuis "+formatUptime(data.uptimeSec),"ok");
       setText("#boilerState",boiler.enabled?(boiler.state||"Inconnu"):"Non configurée");setStatus("#boilerAnomaly",boiler.anomaly==null?"Anomalie · en attente de données":boiler.anomaly?"Anomalie détectée":"Aucune anomalie",boiler.anomaly==null?"":boiler.anomaly?"bad":"ok");setStatus("#hotWaterMode","ECS · "+(boiler.hotWaterMode||"Inconnu"),boiler.hotWaterMode==="Stop"?"warn":"ok");

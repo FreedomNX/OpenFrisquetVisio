@@ -4,6 +4,7 @@
 namespace {
 using D = PompeAChaleur::Decodage;
 constexpr uint16_t ADRESSE_ETAT = 0x7B70, ADRESSE_TAMPON = 0x7B78;
+constexpr uint16_t ADRESSE_TAMPON_CDC = 0x7AC5;
 constexpr uint8_t BIT_COMPRESSEUR = 0;
 constexpr uint16_t PAS_DE_SONDE = 0x04F6;
 
@@ -82,13 +83,30 @@ void PompeAChaleur::begin(MqttDevice& device) {
         if (v.classe) e.set("device_class", v.classe);
         if (v.classeEtat) e.set("state_class", v.classeEtat);
         if (v.diagnostic) e.set("entity_category", "diagnostic");
-        _mqtt.registerEntity(device, e, true);
     }
+    _decouverteARafraichir = true;
+    actualiserDecouverte(device);
     for (const char* id : OBSOLETES) {
         MqttEntity ancienne;
         ancienne.id = id;
         ancienne.component = "sensor";
         _mqtt.removeEntityDiscovery(device, ancienne);
+    }
+}
+
+void PompeAChaleur::configurerProfil30(bool actif) {
+    if (_profil30 == actif) return;
+    _profil30 = actif;
+    _decouverteARafraichir = true;
+    for (auto& publication : _publie) publication = String();
+}
+
+void PompeAChaleur::actualiserDecouverte(MqttDevice& device) {
+    if (!_active || !_decouverteARafraichir) return;
+    _decouverteARafraichir = false;
+    for (size_t i = 0; i < NB_VALEURS; ++i) {
+        if (disponible(VALEURS[i].adresse)) _mqtt.registerEntity(device, _entites[i], true);
+        else _mqtt.removeEntityDiscovery(device, _entites[i]);
     }
 }
 
@@ -123,17 +141,27 @@ bool PompeAChaleur::mot(uint16_t adresse, uint16_t& valeur) const {
 
 float PompeAChaleur::temperatureTampon() const {
     uint16_t valeur;
-    return mot(ADRESSE_TAMPON, valeur) ? temperatureEnDixiemes(valeur) : NAN;
+    return mot(adresseSource(ADRESSE_TAMPON), valeur) ? temperatureEnDixiemes(valeur) : NAN;
+}
+
+uint16_t PompeAChaleur::adresseSource(uint16_t adresse) const {
+    return _profil30 && adresse == ADRESSE_TAMPON ? ADRESSE_TAMPON_CDC : adresse;
+}
+
+bool PompeAChaleur::disponible(uint16_t adresse) const {
+    const uint16_t source = adresseSource(adresse);
+    return !_profil30 || (source >= 0x7AA8 && source <= 0x7B17);
 }
 
 bool PompeAChaleur::etatCompresseur(bool& enMarche) const {
     uint16_t valeur;
-    if (!mot(ADRESSE_ETAT, valeur)) return false;
+    if (!disponible(ADRESSE_ETAT) || !mot(ADRESSE_ETAT, valeur)) return false;
     enMarche = bitOctetHaut(valeur, BIT_COMPRESSEUR);
     return true;
 }
 
 bool PompeAChaleur::productionEcs() const {
+    if (_profil30) return false;
     // 0x7B71 bit 0x04 : sortie eau chaude de la PAC, levée pendant toute la chauffe du ballon (03/12 22:08-22:45)
     // et jamais en chauffage. Le bit 3 de l'octet haut de 0x7B70 n'est pas l'ECS : il se lève 15 à 20 minutes en
     // chauffage, ballon sur Stop (04/12 00:33 et 02:18).
@@ -145,7 +173,7 @@ bool PompeAChaleur::productionEcs() const {
 
 String PompeAChaleur::texte(const Valeur& v) const {
     uint16_t w;
-    if (!mot(v.adresse, w)) return String();
+    if (!mot(adresseSource(v.adresse), w)) return String();
     char b[16];
     switch (v.decodage) {
         case D::Dixiemes: {
@@ -200,7 +228,9 @@ void PompeAChaleur::appliquer(uint16_t adresse, const byte* donnees, uint16_t mo
     if (connecte) _mqttGeneration = generation;
     for (size_t i = 0; i < NB_VALEURS; ++i) {
         const Valeur& v = VALEURS[i];
-        if (!tout && (v.adresse < adresse || v.adresse >= adresse + mots)) continue;
+        if (!disponible(v.adresse)) continue;
+        const uint16_t source = adresseSource(v.adresse);
+        if (!tout && (source < adresse || source >= adresse + mots)) continue;
         if (tout) _publie[i] = String();
         const String t = texte(v);
         if (!t.length() || t == _publie[i]) continue;
@@ -213,6 +243,7 @@ String PompeAChaleur::json() const {
     bool premier = true;
     for (size_t i = 0; i < NB_VALEURS; ++i) {
         const Valeur& v = VALEURS[i];
+        if (!disponible(v.adresse)) continue;
         const String t = texte(v);
         if (!t.length()) continue;
         String valeur;

@@ -130,6 +130,7 @@ bool Connect::setVersionFirmware(const byte* response, size_t length) {
     _boilerFirmware = version;
     // Les puissances instantanées n'existent que sur chaudière.
     const bool pac = getConfig().heatPump();
+    _chaudiere.pac().configurerProfil30(pac && version.legacyHeatPumpLayout());
     info("[CONNECT] Firmware %s %02u.%02u.%04u%s%s.", getConfig().nomAppareil(),
          static_cast<unsigned>(_boilerFirmware.major), static_cast<unsigned>(_boilerFirmware.minor),
          static_cast<unsigned>(_boilerFirmware.build), pac ? "" : " : puissances ",
@@ -202,13 +203,14 @@ bool Connect::applyInformation(const byte* data, size_t length, const uint32_t* 
     getZone3().setTemperatureConsigneDepart(temperatureZone(buff.temperatureConsigneDepartZ3));
 
 
-    // Sur PAC, l'extérieure vient de 0x7BA7 (lu aussi en Connect passif) : une seule source.
-    if(buff.temperatureExterieure.toFloat() != 129 && !pac) {
-        setTemperatureExterieure(buff.temperatureExterieure.toFloat());
+    // Sur PAC, le mot 0x7AC3 du bloc Information donne la température extérieure.
+    const float exterieure = temperatureZone(buff.temperatureExterieure);
+    if(isfinite(exterieure) && exterieure != 129) {
+        setTemperatureExterieure(exterieure);
     }
     setTemperatureECS(buff.temperatureECS.toFloat());
     if (pac) {
-        // PAC : le champ « corps de chauffe » (0x7AC5) est la température du tampon, publiée depuis 0x7B78.
+        // PAC 30.xx : le champ « corps de chauffe » (0x7AC5) alimente le capteur du tampon.
         // La pression (0x7ACE, comme sur chaudière) suit la température de l'eau : 1,3 bar vers 23 °C, 1,6 vers
         // 48 °C. Fumées, puissances et mode de fonctionnement sans signification. 0 : PAC qui redémarre.
         if (buff.pression.toFloat() > 0) setPression(buff.pression.toFloat());
@@ -235,12 +237,6 @@ bool Connect::applyPac(uint16_t address, const byte* data, size_t length, uint16
     pac.appliquer(address, data + prefix, words);
     // Dixièmes de degré signés ; 0x04F6 (pas de sonde) donne NAN.
     auto temperaturePac = [](uint16_t mot) { return mot == 0x04F6 ? NAN : static_cast<int16_t>(mot) / 10.0f; };
-    // Extérieure vue par la PAC (0x7BA7 = 0xA029), lue par la box toutes les 10 min : aussi en Connect passif.
-    uint16_t exterieure;
-    if (address <= 0x7BA7 && 0x7BA7 < address + words && pac.mot(0x7BA7, exterieure) && exterieure != 0x04F6) {
-        setTemperatureExterieure(temperaturePac(exterieure));
-        _chaudiere.publishMqtt();
-    }
     // L'état affiché sur PAC dépend aussi des bits de 0x7B70 (compresseur, production ECS).
     if (address == 0x7B70) {
         _chaudiere.publishEtat();
@@ -389,20 +385,27 @@ bool Connect::setModeECS(const String& modeECS) {
 }
 
 void Connect::setModeECSFromRaw(uint8_t rawModeECS) {
-    if (getConfig().heatPump()) {
+    const bool pac = getConfig().heatPump();
+    if (pac && !_boilerFirmware.legacyHeatPumpLayout()) {
         const uint8_t mode = BoilerIdentity::heatPumpEcsMode(rawModeECS);
         if (mode == 0xFF) error("[CONNECT] modeECS PAC inconnu : 0x%02X", rawModeECS);
         setModeECS(static_cast<MODE_ECS>(mode));
         return;
     }
     _modeECSFrameBits = rawModeECS & 0x81;
+    _legacyEcsFrameBitsKnown = pac;
     uint8_t masked = rawModeECS & 0x7E;
     info("[CONNECT] modeECS reçu brut=0x%02X, masqué=0x%02X, bits trame=0x%02X", rawModeECS, masked, _modeECSFrameBits);
     setModeECS((MODE_ECS)masked);
 }
 
+bool Connect::canSendModeECS() {
+    return !getConfig().heatPump() || _boilerFirmware.extendedHeatPumpBlocks()
+        || (_boilerFirmware.legacyHeatPumpLayout() && _legacyEcsFrameBitsKnown);
+}
+
 uint8_t Connect::encodeModeECSForSend() {
-    if (getConfig().heatPump()) {
+    if (getConfig().heatPump() && _boilerFirmware.extendedHeatPumpBlocks()) {
         return BoilerIdentity::heatPumpEcsRaw(static_cast<uint8_t>(getModeECS()));
     }
     return ((uint8_t)getModeECS() & 0x7E) | _modeECSFrameBits;
@@ -412,6 +415,10 @@ void Connect::handleModeEcsCommand(const String& payload) {
     info("[CONNECT] Changement du mode  ECS : %s.", payload.c_str());
     if (getConfig().useConnectPassive()) {
         info("[CONNECT] Mode passif actif, envoi du mode ECS ignoré.");
+        return;
+    }
+    if (!canSendModeECS()) {
+        info("[CONNECT] Écriture du mode ECS PAC indisponible : firmware ou bits de trame non confirmés.");
         return;
     }
     if (!setModeECS(payload)) {
@@ -434,14 +441,14 @@ void Connect::handleModeEcsCommand(const String& payload) {
 bool Connect::sendPendingModeEcs() {
     if (!_modeEcsCommandPending || radio().busy()) return false;
     _modeEcsCommandPending = false;
-    if (getConfig().useConnectPassive() || !estAssocie()) return false;
+    if (getConfig().useConnectPassive() || !estAssocie() || !canSendModeECS()) return false;
     setModeECS(_requestedModeEcs);
     if (envoyerModeECS()) _chaudiere.publishModeEcs();
     return true;
 }
 
 bool Connect::envoyerModeECS() {
-    if (radio().busy()) return false;
+    if (radio().busy() || !canSendModeECS()) return false;
     if(! estAssocie()) {
         return false;
     }
@@ -454,7 +461,7 @@ bool Connect::envoyerModeECS() {
     } payload;
     
     payload.modeECS = encodeModeECSForSend();
-    if (getConfig().heatPump() && payload.modeECS == 0) {
+    if (getConfig().heatPump() && _boilerFirmware.extendedHeatPumpBlocks() && payload.modeECS == 0) {
         // Mode sans équivalent sur PAC (« Horaires », inconnu) : ne rien écrire en 0xA0FC.
         error("[CONNECT] Mode ECS sans équivalent sur PAC, envoi annulé.");
         return false;
@@ -503,6 +510,8 @@ bool Connect::handlePassiveReadResponse(uint16_t adresseMemoire, const byte* buf
     const size_t prefixe = sizeof(FrisquetRadio::RadioTrameHeader) + 1;
     const bool pac = getConfig().heatPump();
     if (pac && length > prefixe && adresseMemoire >= 0x7B70 && adresseMemoire < 0x7BFC) {
+        // En écoute, une réponse valide suffit si la version n'a pas été entendue.
+        if (_boilerFirmware.known && !_boilerFirmware.extendedHeatPumpBlocks()) return false;
         return applyPac(adresseMemoire, buff, length, buff[prefixe - 1] / 2);
     }
     if (adresseMemoire == 0xA02E) {
@@ -576,8 +585,10 @@ bool Connect::handlePassiveReadResponse(uint16_t adresseMemoire, const byte* buf
         }
         getZone3().setTemperatureConsigneDepart(resp.temperatureConsigneDepartZ3.toFloat());
 
-        if(resp.temperatureExterieure.toFloat() != 129) {
-            setTemperatureExterieure(resp.temperatureExterieure.toFloat());
+        const float exterieure = resp.temperatureExterieure.toFloat();
+        // Le bloc PAC à 0x7AA8 se termine par 0x7AC3. 127 °C indique une sonde absente.
+        if(exterieure != 129 && (!pac || (adresseMemoire == 0x7AA8 && exterieure != 127))) {
+            setTemperatureExterieure(exterieure);
         }
         // PAC : 0x7AA8, zone 1 vue par la PAC.
         if (pac) _chaudiere.pac().appliquer(adresseMemoire, buff + prefixLength, resp.longueurDonnees / 2);
@@ -865,6 +876,7 @@ void Connect::loop() {
     // Une collecte initiale, y compris dans les fenêtres réservées ; pas de
     // rattrapage en rafale après un échec ou une annulation de configuration.
     const bool pac = getConfig().heatPump();
+    const bool blocsPacEtendus = pac && _boilerFirmware.extendedHeatPumpBlocks();
     if (_initialReadPending) {
         // Rester en attente jusqu'à la fin : une annulation doit permettre
         // de recommencer avec le réseau et l'association courants.
@@ -885,10 +897,10 @@ void Connect::loop() {
     // toutes les 10 min (x5:00).
     if (pac && millis() - _lastLecturePac >= getConfig().pacPollInterval() * 1000UL) {
         _lastLecturePac = millis();
-        startReads(ReadKind::PacEtat, ReadKind::PacZone);
+        startReads(blocsPacEtendus ? ReadKind::PacEtat : ReadKind::PacZone, ReadKind::PacZone);
         return;
     }
-    if (pac && _pacCompletSchedule.due(600, 300)) {
+    if (blocsPacEtendus && _pacCompletSchedule.due(600, 300)) {
         startReads(ReadKind::PacCompteurs, ReadKind::PacReglages);
         return;
     }
@@ -897,15 +909,18 @@ void Connect::loop() {
         startReads(ReadKind::Consumption, ReadKind::PreviousAnnual);
         return;
     }
-    // PAC : le mode ECS vient du mode appliqué (0x7B73), lu avec l'état ; 0xA0FC ne suit pas la façade.
-    if (!pac && _ecsSchedule.due(3600, 420)) {
+    // Sur PAC 36.xx, le mode appliqué vient de 0x7B73. Sinon seul 0xA0FC est accessible.
+    if (!blocsPacEtendus && _ecsSchedule.due(3600, 420)) {
         startReads(ReadKind::Ecs, ReadKind::Ecs);
         return;
     }
 }
 
 void Connect::startReads(ReadKind first, ReadKind last) {
-    if (first == ReadKind::Firmware) _boilerFirmware = BoilerFirmware();
+    if (first == ReadKind::Firmware) {
+        _boilerFirmware = BoilerFirmware();
+        _legacyEcsFrameBitsKnown = false;
+    }
     _lastRead = last;
     _readKind = first;
     _readAttempts = 0;
@@ -955,6 +970,9 @@ void Connect::pollReads() {
         if (getConfig().heatPump() && lectureConsommation(_readKind)) {
             _readKind = ReadKind::None;
             return;
+        }
+        if (_readKind == ReadKind::PacEtat && !_boilerFirmware.extendedHeatPumpBlocks()) {
+            _readKind = ReadKind::PacZone;
         }
         uint16_t address = 0, words = 0;
         switch (_readKind) {
@@ -1025,6 +1043,8 @@ void Connect::pollReads() {
 void Connect::completeRead(bool success, int16_t result) {
     // Seule la collecte de démarrage peut commencer tant que ce drapeau est actif.
     const bool initial = _initialReadPending;
+    if (initial && _readKind == ReadKind::Firmware && getConfig().heatPump()
+        && !_boilerFirmware.extendedHeatPumpBlocks()) _lastRead = ReadKind::PacZone;
     if (success) {
         switch (_readKind) {
             case ReadKind::Information:

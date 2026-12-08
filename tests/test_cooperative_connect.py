@@ -11,6 +11,8 @@ with tempfile.TemporaryDirectory(prefix="ofv-cooperative-connect-") as directory
         "void Connect::completeRead(",
         "void Connect::loop(",
         "void Connect::handleModeEcsCommand(",
+        "bool Connect::canSendModeECS(",
+        "uint8_t Connect::encodeModeECSForSend(",
         "bool Connect::sendPendingModeEcs(",
         "bool Connect::applyPac(",
     ), services=True)

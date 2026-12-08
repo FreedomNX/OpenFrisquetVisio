@@ -89,7 +89,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7AC0` | consigne Z1 reçue du satellite | t10 | `008C` = 14,0 | ✅ sûr | zone 1 |
 | `7AC3` | température extérieure | t10 | `0059` = 8,9 | 🟢 probable | extérieure |
 | `7AC4` | ballon ECS (champ « ECS » de la chaudière) | t10 | `0208` | 🟢 probable | température ECS |
-| `7AC5` | **tampon** (champ « CDC » de la chaudière) | t10 | `00F3` | 🟢 probable | non publié (copie de `7B78`) |
+| `7AC5` | **tampon** (champ « CDC » du bloc Information) | t10 | `00F3` | 🟢 probable | `pacTemperatureTampon` sur `30.xx` ; sur `36.xx`, publié depuis `7B78` |
 | `7AC6` | départ radiateurs (champ « départ Z1 », = `7B75`) | t10 | `00EA` | 🟢 probable | départ Z1 |
 | `7AC7`–`7AC8` | départs Z2, Z3 | t10 | `04F6` | 🟢 probable | |
 | `7AC9` | sonde côté frigorigène ? (= `7B7E`) | t10 | `00AF` | 🟢 probable | |
@@ -152,7 +152,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7BA3` | consigne d'eau (= `7B77`) | t10 | | 🟢 probable | |
 | `7BA4` | 19,8 °C | t10 | `00C6` | ⬜ non décodé | |
 | `7BA5` | consigne Z1 | t10 | `008C` | 🟢 probable | |
-| `7BA7` | **température extérieure** (= `A029`) | t10 | `0059` = 8,9 | 🟢 probable | température extérieure (entité commune) |
+| `7BA7` | Valeur extérieure observée sur la TEAMAO étudiée, adresse non renseignée sur certaines installations | t10 | `0059` = 8,9 | 🟢 probable | non utilisée ; l'extérieure est lue à `7AC3` |
 
 ## 0x7BA8 – 0x7BBB : réglages et compteurs
 

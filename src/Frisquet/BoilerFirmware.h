@@ -28,6 +28,10 @@ struct BoilerFirmware {
         return known && (major > 19 || (major == 19 && minor >= 2));
     }
 
+    // Les blocs à partir de 0x7B70 ont été validés sur la famille 36.xx.
+    bool extendedHeatPumpBlocks() const { return known && major == 36; }
+    bool legacyHeatPumpLayout() const { return known && major == 30; }
+
     float power(uint16_t raw) const {
         return static_cast<int16_t>(raw) / (directPower() ? 1.0f : 10.0f);
     }

@@ -31,11 +31,14 @@ public:
     PompeAChaleur(MqttManager& mqtt) : _mqtt(mqtt) {}
 
     void begin(MqttDevice& device);
+    void configurerProfil30(bool actif);
+    void actualiserDecouverte(MqttDevice& device);
     // Identifiant corrigé en chaudière : retire les entités de Home Assistant et oublie les valeurs.
     void arreter(MqttDevice& device);
     // Retire la découverte de toutes les entités de la PAC, même non déclarées depuis le démarrage.
     void retirer(MqttDevice& device);
     bool active() const { return _active; }
+    bool exposesExtendedMetrics() const { return !_profil30; }
 
     // Mots lus à partir de `adresse` (octets de données de la réponse, poids fort d'abord).
     void appliquer(uint16_t adresse, const byte* donnees, uint16_t mots);
@@ -52,6 +55,8 @@ public:
 private:
     MqttManager& _mqtt;
     bool _active = false;
+    bool _profil30 = false;
+    bool _decouverteARafraichir = false;
     bool _mqttConnecte = false;
     uint32_t _mqttGeneration = 0;
     std::map<uint16_t, uint16_t> _memoire;
@@ -60,4 +65,6 @@ private:
     std::vector<String> _publie;
 
     String texte(const Valeur& v) const;
+    uint16_t adresseSource(uint16_t adresse) const;
+    bool disponible(uint16_t adresse) const;
 };

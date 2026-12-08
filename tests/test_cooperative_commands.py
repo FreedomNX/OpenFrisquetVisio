@@ -9,6 +9,7 @@ with tempfile.TemporaryDirectory(prefix="ofv-cooperative-services-") as director
     temp = Path(directory)
     source = (ROOT / "src/Frisquet/Connect.cpp").read_text()
     signatures = (
+        "bool Connect::canSendModeECS(",
         "void Connect::handleModeEcsCommand(",
         "bool Connect::sendPendingModeEcs(",
         "void Connect::loop()",

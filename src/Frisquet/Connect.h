@@ -95,6 +95,7 @@ class Connect : public FrisquetDevice {
         float getPression();
         bool handlePassiveReadResponse(uint16_t adresseMemoire, const byte* buff, size_t length);
         void setModeECSFromRaw(uint8_t rawModeECS);
+        bool canSendModeECS();
         uint8_t encodeModeECSForSend();
 
         bool envoyerZone(Zone& zone, uint8_t rang);
@@ -139,6 +140,7 @@ class Connect : public FrisquetDevice {
         uint32_t _readDeadline = 0, _readGeneration = 0;
         uint32_t _readZoneChanges[3] = {};
         uint8_t _modeECSFrameBits = 0x01;
+        bool _legacyEcsFrameBitsKnown = false;
         bool _modeEcsCommandPending = false;
         MODE_ECS _requestedModeEcs = MODE_ECS::INCONNU;
         // Dernier envoi réussi du mode ECS (millis()) : la PAC ne l'applique qu'environ 5 minutes plus tard.

@@ -745,6 +745,7 @@ void Portal::handleDashboard() {
       || cfg.useSatelliteZ1() || cfg.useSatelliteZ2() || cfg.useSatelliteZ3();
   json += "\"heatPump\":" + String(pac ? "true" : "false") + ",";
   if (pac) json += "\"heatPumpValues\":" + chaudiere.pac().json() + ",";
+  if (pac) json += "\"heatPumpExtendedMetrics\":" + String(chaudiere.pac().exposesExtendedMetrics() ? "true" : "false") + ",";
   json += "\"boiler\":{";
   json += "\"enabled\":" + String(chaudiereEnabled ? "true" : "false") + ",";
   json += "\"state\":\"" + jsonEscape(chaudiere.getNomEtatChaudiere()) + "\",";

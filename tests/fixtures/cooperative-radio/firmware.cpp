@@ -20,6 +20,10 @@ struct Config {
 };
 struct Connect {
     BoilerFirmware _boilerFirmware;
+    struct {
+        struct Pac { void configurerProfil30(bool) {} } pompe;
+        Pac& pac() { return pompe; }
+    } _chaudiere;
     Config cfg;
     Config& getConfig() { return cfg; }
     bool setVersionFirmware(const byte* response, size_t length);

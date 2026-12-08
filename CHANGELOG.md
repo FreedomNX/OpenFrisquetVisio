@@ -47,7 +47,7 @@
   communes à toutes les zones : le départ et la consigne de départ de chaque zone
   viennent du bloc d'informations, comme sur chaudière. La température de départ
   de la PAC vient de `0x7B78`.
-- Sur PAC, la température extérieure vient de la PAC (`0x7BA7`), aussi en Connect
+- Sur PAC, la température extérieure vient du bloc Information (`0x7AC3`), aussi en Connect
   passif.
 - Sur PAC, température de retour du condenseur (`0x7B7D`) et puissance thermique
   calculée (débit × écart départ-retour). Le tableau de bord n'affiche plus de COP
@@ -70,6 +70,17 @@
 
 ### Corrections
 
+- Sur PAC, le Connect actif vérifie la version avant de lire les blocs
+  `0x7B70`, `0x7B8C` et `0x7BA8`, validés sur les firmwares `36.xx`.
+  Sur `30.xx`, le mode ECS reprend le format gaz à `0xA0FC` (`00A8` = Stop),
+  avec conservation des bits de trame à l'écriture.
+- Sur PAC `30.xx`, le capteur « Température tampon » utilise le champ CDC
+  (`0x7AC5`) du bloc Information.
+- Sur PAC `30.xx`, Home Assistant retire les entités des blocs mémoire étendus.
+  Le tableau de bord masque aussi ces mesures. Les entités communes, la
+  température du tampon et la demande de chauffe Z1 restent disponibles.
+- La température ECS est indisponible lorsque le ballon renvoie `0x270F`
+  (999,9 °C), comme pour `0x04F6` (127 °C).
 - Lorsque la chaudière renvoie zéro pour les fumées, Home Assistant et le portail
   indiquent que la température des fumées n’est pas renseignée
   ([#94](https://github.com/FreedomNX/OpenFrisquetVisio/issues/94)).

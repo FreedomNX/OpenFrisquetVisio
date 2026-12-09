@@ -526,7 +526,11 @@ modules et ajuste également le décalage mémoire `0xC8` du Connect pour `0x84`
 
 **Kit d'ambiance VisioLed (`0x83`).** Sur les Prestige à régulation LED équipées du kit
 F3AA41558, c'est le kit qui répond au satellite physique, sous l'identifiant `0x83`
-(profil chaudière gaz). Sa réponse suit la requête d'environ 13 ms et échappe souvent à
+(profil chaudière gaz). Le code affiché par le satellite pendant sa synchronisation n'est
+pas le NetworkID : lancer **Récupérer** (30 s d'écoute), puis aussitôt une association du
+satellite avec le kit, menée jusqu'à sa validation sur la chaudière. Le kit annonce alors
+son NetworkID, qui change à chaque nouvelle association.
+Sa réponse suit la requête d'environ 13 ms et échappe souvent à
 l'écoute : la requête du satellite fournit alors l'ambiance, la consigne et le mode de la
 zone, sans état chaudière ni date. Une réponse `0xA029` captée seule fournit aussi l'état
 de la chaudière et la date ; une requête courte du satellite ne porte que l'ambiance.

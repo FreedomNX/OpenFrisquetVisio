@@ -3,7 +3,11 @@
 
 namespace BoilerIdentity {
 constexpr uint8_t DEFAULT_ID = 0x80;
-inline bool valid(uint8_t id) { return id == 0x80 || id == 0x84; }
+// Kit d'ambiance VisioLed (F3AA41558) des Prestige à régulation LED : il répond au satellite
+// physique sous l'identifiant radio 0x83 (sans rapport avec le type de trame 0x83 d'un refus).
+// Sa réponse suit la requête d'environ 13 ms et échappe souvent à l'observation.
+inline bool visioLed(uint8_t id) { return id == 0x83; }
+inline bool valid(uint8_t id) { return id == 0x80 || visioLed(id) || id == 0x84; }
 inline uint8_t alternate(uint8_t id) { return id == 0x84 ? 0x80 : 0x84; }
 inline uint16_t memoryOffset(uint8_t id) { return id == 0x84 ? 0xC8 : 0; }
 // Pompe à chaleur (observé sur une TEAMAO 4 SWELL, identifiant 0x84, firmware 36.05.0111) : mode ECS codé

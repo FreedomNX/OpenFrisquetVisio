@@ -58,6 +58,7 @@ class Satellite : public FrisquetDevice {
 
         bool onReceive(byte* donnees, size_t length);
         void pollObservation();
+        bool onReponseChaudiere(byte* donnees, size_t length);
 
         MODE getMode();
         void setMode(MODE mode);
@@ -95,6 +96,7 @@ class Satellite : public FrisquetDevice {
         bool _observationPending = false;
         byte _observationPacket[23] = {};
         bool applyObservation(byte* request, byte* reply, size_t length);
+        bool appliquerRequeteSeule(byte* request);
 
         MODE decodeModeFromRaw(uint8_t rawMode) const;
         uint8_t encodeModeForSend(MODE mode) const;

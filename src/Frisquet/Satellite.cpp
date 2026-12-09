@@ -503,6 +503,27 @@ bool Satellite::onReceive(byte* donnees, size_t length) {
             }
         }
 
+        // Le kit VisioLed reçoit aussi l'ambiance seule : un mot écrit en A02F, sans lecture.
+        if(length == sizeof(FrisquetRadio::RadioTrameHeader) + sizeof(FrisquetRadio::RadioTrameInit) + 2
+           && header->type == FrisquetRadio::MessageType::INIT && header->idExpediteur == getId()
+           && !header->isAck() && BoilerIdentity::visioLed(header->idDestinataire)) {
+            ReadBuffer ambianceBuffer = readBuffer;
+            FrisquetRadio::RadioTrameInit requete;
+            ambianceBuffer.getBytes((byte*)&requete, sizeof(requete));
+            temperature16 ambiance;
+            ambianceBuffer.getBytes((byte*)&ambiance, sizeof(ambiance));
+            const float temperature = ambiance.toFloat();
+            if(getNumeroZone() >= 1 && getNumeroZone() <= 3 &&
+               requete.adresseMemoireEcriture.toUInt16() == 0xA02F + (0x0005 * (getNumeroZone() - 1)) &&
+               requete.tailleMemoireEcriture.toUInt16() == 0x0001 && requete.longueurDonneesEcriture == 2 &&
+               temperature > 0 && temperature < 50) {
+                _zone.setTemperatureAmbiante(temperature);
+                _zone.publishMqtt();
+                info("[SATELLITE Z%d] Ambiance lue dans la requête courte : %.1f °C.", getNumeroZone(), temperature);
+                return true;
+            }
+        }
+
         if(length == 23 && header->type == FrisquetRadio::MessageType::INIT && header->idExpediteur == this->getId() && header->idMessage != getIdMessage()
            && BoilerIdentity::valid(header->idDestinataire)) { // Réception en écoute
             FrisquetRadio::RadioTrameInit* requete = (FrisquetRadio::RadioTrameInit*) readBuffer.getBytes(sizeof(FrisquetRadio::RadioTrameInit));
@@ -548,7 +569,9 @@ void Satellite::pollObservation() {
     size_t length = sizeof(reply);
     const int16_t result = radio().takeObservation(getId(), reply, length);
     _observationPending = false;
-    if (result == RADIOLIB_ERR_NONE) applyObservation(_observationPacket, reply, length);
+    if (result == RADIOLIB_ERR_NONE && applyObservation(_observationPacket, reply, length)) return;
+    // Un refus explicite de l'échange ne confirme pas la requête du satellite.
+    if (result != RADIOLIB_ERR_ADDRESS_NOT_FOUND) appliquerRequeteSeule(_observationPacket);
 }
 
 bool Satellite::applyObservation(byte* request, byte* buffZones, size_t lengthRx) {
@@ -663,6 +686,85 @@ bool Satellite::applyObservation(byte* request, byte* buffZones, size_t lengthRx
     _zone.saveConfig();
     publishMqtt();
     _zone.publishMqtt();
+    return true;
+}
+
+// Kit VisioLed : sans réponse exploitable, la requête du satellite physique porte
+// encore l'ambiance mesurée, la consigne et le mode de la zone (format A02F).
+// Les autres chaudières continuent d'exiger leur réponse avant toute mise à jour.
+bool Satellite::appliquerRequeteSeule(byte* request) {
+    ReadBuffer readBuffer(request, sizeof(_observationPacket));
+    auto* header = (FrisquetRadio::RadioTrameHeader*)readBuffer.getBytes(sizeof(FrisquetRadio::RadioTrameHeader));
+    if (!BoilerIdentity::visioLed(header->idDestinataire)
+        || _zone.getSource() != Zone::SOURCE::SATELLITE_PHYSIQUE) return false;
+    readBuffer.getBytes(sizeof(FrisquetRadio::RadioTrameInit));
+    struct donneesSatellite_t {
+        temperature16 temperatureAmbiante;
+        temperature16 temperatureConsigne;
+        uint8_t i1;
+        uint8_t mode;
+    }* donneesSatellite = (donneesSatellite_t*) readBuffer.getBytes(sizeof(donneesSatellite_t));
+    const float ambiante = donneesSatellite->temperatureAmbiante.toFloat();
+    const float consigne = donneesSatellite->temperatureConsigne.toFloat();
+
+    setIdAssociation(header->idAssociation);
+    setIdMessage(header->idMessage);
+    if (ambiante > 0 && ambiante < 50) _zone.setTemperatureAmbiante(ambiante);
+    if (consigne > 0 && consigne < 50) _zone.setTemperatureConsigne(consigne);
+    if (setModeFromRaw(donneesSatellite->mode)) _zone.confirmerMode();
+    saveConfig();
+    _zone.saveConfig();
+    publishMqtt();
+    _zone.publishMqtt();
+    info("[SATELLITE Z%d] Réponse du kit VisioLed non captée : requête du satellite appliquée (%.1f / %.1f °C).",
+         getNumeroZone(), ambiante, consigne);
+    return true;
+}
+
+// Kit VisioLed : réponse A029 captée sans la requête du satellite, par exemple
+// reçue pendant une autre trame. Elle porte l'état chaudière, la date et les zones.
+bool Satellite::onReponseChaudiere(byte* donnees, size_t length) {
+    struct reponseZones_t {
+        FrisquetRadio::RadioTrameHeader header;
+        uint8_t longueur;
+        temperature16 temperatureExterieure;
+        byte i1[2];
+        uint8_t date[6];  // format reçu "YY MM DD hh mm ss"
+        byte etatChaudiere;
+        uint8_t jourSemaine;
+        struct {
+            temperature16 temperatureAmbiante;
+            temperature16 temperatureConsigne;
+            byte i1;
+            uint8_t mode;  // Format A02F, comme dans la requête du satellite
+            byte i2[4];
+        } zones[3];
+    };
+    static_assert(sizeof(reponseZones_t) == 49, "réponse A029 de 0x15 mots");
+    if (_modeVirtuel || getEcrasement() || _zone.getSource() != Zone::SOURCE::SATELLITE_PHYSIQUE
+        || length != sizeof(reponseZones_t) || getNumeroZone() < 1 || getNumeroZone() > 3) return false;
+    auto* reponse = (reponseZones_t*)donnees;
+    if (reponse->header.idDestinataire != getId() || !BoilerIdentity::visioLed(reponse->header.idExpediteur)
+        || reponse->header.type != FrisquetRadio::MessageType::INIT || !reponse->header.isAck()
+        || reponse->longueur != sizeof(reponseZones_t) - sizeof(FrisquetRadio::RadioTrameHeader) - 1) return false;
+    const auto& donneesZone = reponse->zones[getNumeroZone() - 1];
+    const float ambiante = donneesZone.temperatureAmbiante.toFloat();
+    const float consigne = donneesZone.temperatureConsigne.toFloat();
+
+    confirmerChaudiere(reponse->header.idExpediteur);
+    setEtatChaudiere(reponse->etatChaudiere);
+    setDateRecue(reponse->date);
+    setIdAssociation(reponse->header.idAssociation);
+    setIdMessage(reponse->header.idMessage);
+    if (ambiante > 0 && ambiante < 50) _zone.setTemperatureAmbiante(ambiante);
+    if (consigne > 0 && consigne < 50) _zone.setTemperatureConsigne(consigne);
+    if (setModeFromRaw(donneesZone.mode)) _zone.confirmerMode();
+    saveConfig();
+    _zone.saveConfig();
+    publishMqtt();
+    _zone.publishMqtt();
+    info("[SATELLITE Z%d] Réponse A029 du kit VisioLed captée seule (%.1f / %.1f °C).",
+         getNumeroZone(), ambiante, consigne);
     return true;
 }
 

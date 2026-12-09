@@ -23,8 +23,10 @@ int receiveExpected(byte sender, byte destination, byte association, byte messag
     (void)association;
     const auto* h=reinterpret_cast<const RadioTrameHeader*>(reply.data());
     if (h->idExpediteur!=sender || h->idDestinataire!=destination ||
-        h->idMessage!=message ||
-        h->idReception!=reception || h->type!=type) return -1;
+        h->idMessage!=message || h->idReception!=reception) return -1;
+    // Comme selectPacket : un refus 0x83 reprend les identifiants de la demande.
+    if (h->type==0x83) return RADIOLIB_ERR_ADDRESS_NOT_FOUND;
+    if (h->type!=type) return -1;
     length=reply.size();
     memcpy(output, reply.data(), length);
     return RADIOLIB_ERR_NONE;

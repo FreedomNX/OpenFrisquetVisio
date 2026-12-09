@@ -13,7 +13,7 @@ device = (FRISQUET / "FrisquetDevice.h").read_text()
 
 # Dates taken from frames go through setDateRecue(); only recupererDate(),
 # which already calls validDate(), sets a Date directly.
-expected = {"Connect.cpp": 1, "Satellite.cpp": 4, "SondeExterieure.cpp": 1}
+expected = {"Connect.cpp": 1, "Satellite.cpp": 5, "SondeExterieure.cpp": 1}
 for name, count in expected.items():
     source = (FRISQUET / name).read_text()
     assert "setDate(" not in source, name

@@ -137,6 +137,9 @@ int main(){
         assert(std::string(cfg.nomAppareil())=="PAC");
         assert(!cfg.boilerId(0x84) && cfg.heatPump());
         assert(cfg.boilerId(0x80) && !cfg.heatPump() && cfg.boilerMemoryOffset()==0);
+        // Kit d'ambiance VisioLed : identifiant 0x83, profil chaudière gaz.
+        assert(cfg.boilerId(0x83) && !cfg.heatPump() && cfg.boilerMemoryOffset()==0);
+        assert(std::string(cfg.nomAppareil())=="chaudière");
     }
     for(byte id: {0x80,0x84})for(byte device: {0x7E,0x08,0x09,0x0A}){
         Config cfg;FrisquetRadio radio;radio.responding=id;
@@ -168,7 +171,7 @@ int main(){
         assert(!d.recupererDate() && radio.asked.empty());
     }
     // Association and NetworkID-only discovery both learn either source identity.
-    for(byte id: {0x80,0x84})for(bool manager: {false,true}){
+    for(byte id: {0x80,0x83,0x84})for(bool manager: {false,true}){
         Config cfg;FrisquetRadio radio;
         radio.packets.push_back({0x7E,id,55,42,1,0x41,4,5,6,7,8});
         FrisquetDevice d{radio,cfg};NetworkID network;uint8_t assoc=0;
@@ -201,7 +204,7 @@ int main(){
     }
     const byte leap[]={0x24,0x02,0x29,0x23,0x59,0x59};assert(BoilerIdentity::validDate(leap));
     const byte invalid[]={0x25,0x02,0x29,0x23,0x59,0x59};assert(!BoilerIdentity::validDate(invalid));
-    puts("OK: 0x80/0x84, Connect and virtual zones, fallback, invalid replies, pairing, passive learning without TX, memory offset and retained identity");
+    puts("OK: 0x80/0x83/0x84, Connect and virtual zones, fallback, invalid replies, pairing, passive learning without TX, memory offset and retained identity");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='ofv-boiler-id-') as directory:

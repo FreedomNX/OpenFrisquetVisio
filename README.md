@@ -508,7 +508,8 @@ avant de les utiliser.
 | **Sonde virtuelle** ou **Capteur DS18B20** | **Associer la sonde** | Émet la température extérieure à la place d'une sonde Frisquet |
 | **Sonde Frisquet existante** | Aucune | Laisse la sonde existante fonctionner ; pas d'émulation ni d'écoute directe de ses trames |
 
-L'identifiant radio chaudière (`0x80` ou `0x84`) est détecté automatiquement et
+L'identifiant radio chaudière (`0x80`, `0x84`, ou `0x83` avec le kit VisioLed) est
+détecté automatiquement et
 mémorisé avec la configuration : aucune constante à modifier ni recompilation
 spécifique n'est nécessaire. L'annonce d'association fournit directement cet
 identifiant. Sur une installation déjà associée, le Connect actif et les
@@ -523,6 +524,15 @@ En écoute passive, l'identifiant est appris à partir d'une réponse correspond
 émettre de requête de détection. La valeur détectée est partagée entre les
 modules et ajuste également le décalage mémoire `0xC8` du Connect pour `0x84`.
 
+**Kit d'ambiance VisioLed (`0x83`).** Sur les Prestige à régulation LED équipées du kit
+F3AA41558, c'est le kit qui répond au satellite physique, sous l'identifiant `0x83`
+(profil chaudière gaz). Sa réponse suit la requête d'environ 13 ms et échappe souvent à
+l'écoute : la requête du satellite fournit alors l'ambiance, la consigne et le mode de la
+zone, sans état chaudière ni date. Une réponse `0xA029` captée seule fournit aussi l'état
+de la chaudière et la date ; une requête courte du satellite ne porte que l'ambiance.
+Le Connect, les satellites virtuels et l'écrasement de consigne n'ont pas été vérifiés
+avec ce kit ([#101](https://github.com/FreedomNX/OpenFrisquetVisio/issues/101)).
+
 **Pompe à chaleur (`0x84`).** Relevé sur une TEAMAO 4 SWELL 8 kW (firmware PAC 36.05.0111,
 régulation « température extérieure seule », une zone). La PAC n'a pas de consommations en
 `0x7AE0` ni en `0xA063` : ces lectures sont sautées. Le mode ECS est codé `B9` (Max), `99`
@@ -531,7 +541,8 @@ régulation « température extérieure seule », une zone). La PAC n'a pas de c
 déclarées et leur découverte est retirée de Home Assistant ; l'état et l'anomalie
 s'appellent « État PAC » et « Anomalie PAC », le mode ECS propose Max, Eco, Eco+ et Stop.
 Le profil dépend directement de l'identifiant radio : **`0x80` = chaudière gaz,
-`0x84` = pompe à chaleur**, en Connect actif, passif ou avec un satellite seul.
+`0x84` = pompe à chaleur**, en Connect actif, passif ou avec un satellite seul
+(`0x83`, kit VisioLed, suit le profil chaudière gaz).
 Un refus de lecture mémoire est signalé, sans faire basculer une PAC en chaudière
 ni déclencher de lectures de consommation gaz.
 Les valeurs PAC connues sont republiées à la lecture suivant une reconnexion MQTT,

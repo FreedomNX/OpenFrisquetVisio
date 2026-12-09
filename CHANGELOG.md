@@ -67,6 +67,14 @@
   zone activée (1, 2 ou 3) garde dans sa carte son départ et sa consigne de départ,
   et la carte de la zone 1 reçoit en plus la demande de chauffe et les départs mini
   et maxi lus dans la PAC, quand ils sont connus.
+- Kit d'ambiance VisioLed (F3AA41558, Prestige à régulation LED) : son identifiant
+  radio `0x83` est accepté pour l'association, la récupération du NetworkID et
+  l'écoute d'un satellite physique, avec le profil chaudière gaz. Sa réponse au
+  satellite échappe souvent à l'écoute : la requête du satellite fournit alors
+  l'ambiance, la consigne et le mode de la zone. Une réponse captée seule fournit
+  aussi l'état de la chaudière et la date, et l'ambiance envoyée seule par le
+  satellite est lue. Rien ne change pour `0x80` et `0x84`
+  ([#101](https://github.com/FreedomNX/OpenFrisquetVisio/issues/101)).
 
 ### Corrections
 

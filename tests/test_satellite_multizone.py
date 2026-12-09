@@ -32,6 +32,7 @@ using byte = uint8_t;
 using std::isnan;
 using std::round;
 constexpr int RADIOLIB_ERR_NONE = 0;
+constexpr int RADIOLIB_ERR_ADDRESS_NOT_FOUND = -7;
 constexpr unsigned RADIOLIB_SX126X_MAX_PACKET_LENGTH = 255;
 void info(const char*, ...) {}
 void error(const char*, ...) {}
@@ -117,10 +118,11 @@ struct Satellite {
     bool onReceive(byte*,size_t);
     void pollObservation();
     bool applyObservation(byte*,byte*,size_t);
+    bool appliquerRequeteSeule(byte*);
 };
 ''' + '\n'.join(extract('src/Frisquet/Satellite.cpp', method) for method in (
     'bool Satellite::onReceive(', 'void Satellite::pollObservation(',
-    'bool Satellite::applyObservation(')) + r'''
+    'bool Satellite::applyObservation(', 'bool Satellite::appliquerRequeteSeule(')) + r'''
 int main(){
     // Real zone-1 request and boiler reply from the 12 November capture.
     const std::vector<byte> request={
@@ -133,7 +135,7 @@ int main(){
         0x00,0xC7,0x00,0xA0,0x00,0x04,0x00,0xC6,0x00,0xC6,
         0x00,0xC3,0x00,0xAF,0x00,0x00,0x00,0x00,0x00,0x00};
     // Zones 2/3 requests are derived from the existing TX memory layout.
-    for(byte zone=1;zone<=3;++zone)for(byte boiler: {0x80,0x84}) {
+    for(byte zone=1;zone<=3;++zone)for(byte boiler: {0x80,0x83,0x84}) {
         Satellite s(zone);auto frame=request;s.transport.reply=reply;
         frame[0]=boiler;frame[1]=s.getId();frame[11]=0x2F+5*(zone-1);
         s.transport.reply[0]=s.getId();s.transport.reply[1]=boiler;
@@ -162,15 +164,20 @@ int main(){
             assert(truncated.transport.waits==0);
         }
         // A deferred reply must retain the original association and length.
+        // Without a usable reply, only the VisioLed kit applies the satellite request.
         for(unsigned field: {2U,6U}) {
             Satellite rejected(zone);rejected.transport.reply=s.transport.reply;
             rejected.transport.reply[field]^=1;
             assert(rejected.onReceive(frame.data(),frame.size()));
             rejected.pollObservation();
-            assert(rejected._zone.publishes==0 && rejected.learnedBoiler==0);
+            assert(rejected._zone.publishes==(boiler==0x83 ? 1U : 0U) && rejected.learnedBoiler==0);
+            if(boiler==0x83) {
+                assert(rejected._zone.ambient==20.2f && rejected._zone.setpoint==17.0f);
+                assert(rejected.association==0x3F && rejected.message==0xE8);
+            }
         }
     }
-    puts("OK: physical Z1/Z2/Z3 setpoints, 0x80/0x84, duplicates and invalid requests");
+    puts("OK: physical Z1/Z2/Z3 setpoints, 0x80/0x83/0x84, duplicates and invalid requests");
 }
 '''
 

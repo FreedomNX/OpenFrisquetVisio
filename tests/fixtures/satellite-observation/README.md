@@ -9,5 +9,6 @@ Les paquets sont construits à partir de données synthétiques.
 
 Les tests couvrent les réponses différées, la copie des requêtes, les annulations,
 les modes demandés et confirmés, les consignes en attente, les trois zones et les
-réponses tronquées. Les tests radio coopératifs couvrent les délais, la sélection
-et les nouvelles tentatives.
+réponses tronquées, ainsi que le kit VisioLed `0x83` (requête sans réponse exploitable,
+réponse captée seule, requête courte d'ambiance). Les tests radio coopératifs couvrent
+les délais, la sélection et les nouvelles tentatives.

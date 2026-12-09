@@ -50,9 +50,10 @@ struct Radio {
     bool success=true;
     unsigned rearms=0;
     std::vector<uint32_t> sent;
+    std::vector<std::vector<byte>> frames;
     byte reply[7]={};
     int transmit(byte* data,size_t n){
-        assert(n>=6);sent.push_back(tick);
+        assert(n>=6);sent.push_back(tick);frames.emplace_back(data,data+n);
         memcpy(reply,data,6);reply[0]=data[1];reply[1]=data[0];reply[4]|=0x80;
         delay(12);return 0;
     }
@@ -88,13 +89,17 @@ struct Zone {
     void refreshLastEnvoi(){++confirmations;lastEnvoi=millis();}
     void publishMqtt(){}
 };
-struct Config {bool connect=true;bool useConnect(){return connect;}};
+struct Config {
+    bool connect=true,known=true;
+    bool useConnect(){return connect;}
+    bool boilerIdKnown(){return known;}
+};
 struct Boiler {bool pac=false;void publishMqtt(){}bool estPac(){return pac;}};
 struct Satellite {
     Zone _zone;Config cfg;Boiler _chaudiere;FrisquetRadio radioMock;
     byte zone;
     bool associated=true;
-    unsigned dates=0,infos=0,consignes=0;
+    unsigned dates=0,infos=0,consignes=0,ambiance=0;
     Satellite(byte n):zone(n){_modeVirtuel=true;}
     byte getId(){return 7+zone;}
     byte getNumeroZone(){return zone;}
@@ -109,14 +114,25 @@ struct Satellite {
             0xA02F+5*(zone-1),4,payload,8,response,length)==0;
         return radio().sendAsk(getId(),0x80,1,4,1,0xA029,21,response,length)==0;
     }
-    bool recupererDate(){++dates;return exchange(false);}
-    bool recupererInfosChaudiere(){++infos;return exchange(false);}
+    bool recupererDate(){++dates;return cfg.known=exchange(false);}
+    bool recupererInfosChaudiere(bool initialisation=false){
+        ++infos;
+        byte response[255]={};size_t length=sizeof(response);
+        return radio().sendAsk(getId(),0x80,1,4,1,0xA029,21,response,length,initialisation?1:5)==0;
+    }
+    bool envoyerTemperatureAmbiante(){
+        ++ambiance;
+        byte response[255]={};size_t length=sizeof(response);byte payload[2]={0,209};
+        return radio().sendInit(getId(),0x80,1,4,1,0xA029,21,
+            0xA02F+5*(zone-1),1,payload,2,response,length,true)==0;
+    }
     bool envoyerConsigne(){++consignes;return exchange(true);}
     unsigned cdc=0;
     bool recupererTemperatureCDC(){++cdc;return true;}
     void loop();
     RadioSchedule _consigneSchedule;
-''' + satellite_fields + '\n};\n' + extract('src/Frisquet/Satellite.cpp', 'void Satellite::loop(') + r'''
+''' + satellite_fields + '\n};\n' + '\n'.join(extract('src/Frisquet/Satellite.cpp', signature) for signature in (
+    'bool Satellite::initialiserEchange(', 'void Satellite::loop(')) + r'''
 int main(){
     // Exact boundaries in each ten-minute cycle. Z1 ends when Z2 starts.
     const uint32_t starts[] = {14, 36, 72};
@@ -211,8 +227,20 @@ int main(){
         satellite.loop();assert(satellite.consignes==1);
     }
 
-    // Real Satellite::loop: bootstrap, one success per cycle, retries after
-    // failures only inside the zone's slot, and incomplete data reads.
+    // Both cold and synchronized boots start with exactly one ambient write.
+    for(bool clockKnown: {false,true})for(byte zone=1;zone<=3;++zone){
+        tick=2000;wallOffset=0;synced=clockKnown;
+        Satellite s(zone);s.loop();s.loop();
+        assert(s.ambiance==1 && s.consignes==0 && s.dates==0 && !s._initialReadPending);
+        const auto& frame=s.radioMock.frames.at(0);
+        assert(s.radioMock.frames.size()==1 && frame.size()==17);
+        assert(frame[6]==0xA0 && frame[7]==0x29 && frame[9]==21);
+        assert(frame[10]==0xA0 && frame[11]==0x2F+5*(zone-1) && frame[13]==1);
+        assert(frame[14]==2 && frame[15]==0 && frame[16]==209);
+    }
+    synced=true;tick=2000;Satellite unknown(3);unknown.cfg.known=false;
+    unknown.loop();assert(unknown.dates==1 && unknown.ambiance==1);
+    // After the immediate exchange, scheduled retries stay inside each slot.
     for(byte zone=1;zone<=3;++zone)for(bool success: {false,true}){
         tick=0;wallOffset=0;Satellite s(zone);s.radioMock.success=success;
         for(uint32_t step=0;step<13000;++step){
@@ -220,15 +248,22 @@ int main(){
             if(tick>=1300000)break;
         }
         assert(!s.radioMock.sent.empty());
-        for(uint32_t at:s.radioMock.sent)
-            assert(RadioSchedule::satelliteWindow(at/1000,zone));
-        if(success)assert(s._zone.confirmations==3 && s.dates==1);
-        else assert(s._zone.confirmations==0 && s.dates>3);
+        assert(s.radioMock.sent[0]==0);
+        for(size_t i=1;i<s.radioMock.sent.size();++i)
+            assert(RadioSchedule::satelliteWindow(s.radioMock.sent[i]/1000,zone));
+        if(success)assert(s._zone.confirmations==3 && s.ambiance==1);
+        else assert(s._zone.confirmations==0 && s.ambiance>3);
     }
-    tick=0;Satellite incomplete(2);incomplete._zone.ambient=NAN;
-    tick=36000;incomplete.loop();incomplete.loop();
-    assert(incomplete.dates==1 && incomplete.infos==1 && incomplete.consignes==0);
-    incomplete.loop();assert(incomplete.infos==1);
+    synced=false;tick=2000;Satellite noReply(1);noReply.radioMock.success=false;
+    noReply.loop();noReply.loop();assert(noReply.radioMock.sent.size()==1);
+    tick=14000;noReply.loop();noReply.loop();assert(noReply.radioMock.sent.size()==2);
+    tick=614000;noReply.loop();assert(noReply.radioMock.sent.size()==3);
+    synced=true;tick=2000;Satellite incomplete(2);incomplete._zone.ambient=NAN;
+    incomplete.loop();incomplete.loop();
+    assert(incomplete.dates==0 && incomplete.infos==1 && incomplete.consignes==0);
+    tick=36000;incomplete.loop();assert(incomplete.infos==2);
+    tick=14000;Satellite bootInSlot(1);bootInSlot.loop();bootInSlot.loop();
+    assert(bootInSlot.ambiance==1 && bootInSlot.consignes==0);
     // A setpoint failure is retried on the next loop in the same window.
     tick=14000;Satellite retrying(1);retrying._initialReadPending=false;
     retrying.radioMock.success=false;retrying.loop();
@@ -246,11 +281,12 @@ int main(){
     assert(late.radioMock.sent.size()==count);
     tick=614000;late.radioMock.success=true;late.loop();
     assert(late._zone.confirmations==1);
-    // Manual changes bypass the slots, including before initial discovery.
+    // The initial ambient exchange runs first. Manual changes then bypass the slots.
     // They do not shift the next periodic slot and do not flood on failure.
     for(byte zone=1;zone<=3;++zone){
         tick=200000;Satellite manual(zone);manual._zone.lastChange=tick;
         assert(!RadioSchedule::satelliteWindow(tick/1000,zone));
+        manual.loop();assert(manual.ambiance==1 && manual.consignes==0);
         manual.loop();assert(manual.consignes==1 && manual.dates==0);
         assert(manual._zone.confirmations==1);
         manual.loop();assert(manual.consignes==1);

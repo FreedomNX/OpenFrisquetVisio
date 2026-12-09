@@ -53,7 +53,7 @@ class Satellite : public FrisquetDevice {
 
         bool envoyerConsigne();
         bool envoyerTemperatureAmbiante();
-        bool recupererInfosChaudiere();
+        bool recupererInfosChaudiere(bool initialisation = false);
         bool recupererTemperatureCDC();
 
         bool onReceive(byte* donnees, size_t length);
@@ -90,6 +90,8 @@ class Satellite : public FrisquetDevice {
         uint32_t _lastRecuperationTemperatureCDC = 0;
         RadioSchedule _cdcSchedules[2];
         bool _initialReadPending = true;
+        bool _echangeInitialTente = false;
+        bool initialiserEchange();
         bool _modeVirtuel = false;
         bool _ecrasement = false;
         bool _observationPending = false;

@@ -53,6 +53,19 @@ void Satellite::begin(bool modeVirtuel) {
 
 }
 
+bool Satellite::initialiserEchange() {
+    // Identifier aussi les chaudières 0x84 sur les installations sans Connect.
+    if (!getConfig().boilerIdKnown() && !recupererDate()) return false;
+    const bool success = isfinite(_zone.getTemperatureAmbiante())
+        ? envoyerTemperatureAmbiante() : recupererInfosChaudiere(true);
+    if (success) {
+        _initialReadPending = false;
+        _zone.publishMqtt();
+        publishMqtt();
+    }
+    return success;
+}
+
 void Satellite::loop() {
     
     bool& firstLoop = _initialReadPending;
@@ -69,7 +82,15 @@ void Satellite::loop() {
         return;
     }
 
-    // Une commande locale est prioritaire et ne décale pas le cycle fixe.
+    if (firstLoop && !_echangeInitialTente) {
+        _echangeInitialTente = true;
+        if (!initialiserEchange())
+            error("[SATELLITE Z%d] Échange initial sans réponse valide ; prochain essai au créneau périodique.", getNumeroZone());
+        _consigneSchedule.dueSatellite(getNumeroZone());
+        return;
+    }
+
+    // Une commande locale est prioritaire sur les échanges périodiques.
     // Mémoriser la tentative même en cas d'échec pour éviter de réémettre à
     // chaque loop() hors créneau ; les prochains essais seront périodiques.
     const uint32_t changement = _zone.getLastChange();
@@ -124,9 +145,8 @@ void Satellite::loop() {
     FrisquetRadio::TransmitWindow window(radio(), _consigneWindowDuration - elapsed);
 
     if (firstLoop) {
-        // La mise à l'heure peut déplacer notre créneau : le revérifier au
-        // passage suivant avant d'envoyer les consignes.
-        if (recupererDate()) firstLoop = false;
+        const bool heureConnue = timeStatus() != timeNotSet;
+        if (initialiserEchange() || !heureConnue) _consigneWindowActive = false;
         return;
     }
 
@@ -158,7 +178,7 @@ void Satellite::publishMqtt() {
     }
 }
 
-bool Satellite::recupererInfosChaudiere() {
+bool Satellite::recupererInfosChaudiere(bool initialisation) {
     if(! estAssocie() || getNumeroZone() == 0) {
         return false;
     }
@@ -206,7 +226,8 @@ bool Satellite::recupererInfosChaudiere() {
             0xA029,
             0x0015,
             (byte*)&donneesZones,
-            length
+            length,
+            initialisation ? 1 : 5
         );
         
         if(err != RADIOLIB_ERR_NONE || !reponseComplete(&donneesZones, length, sizeof(donneesZones))) {
@@ -215,10 +236,10 @@ bool Satellite::recupererInfosChaudiere() {
         }
 
         setEtatChaudiere(donneesZones.etatChaudiere);
-        setDateRecue(donneesZones.date);
+        const bool dateValide = setDateRecue(donneesZones.date);
         
-        return true;
-    } while(retry++ < 1);
+        return dateValide || !initialisation;
+    } while(!initialisation && retry++ < 1);
 
     return false;
 }
@@ -308,43 +329,17 @@ bool Satellite::envoyerTemperatureAmbiante() {
 
     
     payload.temperatureAmbiante = _zone.getTemperatureAmbiante();
-
-    size_t length = 0;
-    int16_t err;
+    size_t length = sizeof(donneesZones);
 
     info("[Satellite %d] Envoi de la température ambiante %0.2f", _zone.getNumeroZone(), payload.temperatureAmbiante.toFloat());
-    
-    uint8_t retry = 0;
-    do {
-        length = sizeof(donneesZones_t);
-        err = this->radio().sendInit(
-            this->getId(), 
-            getConfig().boilerId(),
-            this->getIdAssociation(),
-            this->incrementIdMessage(),
-            0x01, 
-            0xA029,
-            0x0015,
-            0xA02F + (0x0005 * (getNumeroZone() - 1)),
-            0x0001,
-            (byte*)&payload,
-            sizeof(payload),
-            (byte*)&donneesZones,
-            length
-        );
-        
-        if(err != RADIOLIB_ERR_NONE || !reponseComplete(&donneesZones, length, sizeof(donneesZones))) {
-            delay(30);
-            continue;
-        }
+    const auto err = radio().sendInit(getId(), getConfig().boilerId(), getIdAssociation(),
+        incrementIdMessage(), 0x01, 0xA029, 0x0015, 0xA02F + 5 * (getNumeroZone() - 1), 0x0001,
+        reinterpret_cast<byte*>(&payload), sizeof(payload), reinterpret_cast<byte*>(&donneesZones), length, true);
+    if (err != RADIOLIB_ERR_NONE || !reponseComplete(&donneesZones, length, sizeof(donneesZones))
+        || !setDateRecue(donneesZones.date)) return false;
 
-        setEtatChaudiere(donneesZones.etatChaudiere);
-        setDateRecue(donneesZones.date);
-        
-        return true;
-    } while(retry++ < 1);
-
-    return false;
+    setEtatChaudiere(donneesZones.etatChaudiere);
+    return true;
 }
 
 bool Satellite::envoyerConsigne() {

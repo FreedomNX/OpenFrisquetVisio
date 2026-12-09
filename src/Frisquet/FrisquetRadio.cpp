@@ -164,7 +164,8 @@ int16_t FrisquetRadio::sendInit(
     byte* donneesEnvoi, 
     uint8_t longueurDonnees,
     byte* donneesReception, 
-    size_t& length
+    size_t& length,
+    bool singleAttempt
 ) {
     if (busy()) return ERR_BUSY;
 
@@ -200,12 +201,13 @@ int16_t FrisquetRadio::sendInit(
             continue;
         }
         
-        err = this->receiveExpected(idDestinataire, idExpediteur, idAssociation, idMessage, idReception|0x80, FrisquetRadio::MessageType::INIT, donneesReception, length);
+        err = this->receiveExpected(idDestinataire, idExpediteur, idAssociation, idMessage, idReception|0x80,
+            FrisquetRadio::MessageType::INIT, donneesReception, length, singleAttempt ? 1 : 5);
         if(err == RADIOLIB_ERR_NONE) {
             break;
         }
         delay(30);
-    } while (retry++ < 5 && transmitWindowOpen(100));
+    } while (!singleAttempt && retry++ < 5 && transmitWindowOpen(100));
 
     interruptReceive = false;
     startReceive();

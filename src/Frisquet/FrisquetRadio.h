@@ -103,7 +103,8 @@ class FrisquetRadio : public Radio {
         byte* donneesEnvoi, 
         uint8_t longueurDonnees,
         byte* donneesReception, 
-        size_t& length
+        size_t& length,
+        bool singleAttempt = false
     );
 
     int16_t sendAnswer(

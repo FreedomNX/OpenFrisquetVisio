@@ -84,8 +84,13 @@ les prochains essais attendent le créneau de la zone.
 Les réessais périodiques sont autorisés dans ce créneau,
 puis reportés au cycle suivant ; après un échange réussi, la zone attend aussi
 le prochain cycle. Une marge de sécurité en fin de fenêtre évite de déborder
-sur la zone suivante. La mise à l'heure initiale se fait également dans le
-créneau ; avant synchronisation, le cycle utilise le temps depuis le démarrage.
+sur la zone suivante. Au démarrage, chaque satellite virtuel associé tente un
+échange hors créneau, même si l’heure est déjà connue. Il écrit seulement
+l’ambiance sur un mot et lit l’heure et l’état chaudière dans le retour
+`0xA029`. Si l’ambiance manque, il fait une lecture seule. Si l’adresse chaudière
+est inconnue, il l’identifie d’abord par une lecture d’heure à `0xA02B`.
+En cas d’échec, l’échange reprend au créneau périodique. Avant synchronisation,
+les créneaux de secours sont calculés depuis le démarrage.
 
 Pour commander les satellites Frisquet physiques, le Connect émulé utilise les
 réveils fixes de l’horloge chaudière à `02:14`, `04:38`, `07:02` et `09:26`
@@ -779,4 +784,4 @@ Mais bon, si ça marche, vous pouvez toujours m’offrir un café ☕ 😉
 **Année :** 2025  
 **Plateforme :** ESP32 (Heltec V3/V4/V4.3, SX1262 ; LilyGo LoRa32 V2.1, SX1276)\
 **Compatibilité :** Home Assistant, MQTT, Frisquet Chaudière série Eco Radio Visio  
-**Version :** 26.12.09.1450
+**Version :** 26.12.09.1641

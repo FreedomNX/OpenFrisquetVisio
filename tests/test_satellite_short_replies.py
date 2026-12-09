@@ -36,7 +36,7 @@ for name, reply in (('recupererInfosChaudiere', 'donneesZones'),
     body = extract(satellite, f'bool Satellite::{name}(')
     check = f'!reponseComplete(&{reply}, length, sizeof({reply}))'
     assert check in body, name
-    assert body.index(check) < body.index('return true;'), name
+    assert body.index(check) < body.index('setEtatChaudiere(' if reply == 'donneesZones' else '_chaudiere.setTemperatureCDC('), name
 
 radio = re.sub(r'^#.*\n', '', (ROOT / 'src/Frisquet/FrisquetRadio.h').read_text(), flags=re.M)
 code = r'''
@@ -112,7 +112,7 @@ struct Satellite {
     FrisquetRadio& radio() { return radioMock; }
     void setEtatChaudiere(byte etat) { etats.push_back(etat); }
     bool setDateRecue(const byte*) { ++dates; return true; }
-    bool recupererInfosChaudiere();
+    bool recupererInfosChaudiere(bool initialisation = false);
     bool recupererTemperatureCDC();
 };
 ''' + extract(satellite, 'bool Satellite::recupererInfosChaudiere(') + '\n' \

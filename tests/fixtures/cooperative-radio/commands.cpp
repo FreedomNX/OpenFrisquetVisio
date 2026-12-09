@@ -40,6 +40,8 @@ struct Connect {
     uint32_t _lastRecuperationTemperatures = 0, _lastRecuperationConsommation = 0,
              _lastRecuperationModeECS = 0, _lastEnvoiZone = 0;
     RadioSchedule _temperatureSchedules[3], _consommationSchedule, _ecsSchedule, _pacCompletSchedule;
+    static constexpr uint32_t heureLectureEcs = 450;
+    bool radioReserveePourSatellite() const { return false; }
     uint32_t _lastLecturePac = 0;
     Zone _zone1, _zone2, _zone3;
     enum class ReadKind { Firmware, Information, Status, Consumption, Annual, PreviousAnnual, Ecs,

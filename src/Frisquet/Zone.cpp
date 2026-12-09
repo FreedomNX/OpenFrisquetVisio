@@ -1,24 +1,26 @@
 #include "Zone.h"
 #include "ZoneProgram.h"
 #include "NumberParsing.h"
+#include "RadioSchedule.h"
 #include <TimeLib.h>
 #include <stdlib.h>
 
 constexpr uint8_t Zone::MAX_FENETRES;
 
 namespace {
-// Les quatre pics ont été mesurés globalement à partir du statut Z1.
-// Les statuts Z2 et Z3 arrivent respectivement 24,3 s et 48,6 s plus tard ;
-// retrancher ce décalage garde les quatre mêmes fenêtres radio.
-constexpr uint32_t ouvertures[] = {120000, 264000, 408000, 552000};
-constexpr uint32_t decalageStatutZone = 24300;
+// Recaler les réveils communs sur le statut réellement entendu dans chaque zone.
+constexpr int32_t phasesStatut[] = {14000, 36000, 72000};
+// Trois essais espacés pour chaque zone, répartis à l'intérieur du réveil.
+constexpr int32_t decalagesEmission[] = {0, -4000, 4000};
 constexpr uint32_t cycleStatut = 600000, toleranceStatut = 2500;
 constexpr uint32_t espacement = 1000, margeEmission = 400;
 constexpr uint32_t finEmissions = 2 * espacement + margeEmission;
 constexpr uint32_t finConfirmation = 5000, attenteStatut = 610000;
 
-uint32_t decalageStatut(uint8_t numeroZone) {
-    return numeroZone > 0 ? decalageStatutZone * (numeroZone - 1) : 0;
+uint32_t delaiOuverture(uint8_t reveil, uint8_t numeroZone) {
+    const uint8_t index = numeroZone > 0 ? numeroZone - 1 : 0;
+    const auto centre = static_cast<int32_t>(RadioSchedule::physicalWakeCenter(reveil) * 1000);
+    return centre - phasesStatut[index] + decalagesEmission[index];
 }
 
 String nomPreset(Zone::MODE_ZONE mode, byte options) {
@@ -835,7 +837,7 @@ void Zone::observerStatut(uint32_t reception, byte association) {
     _statutConnu = true;
     _associationSatellite = association;
     if(enAttente() && _fenetre == Fenetre::CycleSuivant) {
-        _ouverture = reception + ouvertures[0] - decalageStatut(getNumeroZone());
+        _ouverture = reception + delaiOuverture(0, getNumeroZone());
         _fenetre = Fenetre::CycleEnCours;
         publishMqtt();
     }
@@ -856,13 +858,12 @@ bool Zone::planifierFenetre(uint32_t maintenant) {
     if(!_statutConnu || _tentative >= MAX_FENETRES) return false;
     const uint32_t age = maintenant - _statut;
     if(age > cycleStatut + toleranceStatut) return false;
-    const uint32_t decalage = decalageStatut(getNumeroZone());
     // Après le dernier pic, la carte peut déjà estimer le premier du cycle
     // suivant. Seul le prochain statut de cette zone autorisera son émission.
     _fenetre = Fenetre::CycleSuivant;
-    _ouverture = _statut + cycleStatut + ouvertures[0] - decalage;
-    for(uint32_t ouverture : ouvertures) {
-        const uint32_t ouvertureZone = ouverture - decalage;
+    _ouverture = _statut + cycleStatut + delaiOuverture(0, getNumeroZone());
+    for(uint8_t reveil = 0; reveil < RadioSchedule::physicalWakeCount; ++reveil) {
+        const uint32_t ouvertureZone = delaiOuverture(reveil, getNumeroZone());
         if(age < ouvertureZone + finEmissions) {
             _ouverture = _statut + ouvertureZone;
             _fenetre = Fenetre::CycleEnCours;
@@ -879,6 +880,13 @@ int Zone::rangEmission(uint32_t maintenant) const {
     const uint32_t ecoule = maintenant - _ouverture;
     if(ecoule >= finEmissions || ecoule % espacement >= margeEmission) return -1;
     return ecoule / espacement;
+}
+
+bool Zone::reserveRadioCommande(uint32_t maintenant) const {
+    if(!enAttente() || _fenetre != Fenetre::CycleEnCours) return false;
+    const auto ecoule = static_cast<int32_t>(maintenant - _ouverture);
+    constexpr int32_t garde = (RadioSchedule::readLeadTime + RadioSchedule::physicalWakeMargin) * 1000;
+    return ecoule >= -garde && ecoule < static_cast<int32_t>(finConfirmation);
 }
 
 void Zone::demarrerCommande() {

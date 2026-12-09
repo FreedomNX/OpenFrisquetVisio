@@ -108,7 +108,7 @@ void Satellite::loop() {
     // sans réinitialiser sa durée à chaque passage dans loop().
     if (_consigneSchedule.dueSatellite(getNumeroZone())) {
         _consigneWindowStarted = millis();
-        const uint32_t end = 30 + 24 * getNumeroZone();
+        const uint32_t end = RadioSchedule::satelliteWindowEnd(getNumeroZone());
         // TimeLib expose les secondes entières : réserver la seconde courante
         // pour ne jamais prolonger le créneau après une remise à l'heure.
         _consigneWindowDuration = (end - RadioSchedule::clockSeconds() % 600 - 1) * 1000UL;

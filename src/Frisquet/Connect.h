@@ -99,6 +99,7 @@ class Connect : public FrisquetDevice {
         uint8_t encodeModeECSForSend();
 
         bool envoyerZone(Zone& zone, uint8_t rang);
+        bool radioReserveePourSatellite() const;
         void verifierContexteEcoute();
         uint32_t _generationEcoute = 0;
         bool recevoirConfirmation(const FrisquetRadio::RadioTrameHeader& entete, const byte* donnees, size_t taille);
@@ -119,6 +120,7 @@ class Connect : public FrisquetDevice {
         RadioSchedule _temperatureSchedules[3];
         RadioSchedule _consommationSchedule;
         RadioSchedule _ecsSchedule;
+        static constexpr uint32_t heureLectureEcs = 450; // HH:07:30, après le réveil de HH:07:02.
         RadioSchedule _pacCompletSchedule;
         // Début de la dernière lecture de l'état de la PAC (millis()).
         uint32_t _lastLecturePac = 0;

@@ -10,6 +10,7 @@ with tempfile.TemporaryDirectory(prefix="ofv-cooperative-connect-") as directory
         "void Connect::pollReads(",
         "void Connect::completeRead(",
         "void Connect::loop(",
+        "bool Connect::radioReserveePourSatellite(",
         "void Connect::handleModeEcsCommand(",
         "bool Connect::canSendModeECS(",
         "uint8_t Connect::encodeModeECSForSend(",

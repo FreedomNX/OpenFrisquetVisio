@@ -75,8 +75,9 @@ consigne et mode proviennent de la trame du satellite. La date et l'état chaudi
 ne sont actualisés par cet échange que lorsqu'il contient le grand bloc zones.
 
 Les satellites virtuels utilisent un cycle fixe de 10 minutes, sur l'heure
-chaudière : Z1 de `HH:x0:30` à `HH:x0:54`, Z2 de `HH:x0:54` à `HH:x1:18`,
-Z3 de `HH:x1:18` à `HH:x1:42` (borne de fin exclue). Une modification locale
+chaudière. Z1 émet à partir de `HH:x0:14`, Z2 à partir de `HH:x0:36` et Z3 à
+partir de `HH:x1:12`. Leurs créneaux se terminent respectivement à `HH:x0:36`,
+`HH:x1:00` et `HH:x1:36` (borne de fin exclue). Une modification locale
 de consigne ou de mode déclenche aussi un envoi direct sans attendre le créneau,
 sans décaler le calendrier périodique. Après l'échec de cet échange direct,
 les prochains essais attendent le créneau de la zone.
@@ -85,6 +86,13 @@ puis reportés au cycle suivant ; après un échange réussi, la zone attend aus
 le prochain cycle. Une marge de sécurité en fin de fenêtre évite de déborder
 sur la zone suivante. La mise à l'heure initiale se fait également dans le
 créneau ; avant synchronisation, le cycle utilise le temps depuis le démarrage.
+
+Pour une zone gérée par un satellite Frisquet physique, le Connect émulé se cale
+sur le dernier statut radio de cette zone. Il transmet ses commandes pendant
+l'un des quatre réveils du satellite, centrés sur `02:14`, `04:38`, `07:02` et
+`09:26` dans chaque cycle de dix minutes, avec une marge estimée de dix secondes
+de chaque côté. Le Connect diffère ses lectures autour des réveils. La lecture
+horaire du mode ECS est prévue à `HH:07:30`.
 
 ### 🧩 Intégration Home Assistant (MQTT Discovery)
 - Découverte automatique de tous les capteurs et entités :
@@ -765,4 +773,4 @@ Mais bon, si ça marche, vous pouvez toujours m’offrir un café ☕ 😉
 **Année :** 2025  
 **Plateforme :** ESP32 (Heltec V3/V4/V4.3, SX1262 ; LilyGo LoRa32 V2.1, SX1276)\
 **Compatibilité :** Home Assistant, MQTT, Frisquet Chaudière série Eco Radio Visio  
-**Version :** 26.12.08.1122
+**Version :** 26.12.09.1149

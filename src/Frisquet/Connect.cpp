@@ -425,7 +425,7 @@ void Connect::handleModeEcsCommand(const String& payload) {
         error("[CONNECT] Mode ECS invalide : %s", payload.c_str());
         return;
     }
-    if (radio().busy()) {
+    if (radio().busy() || radioReserveePourSatellite()) {
         // Une seule consigne différée : la plus récente remplace la précédente.
         // Aucune tentative ni delay() depuis le callback MQTT pendant RX.
         _requestedModeEcs = getModeECS();
@@ -439,7 +439,7 @@ void Connect::handleModeEcsCommand(const String& payload) {
 }
 
 bool Connect::sendPendingModeEcs() {
-    if (!_modeEcsCommandPending || radio().busy()) return false;
+    if (!_modeEcsCommandPending || radio().busy() || radioReserveePourSatellite()) return false;
     _modeEcsCommandPending = false;
     if (getConfig().useConnectPassive() || !estAssocie() || !canSendModeECS()) return false;
     setModeECS(_requestedModeEcs);
@@ -868,13 +868,20 @@ void Connect::begin() {
     loadConfig();
 }
 
+bool Connect::radioReserveePourSatellite() const {
+    const uint32_t maintenant = millis();
+    return RadioSchedule::physicalWakeReserved(RadioSchedule::clockSeconds())
+        || _zone1.reserveRadioCommande(maintenant) || _zone2.reserveRadioCommande(maintenant)
+        || _zone3.reserveRadioCommande(maintenant);
+}
+
 void Connect::loop() {
     if (sendPendingModeEcs()) return;
     if (getConfig().useConnectPassive() || !estAssocie() || radio().busy()
-        || _readKind != ReadKind::None) return;
+        || _readKind != ReadKind::None || radioReserveePourSatellite()) return;
 
-    // Une collecte initiale, y compris dans les fenêtres réservées ; pas de
-    // rattrapage en rafale après un échec ou une annulation de configuration.
+    // Une seule collecte initiale ; pas de rattrapage en rafale après un
+    // échec ou une annulation de configuration.
     const bool pac = getConfig().heatPump();
     const bool blocsPacEtendus = pac && _boilerFirmware.extendedHeatPumpBlocks();
     if (_initialReadPending) {
@@ -910,7 +917,7 @@ void Connect::loop() {
         return;
     }
     // Sur PAC 36.xx, le mode appliqué vient de 0x7B73. Sinon seul 0xA0FC est accessible.
-    if (!blocsPacEtendus && _ecsSchedule.due(3600, 420)) {
+    if (!blocsPacEtendus && _ecsSchedule.due(3600, heureLectureEcs)) {
         startReads(ReadKind::Ecs, ReadKind::Ecs);
         return;
     }
@@ -959,7 +966,8 @@ void Connect::pollReads() {
     if (!radio().ownsRead(getId())) {
         // Les commandes récentes passent entre les lectures. Une autre écoute
         // peut occuper la radio pendant les 100 ms d'intervalle.
-        if (radio().busy() || _modeEcsCommandPending || static_cast<int32_t>(millis() - _readDeadline) < 0
+        if (radio().busy() || _modeEcsCommandPending || radioReserveePourSatellite()
+            || static_cast<int32_t>(millis() - _readDeadline) < 0
             || radio().hasPendingPacket()) return;
         // Pas de consommations sur une PAC : 0x7AE0 y contient le mode ECS et des réglages.
         while (getConfig().heatPump() && lectureConsommation(_readKind)
@@ -1126,7 +1134,7 @@ void Connect::completeRead(bool success, int16_t result) {
             _temperatureSchedules[1].due(600, 360);
             _temperatureSchedules[2].due(600, 480);
             _consommationSchedule.due(3600, 300);
-            _ecsSchedule.due(3600, 420);
+            _ecsSchedule.due(3600, heureLectureEcs);
             _lastLecturePac = millis();
             _pacCompletSchedule.due(600, 300);
         }
@@ -1184,7 +1192,7 @@ void Connect::observerSatellite(const byte* donnees, size_t taille, uint32_t rec
 void Connect::envoiZones() {
     verifierContexteEcoute();
     if(!_zone1.enAttente() && !_zone2.enAttente() && !_zone3.enAttente()) return;
-    if(getConfig().useConnectPassive() || !estAssocie() || radio().busy() || _readKind != ReadKind::None
+    if(getConfig().useConnectPassive() || !estAssocie() || radio().busy()
         || radio().hasPendingPacket()) return;
     const uint32_t maintenant = millis();
     if(_aDejaEmis && maintenant - _lastEnvoiZone < 1000) return;

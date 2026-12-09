@@ -235,7 +235,7 @@ int main() {
         tick(pac, 160000); tick(pac, 160030);
         assert(pac._radio.sent.size() == attendus.size() + 1 && address(pac._radio) == 0x7aa8);
         answer(pac, 160040);
-        seconds = 420;
+        seconds = 450;
         tick(pac, 161000); tick(pac, 161030);
         assert(pac._radio.sent.size() == attendus.size() + 2 && address(pac._radio) == 0xa0fc);
     }
@@ -599,18 +599,41 @@ int main() {
     // La dernière consigne ECS reste indépendante d’une réponse à une lecture antérieure.
     FrisquetManager ecs;
     ecs._connect._initialReadPending = false;
-    seconds = 420;
+    seconds = 420; // L'ancien horaire ECS tombe pendant le réveil radio.
     tick(ecs, 420000);
     tick(ecs, 420030);
+    assert(ecs._radio.sent.empty());
+    seconds = 450;
+    tick(ecs, 450000);
+    tick(ecs, 450030);
     ecs._connect.handleModeEcsCommand("eco");
     ecs._connect.handleModeEcsCommand("max");
     assert(ecs.boiler.writes == 0);
-    answer(ecs, 420040);
+    answer(ecs, 450040);
     assert(ecs.boiler.writes == 1 && ecs.boiler.lastSent == Chaudiere::MODE_ECS::MAX);
     assert(ecs.boiler.publishedModes == std::vector<Chaudiere::MODE_ECS>{Chaudiere::MODE_ECS::MAX});
     assert(ecs._connect._modeECSFrameBits == 1); // conserver les bits bruts pour l'envoi
-    tick(ecs, 420050);
+    tick(ecs, 450050);
     assert(ecs.boiler.writes == 1);
+
+    // Un réveil recalé d'après un statut radio peut différer de l'horloge.
+    FrisquetManager reserve;
+    reserve._connect._initialReadPending = false;
+    seconds = 180;
+    tick(reserve, 180000);
+    tick(reserve, 180030);
+    answer(reserve, 180040);
+    reserve._zone3.radioReserved = true;
+    reserve._connect.handleModeEcsCommand("eco");
+    tick(reserve, 180140);
+    assert(reserve._radio.sent.size() == 1 && !reserve._radio.busy());
+    assert(reserve.boiler.writes == 0 && reserve._connect._readKind == Kind::Status);
+    reserve._zone3.radioReserved = false;
+    tick(reserve, 190000);
+    assert(reserve.boiler.writes == 1);
+    tick(reserve, 190010);
+    tick(reserve, 190040);
+    assert(reserve._radio.sent.size() == 2 && address(reserve._radio) == 0xA02E);
 
     // Une commande peut arriver pendant une lecture. Conserver la consigne demandée
     // et affichée pour chaque zone, tout en acceptant la température ambiante
@@ -692,7 +715,7 @@ int main() {
     seconds = 191;
     tick(quiet, 191000);
     assert(quiet._radio.sent.empty());
-    for (unsigned slot : {180, 360, 480, 300, 420}) {
+    for (unsigned slot : {180, 360, 480, 300, 450}) {
         FrisquetManager overlap;
         seconds = slot;
         const uint32_t base = slot * 1000;

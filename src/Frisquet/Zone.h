@@ -122,6 +122,7 @@ class Zone {
         byte associationSatellite() const { return _associationSatellite; }
         uint8_t tentative() const { return _tentative; }
         int rangEmission(uint32_t maintenant) const;
+        bool reserveRadioCommande(uint32_t maintenant) const;
         bool enAttente() const { return _livraison == Livraison::Attente; }
         bool nonConfirmee() const { return _livraison == Livraison::Echec; }
         Reglages demande() const;

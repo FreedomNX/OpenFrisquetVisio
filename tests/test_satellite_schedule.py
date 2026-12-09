@@ -118,9 +118,12 @@ struct Satellite {
     RadioSchedule _consigneSchedule;
 ''' + satellite_fields + '\n};\n' + extract('src/Frisquet/Satellite.cpp', 'void Satellite::loop(') + r'''
 int main(){
-    // Exact boundaries, separated by 24 seconds, every ten minutes.
+    // Exact boundaries in each ten-minute cycle. Z1 ends when Z2 starts.
+    const uint32_t starts[] = {14, 36, 72};
+    const uint32_t ends[] = {36, 60, 96};
     for(byte zone=1;zone<=3;++zone){
-        const uint32_t begin=30+24*(zone-1),end=begin+24;
+        const uint32_t begin=starts[zone-1],end=ends[zone-1];
+        assert(RadioSchedule::satelliteWindowEnd(zone)==end);
         for(uint32_t sec=0;sec<1200;++sec){
             const bool expected=sec%600>=begin && sec%600<end;
             assert(RadioSchedule::satelliteWindow(sec,zone)==expected);
@@ -138,11 +141,23 @@ int main(){
     }
     assert(!RadioSchedule::satelliteWindow(30,0));
     assert(!RadioSchedule::satelliteWindow(30,4));
+    RadioSchedule invalid;
+    assert(!invalid.dueSatelliteAt(0,0,0));
+    assert(!invalid.dueSatelliteAt(0,0,4));
     RadioSchedule readings;
     assert(!readings.dueAt(30,0,600,30)); // protected slots remain silent
     assert(readings.dueAt(180,1000,600,180));
     assert(!readings.dueAt(181,2000,600,180));
     assert(readings.dueAt(780,601000,600,180));
+
+    for(uint32_t center: {134U, 278U, 422U, 566U}){
+        for(uint32_t cycle: {0U,600U}){
+            assert(!RadioSchedule::physicalWakeReserved(cycle+center-23));
+            assert(RadioSchedule::physicalWakeReserved(cycle+center-22));
+            assert(RadioSchedule::physicalWakeReserved(cycle+center+9));
+            assert(!RadioSchedule::physicalWakeReserved(cycle+center+10));
+        }
+    }
 
     // Outdoor probe: a dedicated slot inside the readings' quiet window.
     for(uint32_t sec=0;sec<1200;++sec){
@@ -187,6 +202,15 @@ int main(){
         assert(radio.transmit(payload,8)==0); // scope restored for other devices
     }
 
+    // A synchronized virtual satellite starts sending at its slot opening.
+    for(byte zone=1;zone<=3;++zone){
+        Satellite satellite(zone);satellite._initialReadPending=false;
+        tick=starts[zone-1]*1000-1;
+        satellite.loop();assert(satellite.consignes==0);
+        ++tick;
+        satellite.loop();assert(satellite.consignes==1);
+    }
+
     // Real Satellite::loop: bootstrap, one success per cycle, retries after
     // failures only inside the zone's slot, and incomplete data reads.
     for(byte zone=1;zone<=3;++zone)for(bool success: {false,true}){
@@ -202,24 +226,25 @@ int main(){
         else assert(s._zone.confirmations==0 && s.dates>3);
     }
     tick=0;Satellite incomplete(2);incomplete._zone.ambient=NAN;
-    tick=54000;incomplete.loop();incomplete.loop();
+    tick=36000;incomplete.loop();incomplete.loop();
     assert(incomplete.dates==1 && incomplete.infos==1 && incomplete.consignes==0);
     incomplete.loop();assert(incomplete.infos==1);
     // A setpoint failure is retried on the next loop in the same window.
-    tick=30000;Satellite retrying(1);retrying._initialReadPending=false;
+    tick=14000;Satellite retrying(1);retrying._initialReadPending=false;
     retrying.radioMock.success=false;retrying.loop();
     assert(retrying.consignes==1 && retrying._zone.confirmations==0);
     retrying.radioMock.success=true;retrying.loop();
     assert(retrying.consignes==2 && retrying._zone.confirmations==1);
     retrying.loop();assert(retrying.consignes==2);
-    tick=630000;retrying.loop();assert(retrying.consignes==3);
+    tick=614000;retrying.loop();assert(retrying.consignes==3);
     // A late start cannot transmit into Z2, and resumes in the next Z1 slot.
-    tick=52000;Satellite late(1);late._initialReadPending=false;
+    tick=34000;Satellite late(1);late._initialReadPending=false;
     late.radioMock.success=false;late.loop();
-    for(auto at:late.radioMock.sent)assert(at<54000);
-    tick=54000;const auto count=late.radioMock.sent.size();late.loop();
+    assert(!late.radioMock.sent.empty());
+    for(auto at:late.radioMock.sent)assert(at<36000);
+    tick=36000;const auto count=late.radioMock.sent.size();late.loop();
     assert(late.radioMock.sent.size()==count);
-    tick=630000;late.radioMock.success=true;late.loop();
+    tick=614000;late.radioMock.success=true;late.loop();
     assert(late._zone.confirmations==1);
     // Manual changes bypass the slots, including before initial discovery.
     // They do not shift the next periodic slot and do not flood on failure.
@@ -231,17 +256,17 @@ int main(){
         manual.loop();assert(manual.consignes==1);
         tick=210000;manual._zone.lastChange=tick;manual.loop();
         assert(manual.consignes==2 && manual._zone.confirmations==2);
-        tick=(600+30+24*(zone-1))*1000;manual.loop();
-        assert(manual.consignes==3); // original fixed slot
+        tick=(600+starts[zone-1])*1000;manual.loop();
+        assert(manual.consignes==3);
 
         tick=200000;Satellite failed(zone);failed._initialReadPending=false;
         failed._zone.lastChange=tick;failed.radioMock.success=false;
         failed.loop();assert(failed.consignes==1 && failed._zone.confirmations==0);
         failed.loop();assert(failed.consignes==1);
-        tick=(600+30+24*(zone-1))*1000;failed.radioMock.success=true;failed.loop();
+        tick=(600+starts[zone-1])*1000;failed.radioMock.success=true;failed.loop();
         assert(failed.consignes==2 && failed._zone.confirmations==1);
     }
-    tick=30000;Satellite sameSlot(1);sameSlot._zone.lastChange=tick;
+    tick=14000;Satellite sameSlot(1);sameSlot._zone.lastChange=tick;
     sameSlot.loop();sameSlot.loop();assert(sameSlot.consignes==1);
     // Without Connect, Z1 reads the heating body at :03 and :08, never on a heat pump.
     for(bool pac: {false,true}){
@@ -252,7 +277,7 @@ int main(){
     tick=0;Satellite physical(1);physical._modeVirtuel=false;physical.loop();
     assert(physical.radioMock.sent.empty());
     synced=false;tick=30000;assert(RadioSchedule::clockSeconds()==30);
-    puts("OK: Z1 :30, Z2 :54, Z3 1:18; slots, retries, deadlines, startup, incomplete data, wrap and clock jumps");
+    puts("OK: Z1 00:14, Z2 00:36, Z3 01:12; slots, retries, deadlines, startup, incomplete data, wrap and clock jumps");
 }
 '''
 

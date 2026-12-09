@@ -8,20 +8,9 @@
 constexpr uint8_t Zone::MAX_FENETRES;
 
 namespace {
-// Recaler les réveils communs sur le statut réellement entendu dans chaque zone.
-constexpr int32_t phasesStatut[] = {14000, 36000, 72000};
-// Trois essais espacés pour chaque zone, répartis à l'intérieur du réveil.
-constexpr int32_t decalagesEmission[] = {0, -4000, 4000};
-constexpr uint32_t cycleStatut = 600000, toleranceStatut = 2500;
-constexpr uint32_t espacement = 1000, margeEmission = 400;
-constexpr uint32_t finEmissions = 2 * espacement + margeEmission;
-constexpr uint32_t finConfirmation = 5000, attenteStatut = 610000;
-
-uint32_t delaiOuverture(uint8_t reveil, uint8_t numeroZone) {
-    const uint8_t index = numeroZone > 0 ? numeroZone - 1 : 0;
-    const auto centre = static_cast<int32_t>(RadioSchedule::physicalWakeCenter(reveil) * 1000);
-    return centre - phasesStatut[index] + decalagesEmission[index];
-}
+constexpr uint32_t dureeEmission = 2 * RadioSchedule::physicalWakeMargin;
+constexpr uint32_t finConfirmation = dureeEmission + 5;
+constexpr uint32_t attenteHorloge = 610000;
 
 String nomPreset(Zone::MODE_ZONE mode, byte options) {
     if(mode == Zone::MODE_ZONE::AUTO) {
@@ -826,72 +815,39 @@ void Zone::actualiserDecouverte() {
     mqtt().publishAvailability(_mqttEntities.mode, pilotageDisponible());
 }
 
-void Zone::observerStatut(uint32_t reception, byte association) {
-    // Une sauvegarde peut provoquer un statut supplémentaire. Les réémissions
-    // et ces statuts hors cycle ne doivent pas déplacer un repère récent.
-    if(_statutConnu) {
-        if(_associationSatellite != association) oublierStatut();
-        else if(static_cast<int32_t>(reception - _statut) < static_cast<int32_t>(cycleStatut - toleranceStatut)) return;
-    }
-    _statut = reception;
-    _statutConnu = true;
-    _associationSatellite = association;
-    if(enAttente() && _fenetre == Fenetre::CycleSuivant) {
-        _ouverture = reception + delaiOuverture(0, getNumeroZone());
-        _fenetre = Fenetre::CycleEnCours;
-        publishMqtt();
-    }
-    actualiserLivraison();
-}
-
-void Zone::oublierStatut() {
-    _statutConnu = false;
-    if(_fenetre != Fenetre::SansStatut && enAttente()) {
-        if(_fenetre == Fenetre::CycleSuivant || static_cast<int32_t>(millis() - _ouverture) < 0) --_tentative;
-        _fenetre = Fenetre::SansStatut;
-        _debutPeriode = millis();
-        publishMqtt();
-    }
-}
-
 bool Zone::planifierFenetre(uint32_t maintenant) {
-    if(!_statutConnu || _tentative >= MAX_FENETRES) return false;
-    const uint32_t age = maintenant - _statut;
-    if(age > cycleStatut + toleranceStatut) return false;
-    // Après le dernier pic, la carte peut déjà estimer le premier du cycle
-    // suivant. Seul le prochain statut de cette zone autorisera son émission.
-    _fenetre = Fenetre::CycleSuivant;
-    _ouverture = _statut + cycleStatut + delaiOuverture(0, getNumeroZone());
+    if(timeStatus() == timeNotSet) return false;
+    const uint32_t heure = RadioSchedule::clockSeconds();
+    const uint32_t cycle = heure - heure % 600;
+    _ouverture = cycle + 600 + RadioSchedule::physicalWakeCenter(0) - RadioSchedule::physicalWakeMargin;
     for(uint8_t reveil = 0; reveil < RadioSchedule::physicalWakeCount; ++reveil) {
-        const uint32_t ouvertureZone = delaiOuverture(reveil, getNumeroZone());
-        if(age < ouvertureZone + finEmissions) {
-            _ouverture = _statut + ouvertureZone;
-            _fenetre = Fenetre::CycleEnCours;
+        const uint32_t ouverture = cycle + RadioSchedule::physicalWakeCenter(reveil) - RadioSchedule::physicalWakeMargin;
+        if(heure < ouverture + dureeEmission) {
+            _ouverture = ouverture;
             break;
         }
     }
+    _fenetrePlanifiee = true;
     ++_tentative;
     _debutPeriode = maintenant;
     return true;
 }
 
-int Zone::rangEmission(uint32_t maintenant) const {
-    if(!enAttente() || _fenetre != Fenetre::CycleEnCours) return -1;
-    const uint32_t ecoule = maintenant - _ouverture;
-    if(ecoule >= finEmissions || ecoule % espacement >= margeEmission) return -1;
-    return ecoule / espacement;
+bool Zone::dansFenetreEmission() const {
+    return enAttente() && _fenetrePlanifiee && timeStatus() != timeNotSet
+        && RadioSchedule::clockSeconds() - _ouverture < dureeEmission;
 }
 
-bool Zone::reserveRadioCommande(uint32_t maintenant) const {
-    if(!enAttente() || _fenetre != Fenetre::CycleEnCours) return false;
-    const auto ecoule = static_cast<int32_t>(maintenant - _ouverture);
-    constexpr int32_t garde = (RadioSchedule::readLeadTime + RadioSchedule::physicalWakeMargin) * 1000;
-    return ecoule >= -garde && ecoule < static_cast<int32_t>(finConfirmation);
+bool Zone::reserveRadioCommande() const {
+    if(!enAttente() || !_fenetrePlanifiee || timeStatus() == timeNotSet) return false;
+    const auto ecoule = static_cast<int32_t>(RadioSchedule::clockSeconds() - _ouverture);
+    return ecoule >= -static_cast<int32_t>(RadioSchedule::readLeadTime)
+        && ecoule < static_cast<int32_t>(finConfirmation);
 }
 
 void Zone::demarrerCommande() {
     _livraison = Livraison::Attente;
-    _fenetre = Fenetre::SansStatut;
+    _fenetrePlanifiee = false;
     _tentative = 0;
     _dernierSuivi = _debutPeriode = millis();
     planifierFenetre(_debutPeriode);
@@ -907,14 +863,10 @@ bool Zone::reessayer() {
 
 void Zone::actualiserLivraison() {
     const uint32_t maintenant = millis();
-    if(_statutConnu && maintenant - _statut > cycleStatut + toleranceStatut) {
-        if(_fenetre == Fenetre::CycleSuivant) oublierStatut();
-        else _statutConnu = false;
-    }
     if(!enAttente()) return;
-    if(_fenetre != Fenetre::SansStatut) {
-        if(static_cast<int32_t>(maintenant - (_ouverture + finConfirmation)) < 0) return;
-        _fenetre = Fenetre::SansStatut;
+    if(_fenetrePlanifiee) {
+        if(static_cast<int32_t>(RadioSchedule::clockSeconds() - _ouverture) < static_cast<int32_t>(finConfirmation)) return;
+        _fenetrePlanifiee = false;
         _debutPeriode = maintenant;
         if(_tentative == MAX_FENETRES) {
             _livraison = Livraison::Echec;
@@ -923,9 +875,9 @@ void Zone::actualiserLivraison() {
             planifierFenetre(maintenant);
         }
     } else if(!planifierFenetre(maintenant)) {
-        if(maintenant - _debutPeriode < attenteStatut) return;
+        if(maintenant - _debutPeriode < attenteHorloge) return;
         _livraison = Livraison::Echec;
-        info("[ZONE %d] Aucun statut périodique récent pour planifier la commande.", getNumeroZone());
+        info("[ZONE %d] Heure chaudière indisponible pour planifier la commande.", getNumeroZone());
     }
     publishMqtt();
 }
@@ -1024,12 +976,15 @@ String Zone::suiviJson() const {
     if(isfinite(confirmee)) doc["valeur_confirmee"] = confirmee;
     if(isfinite(demandee)) doc["valeur_demandee"] = demandee;
     if(enAttente()) {
-        doc["synchronisation"] = _fenetre == Fenetre::SansStatut;
+        doc["synchronisation"] = !_fenetrePlanifiee;
         doc["max_tentatives"] = MAX_FENETRES;
-        const uint32_t duree = _fenetre != Fenetre::SansStatut ? _ouverture + finConfirmation - _debutPeriode : attenteStatut;
         const uint32_t ecoule = millis() - _debutPeriode;
-        doc["duree_ms"] = duree;
-        doc["restant_ms"] = duree > ecoule ? duree - ecoule : 0;
+        const auto secondes = static_cast<int32_t>(_ouverture + finConfirmation - RadioSchedule::clockSeconds());
+        const uint32_t restant = _fenetrePlanifiee
+            ? (secondes > 0 ? static_cast<uint32_t>(secondes) * 1000 : 0)
+            : (attenteHorloge > ecoule ? attenteHorloge - ecoule : 0);
+        doc["duree_ms"] = _fenetrePlanifiee ? ecoule + restant : attenteHorloge;
+        doc["restant_ms"] = restant;
     }
     String json;
     serializeJson(doc, json);

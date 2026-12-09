@@ -51,7 +51,7 @@ class SuiviCommandeZone extends HTMLElement {
     this.barre.max = this.suivi.duree_ms;
     this.barre.value = Math.min(this.barre.max, Math.max(0, this.barre.max - reste));
     const s = Math.ceil(reste / 1000);
-    const phase = this.suivi.synchronisation ? "En attente du statut du satellite" :
+    const phase = this.suivi.synchronisation ? "En attente de l’heure de la chaudière" :
       "Fenêtre prévue " + this.suivi.tentative + " sur " + this.suivi.max_tentatives;
     this.temps.textContent = phase + " · " + Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") + " s restantes";
   }

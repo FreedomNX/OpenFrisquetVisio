@@ -117,12 +117,12 @@ class Zone {
         enum class Objet : uint8_t { Aucun, Consigne, Confort, Reduit, HorsGel, Boost, Mode, Programme };
         enum class Livraison : uint8_t { Repos, Attente, Confirmee, Echec };
         static constexpr uint8_t MAX_FENETRES = 5;
-        void observerStatut(uint32_t reception, byte association);
-        void oublierStatut();
-        byte associationSatellite() const { return _associationSatellite; }
+        void observerStatut(byte association) { _associationSatellite = association; _statutConnu = true; }
+        void oublierStatut() { _statutConnu = false; }
+        bool correspondAssociationSatellite(byte association) const { return _statutConnu && _associationSatellite == association; }
         uint8_t tentative() const { return _tentative; }
-        int rangEmission(uint32_t maintenant) const;
-        bool reserveRadioCommande(uint32_t maintenant) const;
+        bool dansFenetreEmission() const;
+        bool reserveRadioCommande() const;
         bool enAttente() const { return _livraison == Livraison::Attente; }
         bool nonConfirmee() const { return _livraison == Livraison::Echec; }
         Reglages demande() const;
@@ -172,11 +172,10 @@ class Zone {
         Reglages _reglages;
         Livraison _livraison = Livraison::Repos;
         uint8_t _tentative = 0;
-        enum class Fenetre : uint8_t { SansStatut, CycleEnCours, CycleSuivant };
-        Fenetre _fenetre = Fenetre::SansStatut;
+        bool _fenetrePlanifiee = false;
         bool _statutConnu = false;
         byte _associationSatellite = 0;
-        uint32_t _statut = 0, _ouverture = 0, _debutPeriode = 0;
+        uint32_t _ouverture = 0, _debutPeriode = 0;
         uint32_t _revisionCommande = 0, _dernierSuivi = 0;
         bool planifierFenetre(uint32_t maintenant);
         void demarrerCommande();

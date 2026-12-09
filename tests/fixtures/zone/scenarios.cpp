@@ -933,10 +933,11 @@ Trame statut(byte zone = ID_ZONE_1) {
 }
 
 void observer(Banc& banc, const Trame& trame) {
-    banc.connect.observerSatellite(trame.data(), trame.size(), tempsMs);
+    banc.connect.observerSatellite(trame.data(), trame.size());
 }
 
 void avancer(Banc& banc, uint32_t depuisStatut) {
+    heureChaudiere += depuisStatut / 1000 - (tempsMs - banc.origine) / 1000;
     tempsMs = banc.origine + depuisStatut;
     banc.z1.actualiserLivraison();
     banc.z2.actualiserLivraison();
@@ -954,16 +955,14 @@ void preparerConnect(Banc& banc) {
     banc.z1.setTemperatureConsigne(20);
     banc.z1.setProgrammation(programmeReduit(), true);
     banc.origine = tempsMs;
+    setTime(0, 0, 14, 25, 10, 26);
     observer(banc, statut());
 }
 
 Trame envoyerEtPreparerAccuse(Banc& banc, byte sequenceCapture = 0) {
     const size_t avant = emissions.size();
-    for(unsigned i = 0; i < 1800 && emissions.size() == avant; ++i) {
-        const uint32_t phase = tempsMs - banc.origine;
-        if(phase % 600000 < 100) observer(banc, statut());
-        avancer(banc, phase + 100);
-    }
+    for(unsigned i = 0; i < 1800 && emissions.size() == avant; ++i)
+        avancer(banc, tempsMs - banc.origine + 100);
     assert(emissions.size() == avant + 1);
     const Trame& tx = emissions.back();
     const byte sequence = sequenceCapture ? sequenceCapture : static_cast<byte>(avant + 1);
@@ -1106,6 +1105,7 @@ void verifierAttenteProgramme() {
     assert(banc.z1.appliquerConsigne(21));
     const String motif = "[CONNECT] Zone 1 en attente d'une programmation connue (radio ou mémoire).";
     banc.origine = tempsMs;
+    setTime(0, 0, 14, 25, 10, 26);
     observer(banc, statut());
     for (unsigned i = 0; i < 5; ++i) avancer(banc, 120000 + i);
     assert(emissions.empty() && std::count(journal.begin(), journal.end(), motif) == 1);
@@ -1165,8 +1165,7 @@ void verifierRepriseConnect() {
     auto programme = programmeReduit();
     programme.dimanche[0] = 0x55;
     banc.z1.modifierProgrammation(programme);
-    avancer(banc, 603000);
-    avancer(banc, 1213000);
+    for(uint32_t fin : {135000U, 279000U, 423000U, 567000U, 735000U}) avancer(banc, fin);
     assert(banc.z1.programmationNonConfirmee() && banc.z1.programmeEditeConnu());
     assert(banc.z1.programmeEdite().dimanche[0] == 0x55 && banc.z1.getProgrammation().dimanche[0] != 0x55);
     assert(std::memcmp(&migree.programmeEdite(), &banc.z1.getProgrammation(), sizeof(Zone::Programmation)) == 0);
@@ -1181,8 +1180,7 @@ void verifierConsigneApresEchecProgramme() {
         semaine.samedi[5] = 0xA7;
         banc.z1.modifierProgrammation(semaine);
         assert(banc.z1.appliquerConsigne(24));
-        avancer(banc, 603000);
-        avancer(banc, 1213000);
+        for(uint32_t fin : {135000U, 279000U, 423000U, 567000U, 735000U}) avancer(banc, fin);
         assert(banc.z1.programmationNonConfirmee());
 
         Zone restauree(ID_ZONE_1, banc.mqtt);
@@ -1198,8 +1196,10 @@ void verifierConsigneApresEchecProgramme() {
         assert(zone.getProgrammation().dimanche[0] == 0 && zone.getTemperatureConfort() == 20);
 
         // Le bloc A154 du réessai associe la dernière consigne à toute la semaine saisie.
-        tempsMs += 611000;
-        zone.actualiserLivraison();
+        for(uint32_t fin : {879000U, 1023000U, 1167000U, 1335000U, 1479000U}) {
+            avancer(banc, fin);
+            zone.actualiserLivraison();
+        }
         assert(zone.programmationNonConfirmee() && zone.reessayer());
         const auto bloc = zone.blocDemande();
         assert(bloc.confort.toFloat() == 21 && std::memcmp(&bloc.programme, &semaine, sizeof(semaine)) == 0);
@@ -1217,29 +1217,34 @@ void verifierPartageRadio() {
     banc.z2.setMode(Zone::CONFORT);
     banc.z2.setProgrammation(programmeReduit(), true);
     assert(banc.z1.appliquerConsigne(21) && banc.z2.appliquerConsigne(22));
-    // Statuts à 00:14 et 00:36, même si l’horloge chaudière est corrigée.
-    avancer(banc, 22000);
+    // Un statut Z2 reçu avec cinq secondes de retard ne décale pas la fenêtre commune.
+    avancer(banc, 27000);
     observer(banc, statut(ID_ZONE_2));
-    setTime(0, 0, 30, 25, 10, 26);
-    avancer(banc, 115999);
+    avancer(banc, 109999);
     assert(emissions.empty());
-    avancer(banc, 116000);
-    assert(emissions.size() == 1 && emissions.back()[4] == ID_ZONE_2);
-    avancer(banc, 120000);
+    avancer(banc, 110000);
+    assert(emissions.size() == 1 && emissions.back()[4] == ID_ZONE_1);
+    avancer(banc, 110407);
+    assert(emissions.size() == 1);
+    avancer(banc, 110408);
     assert(emissions.size() == 2 && emissions.back()[4] == ID_ZONE_1);
-    avancer(banc, 120300);
-    assert(emissions.size() == 2);
-    avancer(banc, 121000);
+    avancer(banc, 110816);
     assert(emissions.size() == 3 && emissions.back()[4] == ID_ZONE_1);
-    avancer(banc, 122000);
-    assert(emissions.size() == 4 && emissions.back()[4] == ID_ZONE_1);
-    avancer(banc, 259999);
-    assert(emissions.size() == 4);
+    avancer(banc, 111224);
+    assert(emissions.size() == 4 && emissions.back()[4] == ID_ZONE_2);
+    const auto& tx = emissions.back();
+    Trame accuse = {0x80, ID_ZONE_2, 0x12, tx[3], 0xFE, 0x17};
+    accuse.insert(accuse.end(), tx.begin() + 14, tx.end());
+    observer(banc, accuse);
+    avancer(banc, 111632);
+    assert(emissions.size() == 5 && emissions.back()[4] == ID_ZONE_1);
+    avancer(banc, 253999);
+    assert(emissions.size() == 5);
     banc.radio.suspend(FrisquetRadio::Pause::HttpOta, true);
-    avancer(banc, 260000);
+    avancer(banc, 254000);
     banc.radio.suspend(FrisquetRadio::Pause::HttpOta, false);
-    avancer(banc, 261000);
-    assert(emissions.size() == 4);
+    avancer(banc, 274000);
+    assert(emissions.size() == 5);
     banc.z1.setTemperatureReduit(18);
     assert(banc.z1.demande().reduit == 18);
 }
@@ -1255,20 +1260,21 @@ void verifierRattrapageZonesSecondaires() {
     observer(banc, statut(ID_ZONE_2));
     assert(banc.z2.appliquerPreset("Confort"));
 
-    // Z2 commence à 02:10, 94 s après son statut à 00:36.
-    for(uint32_t delta : {94000U, 95000U, 96000U}) avancer(banc, delta);
-    assert(emissions.size() == 3);
+    // Z2 est seule en attente et utilise toute la fenêtre, à partir de 02:04.
+    for(uint32_t delta = 110000; delta < 130000; delta += 408) avancer(banc, delta);
+    avancer(banc, 130000);
+    assert(emissions.size() == 50);
     assert(std::all_of(emissions.begin(), emissions.end(),
                        [](const Trame& trame) { return trame[4] == ID_ZONE_2; }));
 
     // Sans accusé, la fenêtre suivante attend le créneau radio correspondant.
-    for(uint32_t delta : {237999U, 238000U, 239000U, 240000U}) avancer(banc, delta);
-    assert(emissions.size() == 6);
+    for(uint32_t delta : {253999U, 254000U, 255000U, 256000U}) avancer(banc, delta);
+    assert(emissions.size() == 53);
 }
 
 void verifierCinqFenetres() {
     Banc banc;
-    // Le compteur monotone reboucle entre le statut initial et la première fenêtre.
+    // Le compteur monotone reboucle avant la première fenêtre.
     tempsMs = 0xffff0000;
     preparerConnect(banc);
     assert(banc.z1.appliquerConsigne(21));
@@ -1276,38 +1282,29 @@ void verifierCinqFenetres() {
     observer(banc, statut()); // Répétition après une absence de réponse.
     avancer(banc, 50000);
     observer(banc, statut()); // Statut hors cycle.
-    for(uint32_t debut : {120000U, 264000U, 408000U, 552000U, 720200U}) {
-        if(debut == 720200) {
-            avancer(banc, 600200);
-            observer(banc, statut());
-        }
+    for(uint32_t debut : {110000U, 254000U, 398000U, 542000U, 710000U}) {
         const size_t avant = emissions.size();
         avancer(banc, debut - 1);
         assert(emissions.size() == avant);
-        for(uint32_t delta : {0U, 100U, 999U, 1000U, 2000U, 3000U, 4999U})
+        for(uint32_t delta : {0U, 100U, 407U, 408U, 816U, 1224U, 1632U})
             avancer(banc, debut + delta);
-        assert(emissions.size() == avant + 3 && banc.z1.enAttente());
-        avancer(banc, debut + 5000);
+        assert(emissions.size() == avant + 5 && banc.z1.enAttente());
+        avancer(banc, debut + 25000);
     }
-    assert(emissions.size() == 15 && banc.z1.nonConfirmee());
+    assert(emissions.size() == 25 && banc.z1.nonConfirmee());
     assert(banc.z1.reessayer() && banc.z1.enAttente());
 }
 
-void verifierStatutManquantAuChangementDeCycle() {
+void verifierCycleSansNouveauStatut() {
     Banc banc;
     preparerConnect(banc);
-    avancer(banc, 560000);
+    avancer(banc, 565000);
     assert(banc.z1.appliquerConsigne(21));
     auto suivi = lireJson(banc.z1.suiviJson());
-    assert(suivi["tentative"] == 1 && suivi["restant_ms"] == 165000);
-    avancer(banc, 603000); // Le statut attendu n’est pas arrivé.
-    assert(lireJson(banc.z1.suiviJson())["synchronisation"] == true);
-    avancer(banc, 720000);
+    assert(suivi["tentative"] == 1 && suivi["restant_ms"] == 170000);
+    avancer(banc, 709999);
     assert(emissions.empty());
-    avancer(banc, 1200000);
-    observer(banc, statut());
-    assert(banc.z1.tentative() == 1);
-    avancer(banc, 1320000);
+    avancer(banc, 710000);
     assert(emissions.size() == 1);
 }
 
@@ -1323,31 +1320,30 @@ void verifierChangementCycleToutesZones() {
                 Zone& zone = numero == 1 ? banc.z1 : numero == 2 ? banc.z2 : banc.z3;
                 const byte id = ID_ZONE_1 + numero - 1;
                 const uint32_t phases[] = {0, 22000, 58000};
-                const uint32_t premiersDeparts[] = {120000, 116000, 124000};
                 const uint32_t decalage = phases[numero - 1];
-                const uint32_t premierDepart = premiersDeparts[numero - 1];
+                const uint32_t premierDepart = 110000;
                 if(numero != 1) {
                     initialiser(zone, Zone::CONNECT);
                     zone.setMode(Zone::CONFORT);
                     zone.setProgrammation(programmeReduit(), true);
-                    tempsMs = banc.origine + decalage;
+                    avancer(banc, decalage);
                     observer(banc, statut(id));
                 }
                 if(quatreFenetres) {
                     assert(zone.appliquerConsigne(21));
                     for(uint32_t debut = premierDepart; debut < 600000; debut += 144000) {
-                        for(uint32_t delta : {0U, 1000U, 2000U, 5000U}) avancer(banc, debut + delta);
+                        for(uint32_t delta : {0U, 1000U, 2000U, 25000U}) avancer(banc, debut + delta);
                     }
                     assert(emissions.size() == 12 && zone.tentative() == 5);
                 } else {
-                    avancer(banc, 560000);
+                    avancer(banc, 565000);
                     assert(zone.appliquerConsigne(21) && zone.tentative() == 1);
                 }
                 const size_t avant = emissions.size();
                 avancer(banc, 600000 + decalage);
                 observer(banc, statut(id));
                 assert(zone.tentative() == (quatreFenetres ? 5 : 1));
-                // Le nouveau statut confirme le repère de la zone.
+                // Le statut en début de cycle ne modifie pas le prochain créneau.
                 const uint32_t prochainDepart = 600000 + premierDepart;
                 avancer(banc, prochainDepart - 1);
                 assert(emissions.size() == avant);
@@ -1356,10 +1352,10 @@ void verifierChangementCycleToutesZones() {
                     assert(emissions.size() == avant + delta / 1000 + 1);
                     assert(emissions.back()[4] == id);
                 }
-                avancer(banc, prochainDepart + 5000);
+                avancer(banc, prochainDepart + 25000);
                 if(quatreFenetres) assert(zone.nonConfirmee());
                 else assert(zone.enAttente() && zone.tentative() == 2);
-                avancer(banc, prochainDepart + decalage + 6000);
+                avancer(banc, prochainDepart + 26000);
                 assert(emissions.size() == avant + 3);
             }
         }
@@ -1384,18 +1380,21 @@ void verifierFenetresSimultanees() {
     avancer(banc, 58000);
     observer(banc, statut(ID_ZONE_3));
     assert(banc.z1.appliquerConsigne(21) && banc.z2.appliquerConsigne(22) && banc.z3.appliquerConsigne(23));
-    for(uint32_t delta = 115900; delta <= 130000; delta += 100) avancer(banc, delta);
-    const Trame attendus = {ID_ZONE_2, ID_ZONE_2, ID_ZONE_2, ID_ZONE_1, ID_ZONE_1, ID_ZONE_1,
-                            ID_ZONE_3, ID_ZONE_3, ID_ZONE_3};
-    assert(emissions.size() == attendus.size());
-    for(size_t i = 0; i < attendus.size(); ++i) assert(emissions[i][4] == attendus[i]);
+    avancer(banc, 109999);
+    assert(emissions.empty());
+    for(uint32_t delta = 110000; delta < 130000; delta += 408) avancer(banc, delta);
+    avancer(banc, 130000);
+    assert(emissions.size() == 50);
+    for(size_t i = 0; i < emissions.size(); ++i) {
+        assert(emissions[i][4] == ID_ZONE_1 + (i / 3) % 3);
+    }
 }
 
 void verifierAccuseIntermediaire() {
     Banc banc;
     preparerConnect(banc);
     assert(banc.z1.appliquerConsigne(21));
-    avancer(banc, 120000);
+    avancer(banc, 110000);
     auto& tx = emissions.at(0);
     Trame accuse = {0x80, 8, 0x12, tx[3], 0xFE, 0x17};
     accuse.insert(accuse.end(), tx.begin() + 14, tx.end());
@@ -1408,23 +1407,24 @@ void verifierAccuseIntermediaire() {
     incorrect = accuse;
     ++incorrect[2];
     observer(banc, incorrect);
-    avancer(banc, 121000);
-    assert(emissions.size() == 2);
+    for(uint32_t delta : {111000U, 112000U, 113000U}) avancer(banc, delta);
+    assert(emissions.size() == 4);
+    // Même l'accusé du premier envoi est reconnu après plusieurs tours.
     observer(banc, accuse);
-    avancer(banc, 122000);
-    assert(emissions.size() == 2 && banc.z1.enAttente() && banc.z1.getTemperatureConfort() == 20);
-    avancer(banc, 125000);
+    avancer(banc, 114000);
+    assert(emissions.size() == 4 && banc.z1.enAttente() && banc.z1.getTemperatureConfort() == 20);
+    avancer(banc, 135000);
     avancer(banc, 264000);
     observer(banc, accuse); // Ancien message, ne coupe pas la nouvelle fenêtre.
     avancer(banc, 265000);
-    assert(emissions.size() == 4);
+    assert(emissions.size() == 6);
     accuse[0] = 0x7e;
     accuse[1] = 0x80;
     accuse[2] = 0xac;
     accuse[4] = 0x88;
     assert(banc.connect.onReceive(accuse.data(), accuse.size()) && !banc.z1.enAttente());
     avancer(banc, 266000);
-    assert(emissions.size() == 4 && banc.z1.getTemperatureConfort() == 21);
+    assert(emissions.size() == 6 && banc.z1.getTemperatureConfort() == 21);
 }
 
 void verifierSynchronisation() {
@@ -1434,25 +1434,20 @@ void verifierSynchronisation() {
     initialiser(banc.z3, Zone::CONNECT);
     banc.z3.setMode(Zone::CONFORT);
     banc.z3.setProgrammation(programmeReduit(), true);
+    heureConnue = false;
     assert(banc.z3.appliquerConsigne(21));
-    auto repere = statut(ID_ZONE_3);
-    for(unsigned octet : {0U, 1U, 4U, 5U, 7U, 9U, 11U, 13U, 14U}) {
-        auto incorrect = repere;
-        ++incorrect[octet];
-        observer(banc, incorrect);
-    }
-    banc.connect.observerSatellite(repere.data(), repere.size()-1, tempsMs);
+    observer(banc, statut(ID_ZONE_3));
     avancer(banc, 120000);
     assert(emissions.empty() && lireJson(banc.z3.suiviJson())["synchronisation"] == true);
     avancer(banc, 610000);
     assert(banc.z3.nonConfirmee() && banc.z3.reessayer());
-    repere[7] = repere[11] + 4;
-    repere[9] = 1;
-    observer(banc, repere);
-    avancer(banc, 683000); // Premier départ manqué, aucun rattrapage.
-    assert(emissions.empty());
-    avancer(banc, 820000);
+    setTime(0, 2, 23, 25, 10, 26);
+    avancer(banc, 610000);
     assert(emissions.size() == 1 && emissions.back()[4] == ID_ZONE_3);
+    avancer(banc, 611000); // À 02:24, la fenêtre est fermée.
+    assert(emissions.size() == 1);
+    avancer(banc, 735000); // Nouvelle fenêtre à 04:28.
+    assert(emissions.size() == 2 && emissions.back()[4] == ID_ZONE_3);
 }
 
 void verifierTemperatureFumeesNonRenseignee() {
@@ -1672,7 +1667,7 @@ int main(int argc, char** argv) {
     verifierRattrapageZonesSecondaires();
     verifierCinqFenetres();
     verifierAccuseIntermediaire();
-    verifierStatutManquantAuChangementDeCycle();
+    verifierCycleSansNouveauStatut();
     verifierChangementCycleToutesZones();
     verifierFenetresSimultanees();
     verifierSynchronisation();

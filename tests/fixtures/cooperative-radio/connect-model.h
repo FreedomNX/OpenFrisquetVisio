@@ -61,7 +61,7 @@ struct Zone {
     uint32_t changed = 0, sent = 0;
     bool enAttente() const {return false;}
     bool radioReserved = false;
-    bool reserveRadioCommande(uint32_t) const { return radioReserved; }
+    bool reserveRadioCommande() const { return radioReserved; }
     uint32_t getLastChange() { return changed; }
     uint32_t getLastEnvoi() { return sent; }
     SOURCE getSource() { return source; }

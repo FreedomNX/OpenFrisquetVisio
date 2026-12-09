@@ -50,7 +50,7 @@ class Connect : public FrisquetDevice {
         const ConsommationsMensuelles& getConsommationsAnneePrecedente() const { return _consommationsAnneePrecedente; }
 
         void envoiZones();
-        void observerSatellite(const byte* donnees, size_t taille, uint32_t reception);
+        void observerSatellite(const byte* donnees, size_t taille);
         bool envoyerModeECS();
 
         float getTemperatureExterieure();
@@ -98,18 +98,20 @@ class Connect : public FrisquetDevice {
         bool canSendModeECS();
         uint8_t encodeModeECSForSend();
 
-        bool envoyerZone(Zone& zone, uint8_t rang);
+        bool envoyerZone(Zone& zone);
         bool radioReserveePourSatellite() const;
         void verifierContexteEcoute();
         uint32_t _generationEcoute = 0;
         bool recevoirConfirmation(const FrisquetRadio::RadioTrameHeader& entete, const byte* donnees, size_t taille);
         enum class EtatEnvoi : uint8_t { Initial, Incomplet, ProgrammeInconnu, ErreurRadio, Emis };
         struct Envoi {
+            static constexpr uint8_t essaisParTour = 3;
             EtatEnvoi etat = EtatEnvoi::Initial;
             uint32_t revision = 0, generationRadio = 0;
             byte messages[32] = {};
-            byte tentative = 0, prochainRang = 0, rangsEmis = 0;
-            byte messagesFenetre[3] = {};
+            byte messagesFenetre[32] = {};
+            byte tentative = 0, essais = 0;
+            bool relaye = false;
         } _envois[3];
         uint8_t _prochaineZone = 0;
         bool _aDejaEmis = false;

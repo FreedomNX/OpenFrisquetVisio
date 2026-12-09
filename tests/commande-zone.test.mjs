@@ -31,7 +31,7 @@ test("le portail suit la demande et propose le réessai après un échec", async
   publier("Au repos");
   assert.equal(elements.get("section").hidden, true);
   publier("En attente de confirmation", {synchronisation:true, tentative:0, restant_ms:610000, duree_ms:610000});
-  assert.match(elements.get("small").textContent, /En attente du statut du satellite/);
+  assert.match(elements.get("small").textContent, /En attente de l’heure de la chaudière/);
   publier("En attente de confirmation", {max_tentatives:5, tentative:1, restant_ms:125000, duree_ms:125000});
   assert.match(elements.get("p").textContent, /19 °C → 21 °C · En attente/);
   assert.equal(elements.get("progress").max, 125000);

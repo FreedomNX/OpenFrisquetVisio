@@ -33,7 +33,7 @@ void Connect::saveConfig() {
     getPreferences().end();
 }
 
-bool Connect::envoyerZone(Zone& zone, uint8_t rang) {
+bool Connect::envoyerZone(Zone& zone) {
     const auto& d = zone.demande();
     const bool satellitePhysique = (zone.getIdZone() == ID_ZONE_1 && getConfig().useSatelliteZ1())
         || (zone.getIdZone() == ID_ZONE_2 && getConfig().useSatelliteZ2())
@@ -46,10 +46,11 @@ bool Connect::envoyerZone(Zone& zone, uint8_t rang) {
     }
     if(envoi.tentative != zone.tentative()) {
         envoi.tentative = zone.tentative();
-        envoi.prochainRang = 0;
-        envoi.rangsEmis = 0;
+        envoi.essais = 0;
+        envoi.relaye = false;
+        memset(envoi.messagesFenetre, 0, sizeof(envoi.messagesFenetre));
     }
-    if(rang < envoi.prochainRang) return false;
+    if(envoi.relaye) return false;
     if(!std::isfinite(d.confort) || !std::isfinite(d.reduit) || !std::isfinite(d.horsGel) || d.mode == Zone::INCONNU
         || ((d.options & 0x40) && !std::isfinite(d.boost))) {
         if(envoi.etat != EtatEnvoi::Incomplet)
@@ -70,7 +71,6 @@ bool Connect::envoyerZone(Zone& zone, uint8_t rang) {
         Zone::BlocZone contenu;
     } trame{};
     static_assert(sizeof(trame) == 63, "Longueur de la commande de zone");
-    envoi.prochainRang = rang + 1;
     const byte message = incrementIdMessage();
     trame.entete.idDestinataire = getConfig().boilerId();
     trame.entete.idExpediteur = getId();
@@ -98,8 +98,7 @@ bool Connect::envoyerZone(Zone& zone, uint8_t rang) {
         info("[CONNECT] Envoi de la zone %d effectué, en attente de confirmation.", zone.getNumeroZone());
     envoi.etat = EtatEnvoi::Emis;
     logRadio(false, reinterpret_cast<const byte*>(&trame), sizeof(trame));
-    envoi.messagesFenetre[rang] = message;
-    envoi.rangsEmis |= 1U << rang;
+    envoi.messagesFenetre[message / 8] |= 1U << (message % 8);
     envoi.messages[message / 8] |= 1U << (message % 8);
     return true;
 }
@@ -869,10 +868,9 @@ void Connect::begin() {
 }
 
 bool Connect::radioReserveePourSatellite() const {
-    const uint32_t maintenant = millis();
     return RadioSchedule::physicalWakeReserved(RadioSchedule::clockSeconds())
-        || _zone1.reserveRadioCommande(maintenant) || _zone2.reserveRadioCommande(maintenant)
-        || _zone3.reserveRadioCommande(maintenant);
+        || _zone1.reserveRadioCommande() || _zone2.reserveRadioCommande()
+        || _zone3.reserveRadioCommande();
 }
 
 void Connect::loop() {
@@ -1150,7 +1148,7 @@ void Connect::verifierContexteEcoute() {
     _zone3.oublierStatut();
 }
 
-void Connect::observerSatellite(const byte* donnees, size_t taille, uint32_t reception) {
+void Connect::observerSatellite(const byte* donnees, size_t taille) {
     if(taille < sizeof(FrisquetRadio::RadioTrameHeader)) return;
     FrisquetRadio::RadioTrameHeader h;
     memcpy(&h, donnees, sizeof(h));
@@ -1169,24 +1167,19 @@ void Connect::observerSatellite(const byte* donnees, size_t taille, uint32_t rec
         // accompagnée d’une lecture d’un seul mot (A033 sur un ancien satellite Z1).
         const bool unMot = requete.tailleMemoireLecture.toUInt16() == 1;
         if((blocZones || unMot) && requete.adresseMemoireEcriture.toUInt16() == consigne && requete.tailleMemoireEcriture.toUInt16() == 4
-            && requete.longueurDonneesEcriture == 8) zone.observerStatut(reception, h.idAssociation);
+            && requete.longueurDonneesEcriture == 8) zone.observerStatut(h.idAssociation);
         return;
     }
     // L’accusé satellite → chaudière arrête les émissions de cette fenêtre.
     // L’accusé final chaudière → Connect est traité par recevoirConfirmation().
-    if(h.idReception != (getId() | 0x80) || h.idAssociation != zone.associationSatellite() || !zone.enAttente()
+    if(h.idReception != (getId() | 0x80) || !zone.correspondAssociationSatellite(h.idAssociation) || !zone.enAttente()
         || taille != sizeof(h) + 1 + sizeof(Zone::BlocZone) || contenu[0] != sizeof(Zone::BlocZone)) return;
     auto& envoi = _envois[zone.getNumeroZone() - 1];
     if(envoi.revision != zone.revisionCommande() || envoi.tentative != zone.tentative()
         || envoi.generationRadio != _generationEcoute) return;
+    if(!(envoi.messagesFenetre[h.idMessage / 8] & (1U << (h.idMessage % 8)))) return;
     const auto attendu = zone.blocDemande();
-    for(uint8_t rang = 0; rang < 3; ++rang) {
-        if((envoi.rangsEmis & (1U << rang)) && envoi.messagesFenetre[rang] == h.idMessage
-            && memcmp(contenu + 1, &attendu, sizeof(attendu)) == 0) {
-            envoi.prochainRang = 3;
-            return;
-        }
-    }
+    if(memcmp(contenu + 1, &attendu, sizeof(attendu)) == 0) envoi.relaye = true;
 }
 
 void Connect::envoiZones() {
@@ -1194,8 +1187,9 @@ void Connect::envoiZones() {
     if(!_zone1.enAttente() && !_zone2.enAttente() && !_zone3.enAttente()) return;
     if(getConfig().useConnectPassive() || !estAssocie() || radio().busy()
         || radio().hasPendingPacket()) return;
-    const uint32_t maintenant = millis();
-    if(_aDejaEmis && maintenant - _lastEnvoiZone < 1000) return;
+    // Garder la même durée d’écoute que FrisquetRadio::receiveExpected à 25 kbit/s.
+    constexpr uint32_t ecouteApresEnvoiMs = 408;
+    if(_aDejaEmis && millis() - _lastEnvoiZone < ecouteApresEnvoiMs) return;
     // Les créneaux d’émission programmés ne concernent que les satellites virtuels.
     const uint32_t heure = RadioSchedule::clockSeconds();
     if((getConfig().useSatelliteZ1() && getConfig().useSatelliteVirtualZ1() && RadioSchedule::satelliteWindow(heure, 1))
@@ -1207,11 +1201,15 @@ void Connect::envoiZones() {
         const uint8_t index = (_prochaineZone + i) % 3;
         Zone& zone = *zones[index];
         if(!actives[index] || zone.getSource() != Zone::CONNECT || !zone.enAttente()) continue;
-        const int rang = zone.rangEmission(maintenant);
-        if(rang >= 0 && envoyerZone(zone, rang)) {
+        if(zone.dansFenetreEmission() && envoyerZone(zone)) {
             _aDejaEmis = true;
-            _lastEnvoiZone = maintenant;
-            _prochaineZone = (index + 1) % 3;
+            _lastEnvoiZone = millis();
+            auto& envoi = _envois[index];
+            _prochaineZone = index;
+            if(++envoi.essais == Envoi::essaisParTour) {
+                envoi.essais = 0;
+                _prochaineZone = (index + 1) % 3;
+            }
             return;
         }
     }

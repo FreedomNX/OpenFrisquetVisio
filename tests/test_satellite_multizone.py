@@ -32,6 +32,7 @@ using byte = uint8_t;
 using std::isnan;
 using std::round;
 constexpr int RADIOLIB_ERR_NONE = 0;
+constexpr int RADIOLIB_ERR_ADDRESS_NOT_FOUND = -7;
 constexpr unsigned RADIOLIB_SX126X_MAX_PACKET_LENGTH = 255;
 void info(const char*, ...) {}
 void error(const char*, ...) {}

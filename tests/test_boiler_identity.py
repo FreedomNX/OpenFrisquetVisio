@@ -137,6 +137,7 @@ int main(){
         assert(std::string(cfg.nomAppareil())=="PAC");
         assert(!cfg.boilerId(0x84) && cfg.heatPump());
         assert(cfg.boilerId(0x80) && !cfg.heatPump() && cfg.boilerMemoryOffset()==0);
+        assert(cfg.boilerId(0x83) && !cfg.heatPump() && cfg.boilerMemoryOffset()==0);
     }
     for(byte id: {0x80,0x84})for(byte device: {0x7E,0x08,0x09,0x0A}){
         Config cfg;FrisquetRadio radio;radio.responding=id;
@@ -168,9 +169,11 @@ int main(){
         assert(!d.recupererDate() && radio.asked.empty());
     }
     // Association and NetworkID-only discovery both learn either source identity.
-    for(byte id: {0x80,0x84})for(bool manager: {false,true}){
+    for(byte id: {0x80,0x83,0x84})for(bool manager: {false,true}){
         Config cfg;FrisquetRadio radio;
-        radio.packets.push_back({0x7E,id,55,42,1,0x41,4,5,6,7,8});
+        // Le kit VisioLed annonce le réseau en diffusion, avec idReception 0x02.
+        if(manager && id==0x83) radio.packets.push_back({0x00,0x83,0x92,0x5C,0x02,0x41,4,5,6,7,8});
+        else radio.packets.push_back({0x7E,id,55,42,1,0x41,4,5,6,7,8});
         FrisquetDevice d{radio,cfg};NetworkID network;uint8_t assoc=0;
         assert((manager ? FrisquetManager{radio,cfg}.recupererNetworkID() : d.associer(network,assoc)));
         assert(cfg.boilerId()==id && cfg.boilerIdKnown() && radio.rearms==1);

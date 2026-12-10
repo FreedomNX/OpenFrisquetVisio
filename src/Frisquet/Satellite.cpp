@@ -485,6 +485,21 @@ bool Satellite::onReceive(byte* donnees, size_t length) {
             ReadBuffer configurationBuffer = readBuffer;
             FrisquetRadio::RadioTrameInit requete;
             configurationBuffer.getBytes((byte*)&requete, sizeof(requete));
+            // Une écriture d'un mot en A02F (+5 par zone) porte seulement l'ambiance.
+            const uint8_t zone = getNumeroZone();
+            if(header->idReception == 0x01 && BoilerIdentity::valid(header->idDestinataire)
+               && zone >= 1 && zone <= 3
+               && requete.adresseMemoireEcriture.toUInt16() == 0xA02F + 5 * (zone - 1)
+               && requete.tailleMemoireEcriture.toUInt16() == 1 && requete.longueurDonneesEcriture == 2
+               && configurationBuffer.remainingLength() == 2) {
+                temperature16 ambiance;
+                configurationBuffer.getBytes((byte*)&ambiance, sizeof(ambiance));
+                const float temperature = ambiance.toFloat();
+                if(!(temperature > 0 && temperature < 50)) return false;
+                _zone.setTemperatureAmbiante(temperature);
+                _zone.publishMqtt();
+                return true;
+            }
             if(requete.adresseMemoireEcriture.toUInt16() == 0xA154 &&
                requete.tailleMemoireEcriture.toUInt16() == 0x0018 &&
                requete.longueurDonneesEcriture == 48 && configurationBuffer.remainingLength() >= 48) {
@@ -548,7 +563,9 @@ void Satellite::pollObservation() {
     size_t length = sizeof(reply);
     const int16_t result = radio().takeObservation(getId(), reply, length);
     _observationPending = false;
-    if (result == RADIOLIB_ERR_NONE) applyObservation(_observationPacket, reply, length);
+    if (result == RADIOLIB_ERR_NONE && applyObservation(_observationPacket, reply, length)) return;
+    if (result != RADIOLIB_ERR_ADDRESS_NOT_FOUND && !getEcrasement())
+        applyObservation(_observationPacket, nullptr, 0);
 }
 
 bool Satellite::applyObservation(byte* request, byte* buffZones, size_t lengthRx) {
@@ -564,9 +581,28 @@ bool Satellite::applyObservation(byte* request, byte* buffZones, size_t lengthRx
         uint8_t i2[2] = {0};
     }* donneesSatellite = (donneesSatellite_t*) readBuffer.getBytes(sizeof(*donneesSatellite));
 
+    if(!buffZones && !getEcrasement()) {
+        // La réponse rapide du kit échappe parfois à l'écoute. Utiliser alors
+        // les valeurs du satellite sans en déduire une confirmation chaudière.
+        if(!BoilerIdentity::visioLed(header->idDestinataire) || header->idReception != 0x01
+           || _zone.getSource() != Zone::SOURCE::SATELLITE_PHYSIQUE) return false;
+        const float ambiante = donneesSatellite->temperatureAmbiante.toFloat();
+        const float consigne = donneesSatellite->temperatureConsigne.toFloat();
+        const bool ambianceValide = ambiante > 0 && ambiante < 50;
+        const bool consigneValide = consigne > 0 && consigne < 50;
+        if(!ambianceValide && !consigneValide) return false;
+        if(ambianceValide) _zone.setTemperatureAmbiante(ambiante);
+        if(consigneValide) {
+            _zone.setTemperatureConsigne(consigne);
+            if(setModeFromRaw(donneesSatellite->mode)) _zone.confirmerMode();
+        }
+        _zone.publishMqtt();
+        return true;
+    }
+
     byte modeObserve = MODE::INCONNU;
     if(! getEcrasement()) {
-        if (!buffZones || lengthRx < sizeof(*header) + 1 || buffZones[2] != header->idAssociation
+        if (lengthRx < sizeof(*header) + 1 || buffZones[2] != header->idAssociation
             || buffZones[sizeof(*header)] != lengthRx - sizeof(*header) - 1
             || buffZones[sizeof(*header)] != 2U * requete.tailleMemoireLecture.toUInt16()) return false;
         readBuffer = ReadBuffer(buffZones, lengthRx);

@@ -1,7 +1,7 @@
 # Carte mémoire d'une pompe à chaleur Frisquet (TEAMAO 4 SWELL)
 
 Relevé sur une **TEAMAO 4 SWELL 8 kW** (régulation Eco Radio System Visio, firmware PAC
-**36.05.0111**, identifiant radio **0x84**), du 30/11 au 04/12/2026, par écoute de la box Connect,
+**36.05.0111**, identifiant radio **0x84**), du 30/11 au 10/12/2026, par écoute de la box Connect,
 lectures au nom du satellite, lectures du module en Connect actif toutes les 60 s (depuis le 03/12),
 essais (consigne, ambiante, mode, mode ECS, réglages des menus Mise en service et SAV) et recoupements
 avec l'écran de la PAC, le cloud Frisquet, un compteur électrique sur l'alimentation de la PAC et une
@@ -27,15 +27,16 @@ sonde posée sur le départ chauffage. 523 mots lus, 139 ont bougé au moins une
 | Statut | Lignes du tableau |
 |---|---|
 | ✅ sûr | 27 |
-| ✅ sûr en partie (un octet ou des bits), le reste probable ou non décodé | 6 |
-| 🟢 probable | 69 |
-| ⬜ non décodé | 28 |
+| ✅ sûr en partie (un octet ou des bits), le reste probable ou non décodé | 10 |
+| 🟢 probable | 67 |
+| ⬜ non décodé | 26 |
 
-**Encore inconnus parmi les mots qui bougent** : octet bas de `7AB3`, bit 3 de `7B70`, octet bas de
-`7B80`, `7B81`, `7B82` octet haut, `7B83` octet bas, `7B8B`, `7B96`, `7BA8`, `7BB3`. Relevés à 60 s du Connect
+**Encore inconnus parmi les mots qui bougent** : octet bas de `7AB3`, `7B81` octet haut, `7B82` octet
+haut, `7B83` octet bas, `7B8B` bits 0-5, `7BAD` octet bas, `7BAE`, `7BBB`. Relevés à 60 s du Connect
 actif depuis le 03/12 au soir.
 **Pas encore localisés** : influence d'ambiance (absente en « extérieure seule »),
-dégivrage en cours, appoint en cours, propreté du filtre, température de consigne ECS.
+dégivrage en cours, appoint en cours, calibration en cours (aucun bit propre dans les blocs relus : seule la
+commande à 100 % la signale), propreté du filtre, température de consigne ECS.
 
 ## 0x7531 – 0x7544 : identité
 
@@ -54,7 +55,7 @@ dégivrage en cours, appoint en cours, propreté du filtre, température de cons
 | `791C`–`791E` | appareils associés : (`CE`, `08`) satellite Z1, (`F7`, `7E`) Connect (`F2` avec la box, `F7` depuis l'association du module le 03/12) | octets | `CE00 CE08 F77E` | ✅ sûr | |
 | `791F`–`792C` | emplacements d'association libres | | `FFFF` | 🟢 probable | |
 | `7931` | ? | | `3602` | ⬜ non décodé | |
-| `793A`–`793B` | date et heure (une date à venir, minuit) : rôle inconnu | horloge | | 🟢 probable | |
+| `793A`–`793B` | **date de la prochaine antilégionelle** (minuit) : 03/12 → 10/12 → 17/12, avancée de 7 jours (la période réglée) vers 01:00 le jour même ; le ballon monte à 58,5 °C tous les soirs et aucune chauffe de plus n'a été vue ces nuits-là | horloge | `2600 6B23` = 17/12 | 🟢 probable | |
 | `793E`–`7942` | ? | | `3CFF 8783 9626 2000 0002` | ⬜ non décodé | |
 | `7943` | circuit 1 : **pente × 10 = quartet haut de l'octet bas** ; octet haut bit `0x20` mis en passant ensemble Marche Chauffage 3 → 4, antilégionelle, ECS Boost, Autocontrôle et dégivrage préférentiel (réglage du circuit : Marche Chauffage probable) (`4CEA` pente 1,4 → `4CFA` pente 1,5, essai sur l'écran de la PAC le 03/12) ; octet haut `4C` et quartet bas `A` : type de circuit ou de régulation ? (radiateurs, extérieure seule ; l'influence d'ambiance n'existe pas dans ce mode) | h / b | `4CEA` | ✅ sûr (pente) · 🟢 probable (reste) | |
 | `7944` | circuit 1 : départ mini / départ maxi (°C) ; `1432` → `1937` en passant mini 25 / maxi 55 sur la PAC (03/12) | h / b | `1432` = 20 / 50 | ✅ sûr | `pacDepartMiniZ1`, `pacDepartMaxiZ1` (copie `7BAA`) |
@@ -108,42 +109,42 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
-| `7B70` | bit 0 **compresseur** (reste à 1 ~2 min après l'arrêt), bit 1 **circulateur** ; bit 3 (`0B`) : **pas l'ECS**, levé 15 à 20 min en chauffage, ballon sur Stop (04/12 00:33-00:53 et 02:18-02:33, ~15 min après un démarrage), à 0 pendant la chauffe du ballon (03/12 22:08-22:45) — sens inconnu ; octet bas `02` | bits | `0302` | ✅ sûr (bits 0-1) · ⬜ non décodé (bit 3) | `pacCompresseur`, `pacCirculateur`, état PAC |
-| `7B71` | sorties : `0x40` circulateur, `0x04` **sortie eau chaude** (levée pendant toute la chauffe du ballon et seulement là : 03/12 22:08-22:45 ; sert à `pacEcsEnCours` avec `7B7B` au-dessus du départ maxi) | bits bas | `0044` | 🟢 probable | `pacEcsEnCours` |
+| `7B70` | bit 0 **compresseur** (reste à 1 ~2 min après l'arrêt), bit 1 **circulateur** ; bit 3 (`0B`) : levé au démarrage en chauffage quand la consigne de départ (`7B7B`) dépasse le tampon d'au moins 14 K (30/11-10/12 : 8 démarrages à 14,4-19,1 K, tous ; une centaine à 13,4 K ou moins, aucun), pendant 10 à 25 min ; encore levé quand le compresseur s'arrête, il reste figé jusqu'au démarrage suivant (octet haut `08`) ; en ECS levé une seule fois sur sept chauffes du ballon (04/12) ; pas de changement de fréquence visible (52 Hz aussi à 13 K d'écart) ; octet bas `02` | bits | `0302` | ✅ sûr (bits 0-1) · 🟢 probable (bit 3) | `pacCompresseur`, `pacCirculateur`, état PAC |
+| `7B71` | sorties : `0x40` circulateur, `0x04` **sortie eau chaude** (levée pendant toute la chauffe du ballon et seulement là : 03/12 22:08-22:45 ; sert à `pacEcsEnCours` avec `7B7B` au-dessus du départ maxi) ; `0x08` vu une fois, au premier démarrage après deux jours d'arrêt (09/12 18:43) ; bit 13 (`2040`) vu 10 min le 05/12 à 18:43, circulateur en marche à 174 L/h, commande 0 %, pendant un réglage dans le menu SAV : sens inconnu | bits bas | `0044` | 🟢 probable | `pacEcsEnCours` |
 | `7B72` | ? | | `0080` | ⬜ non décodé | |
 | `7B73` | **mode ECS appliqué** : `E0` Max, `60` Eco, `40` Eco+, `00` Stop ; ~5 min après l'écriture de `A0FC` | b | `00E0` | ✅ sûr | `pacModeEcs` ; mode ECS en Connect passif |
 | `7B74` | **débit condenseur** (L/h) | entier | `03D2` = 978 | ✅ sûr | `pacDebitCondenseur` |
 | `7B75` | **départ vers les radiateurs** (la température de l'écran d'accueil de la PAC : 38,0 affiché 38 °C le 03/12 ; = `7AC6`) | t10 | `00EA` = 23,4 | ✅ sûr | départ Z1 (par `7AC6`) |
 | `7B76` | ballon ECS bas (pas de sonde) | t10 | `04F6` | ✅ sûr | |
-| `7B77` | **consigne tampon** = loi d'eau ; ≈ Tc + 1,46 × (Tc − T ext), Tc = consigne d'ambiance du mode en cours (03/12) ; 34,57 − 1,574 × T ext relevé le 01/12 à consigne fixe | t10 | `00E7` = 23,1 | 🟢 probable | `pacConsigneTampon` |
+| `7B77` | **consigne tampon** = loi d'eau, « Consigne T tampon » du menu Info (25,4 affiché 25 le 30/11 à 20:21) ; ≈ Tc + 1,46 × (Tc − T ext), Tc = consigne d'ambiance du mode en cours (03/12) ; 34,57 − 1,574 × T ext relevé le 01/12 à consigne fixe | t10 | `00E7` = 23,1 | ✅ sûr | `pacConsigneTampon` |
 | `7B78` | **« T tampon »** du menu Info de la PAC (41,4 affiché 41 le 03/12) ; eau chauffée par le condenseur | t10 | `00F6` | ✅ sûr | `pacTemperatureTampon` |
 | `7B79` | **ballon ECS** | t10 | `020D` = 52,5 | ✅ sûr | température ECS (entité commune) |
 | `7B7A` | ? | | `0000` | ⬜ non décodé | |
 | `7B7B` | **consigne de départ** : = `7B77` en chauffage, 65,0 en ECS, 5,0 circuit arrêté | t10 | `00E7` | 🟢 probable | `pacConsigneDepart` |
 | `7B7C` | sonde d'eau côté PAC (≈ départ, +0,3 K) | t10 | `00FA` | 🟢 probable | |
 | `7B7D` | **retour d'eau du condenseur** : en marche, débit × (`7B78` − `7B7D`) × 1,163 intégré sur la journée = compteur `7B8E` (5,8 contre 6 kWh le 01/12) ; à l'arrêt, écart de 0,3 K | t10 | `00D7` = 21,5 | 🟢 probable | `pacTemperatureRetour`, `pacPuissanceThermique` (calculée) |
-| `7B7E` | sonde qui refroidit vite à l'arrêt (liquide frigorigène ?) | t10 | `00FF` | 🟢 probable | |
-| `7B7F` | deux températures en °C entiers (compresseur ?), 100/100 en ECS, refroidissent lentement à l'arrêt | h / b | `262A` = 38 / 42 | 🟢 probable | |
+| `7B7E` | **liquide frigorigène côté module intérieur** : égal à l'eau du condenseur en marche, retombe vers 20 °C (température du local) dans l'heure qui suit l'arrêt | t10 | `00FF` | 🟢 probable | |
+| `7B7F` | deux températures en °C entiers, proches l'une de l'autre : **refoulement du compresseur** (63-68 au démarrage, 86-91 en chauffage vers 47 °C d'eau, 99 / 102 en ECS), perdent ~35 K dans l'heure qui suit l'arrêt | h / b | `262A` = 38 / 42 | 🟢 probable | |
 | `7B80` | deux **températures de l'unité extérieure** en °C (octets signés) : à l'arrêt elles suivent l'air extérieur (octet haut : r = 0,90, +0,8 K en moyenne sur 461 relevés du 03-04/12), en marche elles sont ~4 K plus froides (batterie de l'évaporateur qui prend la chaleur de l'air : 1 °C par 4-5 °C dehors). Octet haut : batterie extérieure probable ; octet bas : seconde sonde (aspiration ?). Le menu Info ne les affiche pas | h / b signés | `0101` | 🟢 probable | |
-| `7B81` | octet haut signé : 2-4 juste avant chaque démarrage, −1 à −20 en ECS (degrés-minutes ?) ; octet bas : 10-15 à l'arrêt, 1-4 en marche | h / b | `0005` | 🟢 probable | |
+| `7B81` | octet haut, non signé : 0 au repos, monte après un démarrage (jusqu'à 255 en ECS) puis redescend, 0 à 4 en marche stable ; pas des degrés-minutes ; octet bas, signé : **troisième température de l'unité extérieure** (aspiration ?) : égale à `7B80` à l'arrêt (r = 0,92 avec son octet bas), 1 à 4 °C en marche, remonte jusqu'à 24 °C dans les 10 min qui suivent une chauffe du ballon | h / b | `0005` | 🟢 probable (bas) · ⬜ non décodé (haut) | |
 | `7B82` | octet bas **fréquence du compresseur** (Hz) ; octet haut 0 à l'arrêt, 70 en marche par 2-5 °C dehors, 40 par 8-9 °C (vitesse du ventilateur × 10 tr/min ?) | h / b | `291E` = 41 / 30 Hz | 🟢 probable | `pacFrequenceCompresseur` |
-| `7B83` | octet haut = **basse pression** du circuit frigorifique, bar relatifs × 10 (à l'arrêt = pression de saturation du R32 à l'extérieure, 0,97 × Psat + 0,33, écart moyen 0,09 bar sur 147 relevés ; 4,5 bar en ECS = évaporation vers −10 °C) ; octet bas 144 à l'arrêt, 19-175 en marche (détendeur ?) | h / b | `6120` | 🟢 probable (haut) · ⬜ non décodé (bas) | |
+| `7B83` | octet haut = **basse pression** du circuit frigorifique, bar relatifs × 10 (à l'arrêt = pression de saturation du R32 à l'extérieure, 0,97 × Psat + 0,33, écart moyen 0,09 bar sur 147 relevés ; 4,5 bar en ECS = évaporation vers −10 °C) ; octet bas 144 fixe à l'arrêt, 42-44 au démarrage, 62-124 à 52 Hz, 206-246 à 20-34 Hz (position du détendeur ?) | h / b | `6120` | 🟢 probable (haut) · ⬜ non décodé (bas) | |
 | `7B84`–`7B89` | ? | | `0000` | ⬜ non décodé | |
 | `7B8A` | **courant absorbé** (A, entier) | entier | `0014` = 20 | 🟢 probable | `pacCourant` |
-| `7B8B` | drapeaux, pas la tension secteur : octet haut `08` circulateur en marche ; octet bas 141-206 (`0x8D`, `0xCD`…) circulateur en marche, 13 (`0x0D`) débit nul | | `08CD` | 🟢 probable | |
+| `7B8B` | bits 6-15 = **commande du débit condenseur en %**, « Cde débit cond. actuel » du menu Info (`08CD` = 35 × 64 + 13, affiché 035 le 30/11 à 20:21) : 33 à 36 % circulateur en marche, 0 à l'arrêt, 100 % pendant la calibration quotidienne (débit de 1 700 à 1 790 L/h) ; bits 0-5 : entier de 12 à 16 (13 au démarrage, 14 ou 15 ensuite, 16 en ECS), sens inconnu ; pas la tension secteur (r = −0,04 avec le compteur électrique) | bits | `08CD` | ✅ sûr (bits 6-15) · ⬜ non décodé (bits 0-5) | `pacCommandeDebit` |
 
 ## 0x7B8C – 0x7BA7 : horloge et compteurs du jour
 
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
 | `7B8C`–`7B8D` | horloge de la PAC | horloge | | ✅ sûr | |
-| `7B8E` | **chaleur produite chauffage du jour** (kWh, remis à 0 à minuit) ; recoupé par le bilan débit × écart départ-retour | entier | `0005` | 🟢 probable | `pacChaleurChauffageJour` |
+| `7B8E` | **chaleur produite chauffage du jour** (kWh, remis à 0 à minuit et au redémarrage de la PAC : 05/12 à 16:20, comme tous les compteurs du jour) ; recoupé par le bilan débit × écart départ-retour | entier | `0005` | 🟢 probable | `pacChaleurChauffageJour` |
 | `7B8F` | **chaleur produite ECS du jour** | entier | `0003` | 🟢 probable | `pacChaleurEcsJour` |
-| `7B90` | **électricité chauffage du jour estimée par la PAC** (kWh, tronqué) : 1 pour 2,1 kWh mesurés à la prise pendant les marches le 01/12 (compresseur seul ?) ; ne pas en tirer de COP | entier | `0001` | 🟢 probable | `pacElectriciteChauffageJour` |
+| `7B90` | **électricité chauffage du jour** (kWh, tronqué) ; avec `7B91`, égale à 1 kWh près au compteur électrique de l'alimentation de la PAC sur la journée (06/12 : 11 contre 10,98 ; 07/12 : 4 contre 4,03 ; 08/12 : 0 contre 0,04 ; 09/12 : 4 contre 4,77 ; 10/12 : 12 contre 11,94) et 0,8 à 1,2 kWh mesurés par unité le 10/12 : le rendement du jour s'en déduit | entier | `0001` | 🟢 probable | `pacElectriciteChauffageJour` |
 | `7B91` | **électricité ECS du jour** | entier | `0003` | 🟢 probable | `pacElectriciteEcsJour` |
 | `7B92`–`7B95` | compteurs du jour inutilisés (refroidissement, appoint ?) | | `0000` | 🟢 probable | |
-| `7B96` | compteur du jour, remis à 0 à minuit, qui monte pendant les longues marches du compresseur : 7 le 04/12 (nuit froide, à peu près un par heure de marche de 02:55 à 08:55), 1 le 05/12, 3 le 06/12 (08:05, 11:55, 15:55) ; sens inconnu (dégivrages ? pas de signature nette côté eau) | entier | `0003` | ⬜ non décodé | |
-| `7B97` | compteur du jour, = `7B91` le 30/11 (appoint ECS ?) | entier | `0003` | 🟢 probable | |
+| `7B96` | compteur du jour qui ne monte qu'en chauffage : une partie de l'électricité de `7B90`, sans doute le compresseur sans les auxiliaires : chaque unité vaut 0,83 kWh au compteur électrique + 0,46 kW par heure de compresseur (10 intervalles du 06 au 10/12, écart résiduel 0,13 kWh), quand chaque unité de `7B90` vaut 0,97 kWh quelle que soit la durée de marche (20 intervalles) ; 7 le 04/12, 8 le 10/12 pour 12 de `7B90` ; aucun dégivrage vu | entier | `0003` | 🟢 probable | |
+| `7B97` | compteur du jour qui ne monte que pendant la chauffe du ballon (2 ou 3 par soir pour 2 à 4 de `7B91`) : pendant de `7B96` pour l'ECS | entier | `0003` | 🟢 probable | |
 | `7B98`–`7B9E` | ? | | `0000`, `4000` | ⬜ non décodé | |
 | `7B9F` | 19,8 °C (consigne par défaut) | t10 | `00C6` | 🟢 probable | |
 | `7BA0` | **extérieure arrondie au degré** (pilote l'arrêt du chauffage) | t10 | `0050` = 8,0 | 🟢 probable | `pacTemperatureExterieureMoyenne` |
@@ -158,16 +159,16 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
-| `7BA8` | octet bas : `21`, `41`, `61` ou `81` (bit 0 et un champ de 3 bits en `0xE0`), qui ne change qu'une à deux fois par jour (autocontrôle de 11:00, chauffe du ballon) ; `21` coïncidait avec « Cde débit cond. actuel 33 % » sur l'écran de la PAC le 03/12, mais `81` (129, depuis le 05/12) exclut un pourcentage ; octet haut 4 ? | h / b | `0441` | ⬜ non décodé | non publié |
+| `7BA8` | octet bas, bits 5-7 = **résultat de la calibration du débit** : commande du circulateur = 32 + ce champ, en % (2 861 relevés sur 2 867 du 30/11 au 10/12 ; champ 1 avec 33 % affiché le 03/12, champ 3 avec 35 % affiché le 30/11) ; refait à chaque calibration : à l'heure de l'autocontrôle (11:03), ou plus tard si le compresseur tourne (04/12 à 19:23), le circulateur passe ~5 min à 100 % ; bit 0 = 1 ; octet haut 4 ? | h / b | `0441` | ✅ sûr (bits 5-7) · ⬜ non décodé (reste) | non publié |
 | `7BA9`–`7BAA` | copie des réglages du circuit 1 (`7943`–`7944`), mise à jour au retour à l'écran d'accueil | | `4CEA 1432` | ✅ sûr | pente, départs mini / maxi |
 | `7BAB`–`7BAC` | copie d'un circuit par défaut | | `4B0F 143C` | 🟢 probable | |
-| `7BAD` | octet haut **heure de l'autocontrôle − 4** (copie de `7AE7`) | h | `0700` | ✅ sûr (haut) | `pacHeureAutocontrole` |
+| `7BAD` | octet haut **heure de l'autocontrôle − 4** (copie de `7AE7`) ; octet bas signé : 0, −5 ou −10, change après certaines calibrations, sens inconnu | h / b | `0700` | ✅ sûr (haut) · ⬜ non décodé (bas) | `pacHeureAutocontrole` |
 | `7BAE` | 130 en permanence : **pas la pression** (la PAC affiche 1,4 à 1,5 bar le 03/12 ; la pression est en `7AB2` / `7ACE`) | entier | `0082` | ⬜ non décodé | |
 | `7BAF`–`7BB2` | ? | | `50C0 0380 25DA 1C00` | ⬜ non décodé | |
-| `7BB3` | ne bouge que pendant la chauffe du ballon : octet bas +80 (`0x50`) toutes les 10 min (03/12 : `61D0` → `6038` → `6088` → `60D8` → `6128` → `6140`), constant ensuite ; compteur de l'ECS ? | | `6140` | 🟢 probable | |
+| `7BB3` | bits 3-12 = **temps de réchauffage ECS** en minutes, « Temps réchauffage ECS » du menu Info (`6200` = 64 min, affiché 064 le 30/11 à 20:21) : remis au départ de la chauffe du ballon, +1 par minute de chauffe, puis garde la durée jusqu'à la chauffe suivante (8 chauffes du 30/11 au 09/12, à 1-3 min près de la sortie eau chaude de `7B71`) ; bits 13-15 = 3 | bits | `6200` | ✅ sûr (bits 3-12) · ⬜ non décodé (bits 13-15) | `pacTempsRechauffageEcs` |
 | `7BB4` | −5,0 °C (= `7954`) | t10 | `FFCE` | 🟢 probable | |
 | `7BB5` | copie de `7955` : octet haut anti courts cycles (min) | h / b | `0A14` | ✅ sûr (haut) | `pacAntiCourtsCycles` |
-| `7BB6` | ? | | `0033` | ⬜ non décodé | |
+| `7BB6` | `0033` constant (« Propreté filtre 3/3 » du menu Info, un quartet par chiffre ? non vérifié) | | `0033` | ⬜ non décodé | |
 | `7BB7` | **marche du compresseur du jour, en dizaines de minutes** (tronqué, 0 à minuit) : 14 pour 139 min mesurées à la prise le 01/12, 17 pour 175 min le 02/12 | entier | `000B` | 🟢 probable | `pacMarcheCompresseurJour` (min) |
 | `7BB9` | **minutes de production ECS du jour** (6, 26, 46, 57 pendant la chauffe de 22:07-23:08, 0 à minuit) | entier | `0039` | 🟢 probable | `pacProductionEcsJour` (min) |
 | `7BBB` | ? | | `6390` | ⬜ non décodé | |
@@ -225,8 +226,8 @@ jointifs, 2 088 lectures, toutes refusées. Le 04/12, un balayage mot par mot de
 seules zones lisibles de la PAC : `7531`–`7544`, `7919`–`7965`, `7AA8`–`7B17`, `7B70`–`7BFB`, `9C40`–`9C5A`,
 `A029`–`A09B` et `A0F0`–`A104`. Aucune autre zone, même d'un seul mot.
 
-Non trouvés dans la mémoire lisible : historique des anomalies et des pressions, consommations mensuelles, réglages ECS Boost, antilégionelle, eco
-circulateur et dégivrage préférentiel. Dégivrage et appoint électrique en cours : pas encore observés (pas de
+Non trouvés dans la mémoire lisible : historique des anomalies et des pressions, consommations mensuelles, réglages ECS Boost, période de l'antilégionelle (sa
+prochaine date est en `793A`), eco circulateur et dégivrage préférentiel. Dégivrage et appoint électrique en cours : pas encore observés (pas de
 nuit assez froide, batterie extérieure restée au-dessus de 0 °C).
 
 ## Réglages SAV (menu Réglages, essais du 03/12)

@@ -525,7 +525,7 @@ avant de les utiliser.
 | **Sonde virtuelle** ou **Capteur DS18B20** | **Associer la sonde** | Émet la température extérieure à la place d'une sonde Frisquet |
 | **Sonde Frisquet existante** | Aucune | Laisse la sonde existante fonctionner ; pas d'émulation ni d'écoute directe de ses trames |
 
-L'identifiant radio chaudière (`0x80` ou `0x84`) est détecté automatiquement et
+L'identifiant radio chaudière (`0x80`, `0x84` ou `0x83` pour le kit VisioLed) est détecté automatiquement et
 mémorisé avec la configuration : aucune constante à modifier ni recompilation
 spécifique n'est nécessaire. L'annonce d'association fournit directement cet
 identifiant. Sur une installation déjà associée, le Connect actif et les
@@ -676,6 +676,18 @@ n'est effectué. L'association est réservée à l'émulation actuelle en `0x20`
 le choix **Sonde Frisquet existante** ne doit pas être associé par cette procédure.
 
 #### 🔹 Récupération du NetworkID (sans association)
+
+**Kit VisioLed F3AA41558 (`0x83`) sur Prestige à régulation LED.** Lancez
+**Récupérer** dans le portail, puis démarrez l'association du satellite physique
+avec le kit pendant les 30 secondes d'écoute. Terminez l'association côté
+chaudière. Sur ce kit, le NetworkID change à chaque initialisation radio. Si
+vous annulez, le satellite peut rester sur le nouveau réseau sans réponse de
+la chaudière. Le code affiché par le satellite pendant la synchronisation est
+distinct du NetworkID. L'ESP32 écoute l'annonce du kit et ne s'associe pas.
+[Retour et captures VisioLed](https://github.com/FreedomNX/OpenFrisquetVisio/issues/101)
+
+**Autres installations.**
+
 1. Sur la chaudière, lancez une **association** :
    - soit une association Connect (ou remplacement)
    - soit **Remplacer Satellite Z1**

@@ -31,6 +31,7 @@ struct MqttManager {
 struct Config {byte boilerId(){return 0x80;}};
 constexpr int ID_CHAUDIERE = 0x80;
 constexpr int RADIOLIB_ERR_NONE = 0;
+constexpr int RADIOLIB_ERR_ADDRESS_NOT_FOUND = -7;
 constexpr int RADIOLIB_SX126X_MAX_PACKET_LENGTH = 255;
 void delay(unsigned) {}
 uint32_t millis() { return 100; }
@@ -262,5 +263,57 @@ int main() {
         assert(zone._modeObserve==Zone::INCONNU);
         assert(!satellite.dateUpdates && !boiler.stateUpdates);
     }
-    puts("OK : modes, réponses longues et capture ancienne A033 de neuf octets, validation et absence de données chaudière inventées.");
+    // Quel que soit l'identifiant chaudière, un mot écrit par le satellite
+    // physique alimente seulement l'ambiance de la zone correspondante.
+    for(byte boilerId : {0x80, 0x83, 0x84}) for(byte zoneId : {8, 9, 10}) {
+        MqttManager mqtt; Config config; FrisquetRadio radio; Chaudiere boiler;
+        Zone zone(zoneId, mqtt); zone.setTemperatureConsigne(19);
+        Satellite satellite(radio, config, mqtt, zone, boiler);
+        satellite.setIdAssociation(0x33);
+        auto request = makeRequest(0x25);
+        request.resize(17);
+        request[0] = boilerId;
+        request[1] = zoneId;
+        request[11] += 5 * (zoneId - 8);
+        request[13] = 1;
+        request[14] = 2;
+        for(unsigned field : {0U, 4U, 11U, 13U, 14U}) {
+            auto incorrect = request;
+            incorrect[field] ^= 0x08;
+            assert(!satellite.onReceive(incorrect.data(), incorrect.size()));
+        }
+        assert(!satellite.onReceive(request.data(), request.size() - 1));
+        assert(satellite.onReceive(request.data(), request.size()));
+        assert(zone._temperatureAmbiante == 20 && zone.getTemperatureConsigne() == 19);
+        assert(zone._modeObserve == Zone::INCONNU && satellite.getIdAssociation() == 0x33);
+        assert(!radio.pending && !satellite.dateUpdates && !boiler.stateUpdates);
+        zone.setSource(Zone::CONNECT);
+        zone.setTemperatureAmbiante(NAN);
+        assert(satellite.onReceive(request.data(), request.size()) && zone._temperatureAmbiante == 20);
+    }
+    // La requête de quatre mots suffit pour le kit, sauf après un refus.
+    for(unsigned scenario = 0; scenario < 4; ++scenario) {
+        MqttManager mqtt; Config config; FrisquetRadio radio; Chaudiere boiler;
+        Zone zone(8, mqtt);
+        Satellite satellite(radio, config, mqtt, zone, boiler);
+        satellite.setIdAssociation(0x33);
+        auto request = makeRequest(0x25);
+        request[0] = scenario == 3 ? 0x80 : 0x83;
+        if(scenario == 1 || scenario == 2) {
+            radio.reply = makeReply(0x25);
+            radio.reply[1] = 0x83;
+            if(scenario == 1) radio.reply.resize(48);
+            else radio.reply[5] = 0x83;
+        }
+        assert(satellite.onReceive(request.data(), request.size()));
+        satellite.pollObservation();
+        if(scenario < 2) {
+            assert(zone._temperatureAmbiante == 20 && zone.getTemperatureConsigne() == 21);
+            assert(zone._modeObserve == Zone::AUTO);
+        } else {
+            assert(isnan(zone._temperatureAmbiante) && zone._modeObserve == Zone::INCONNU);
+        }
+        assert(satellite.getIdAssociation() == 0x33 && !satellite.dateUpdates && !boiler.stateUpdates);
+    }
+    puts("OK : observation des zones, ambiance sur un mot et consigne VisioLed sans réponse.");
 }

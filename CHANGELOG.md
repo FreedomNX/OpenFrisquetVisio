@@ -68,6 +68,13 @@
   et la carte de la zone 1 reçoit en plus la demande de chauffe et les départs mini
   et maxi lus dans la PAC, quand ils sont connus.
 
+- Kit VisioLed (F3AA41558, `0x83`) : récupération passive du NetworkID et
+  observation du satellite physique. Si la réponse du kit manque, la requête
+  longue fournit l’ambiance, la consigne et le mode du satellite
+  ([#101](https://github.com/FreedomNX/OpenFrisquetVisio/issues/101)).
+- L’écriture courte d’un seul mot par un satellite physique fournit
+  l’ambiance sur les équipements `0x80`, `0x83` et `0x84`.
+
 ### Corrections
 
 - Sur PAC, le Connect actif vérifie la version avant de lire les blocs

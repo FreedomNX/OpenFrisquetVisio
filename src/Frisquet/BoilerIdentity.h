@@ -3,7 +3,8 @@
 
 namespace BoilerIdentity {
 constexpr uint8_t DEFAULT_ID = 0x80;
-inline bool valid(uint8_t id) { return id == 0x80 || id == 0x84; }
+inline bool visioLed(uint8_t id) { return id == 0x83; }
+inline bool valid(uint8_t id) { return id == 0x80 || visioLed(id) || id == 0x84; }
 inline uint8_t alternate(uint8_t id) { return id == 0x84 ? 0x80 : 0x84; }
 inline uint16_t memoryOffset(uint8_t id) { return id == 0x84 ? 0xC8 : 0; }
 // Pompe à chaleur (observé sur une TEAMAO 4 SWELL, identifiant 0x84, firmware 36.05.0111) : mode ECS codé

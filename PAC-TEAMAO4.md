@@ -26,17 +26,17 @@ sonde posée sur le départ chauffage. 523 mots lus, 139 ont bougé au moins une
 
 | Statut | Lignes du tableau |
 |---|---|
-| ✅ sûr | 28 |
-| ✅ sûr en partie (un octet ou des bits), le reste probable ou non décodé | 7 |
+| ✅ sûr | 27 |
+| ✅ sûr en partie (un octet ou des bits), le reste probable ou non décodé | 10 |
 | 🟢 probable | 67 |
-| ⬜ non décodé | 28 |
+| ⬜ non décodé | 26 |
 
 **Encore inconnus parmi les mots qui bougent** : octet bas de `7AB3`, `7B81` octet haut, `7B82` octet
-haut, `7B83` octet bas, `7B8B`, `7B96`, `7BA8`, `7BAD` octet bas, `7BAE`, `7BBB`. Relevés à 60 s du Connect
+haut, `7B83` octet bas, `7B8B` bits 0-5, `7BAD` octet bas, `7BAE`, `7BBB`. Relevés à 60 s du Connect
 actif depuis le 03/12 au soir.
 **Pas encore localisés** : influence d'ambiance (absente en « extérieure seule »),
-dégivrage en cours, appoint en cours, propreté du filtre, commande du débit condenseur en % (35 le 30/11
-à 20:21, absente des blocs `7B70`, `7B8C` et `7BA8` relus ce soir-là), température de consigne ECS.
+dégivrage en cours, appoint en cours, calibration en cours (aucun bit propre dans les blocs relus : seule la
+commande à 100 % la signale), propreté du filtre, température de consigne ECS.
 
 ## 0x7531 – 0x7544 : identité
 
@@ -110,7 +110,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
 | `7B70` | bit 0 **compresseur** (reste à 1 ~2 min après l'arrêt), bit 1 **circulateur** ; bit 3 (`0B`) : levé au démarrage en chauffage quand la consigne de départ (`7B7B`) dépasse le tampon d'au moins 14 K (30/11-10/12 : 8 démarrages à 14,4-19,1 K, tous ; une centaine à 13,4 K ou moins, aucun), pendant 10 à 25 min ; encore levé quand le compresseur s'arrête, il reste figé jusqu'au démarrage suivant (octet haut `08`) ; en ECS levé une seule fois sur sept chauffes du ballon (04/12) ; pas de changement de fréquence visible (52 Hz aussi à 13 K d'écart) ; octet bas `02` | bits | `0302` | ✅ sûr (bits 0-1) · 🟢 probable (bit 3) | `pacCompresseur`, `pacCirculateur`, état PAC |
-| `7B71` | sorties : `0x40` circulateur, `0x04` **sortie eau chaude** (levée pendant toute la chauffe du ballon et seulement là : 03/12 22:08-22:45 ; sert à `pacEcsEnCours` avec `7B7B` au-dessus du départ maxi) | bits bas | `0044` | 🟢 probable | `pacEcsEnCours` |
+| `7B71` | sorties : `0x40` circulateur, `0x04` **sortie eau chaude** (levée pendant toute la chauffe du ballon et seulement là : 03/12 22:08-22:45 ; sert à `pacEcsEnCours` avec `7B7B` au-dessus du départ maxi) ; `0x08` vu une fois, au premier démarrage après deux jours d'arrêt (09/12 18:43) ; bit 13 (`2040`) vu 10 min le 05/12 à 18:43, circulateur en marche à 174 L/h, commande 0 %, pendant un réglage dans le menu SAV : sens inconnu | bits bas | `0044` | 🟢 probable | `pacEcsEnCours` |
 | `7B72` | ? | | `0080` | ⬜ non décodé | |
 | `7B73` | **mode ECS appliqué** : `E0` Max, `60` Eco, `40` Eco+, `00` Stop ; ~5 min après l'écriture de `A0FC` | b | `00E0` | ✅ sûr | `pacModeEcs` ; mode ECS en Connect passif |
 | `7B74` | **débit condenseur** (L/h) | entier | `03D2` = 978 | ✅ sûr | `pacDebitCondenseur` |
@@ -131,20 +131,20 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7B83` | octet haut = **basse pression** du circuit frigorifique, bar relatifs × 10 (à l'arrêt = pression de saturation du R32 à l'extérieure, 0,97 × Psat + 0,33, écart moyen 0,09 bar sur 147 relevés ; 4,5 bar en ECS = évaporation vers −10 °C) ; octet bas 144 fixe à l'arrêt, 42-44 au démarrage, 62-124 à 52 Hz, 206-246 à 20-34 Hz (position du détendeur ?) | h / b | `6120` | 🟢 probable (haut) · ⬜ non décodé (bas) | |
 | `7B84`–`7B89` | ? | | `0000` | ⬜ non décodé | |
 | `7B8A` | **courant absorbé** (A, entier) | entier | `0014` = 20 | 🟢 probable | `pacCourant` |
-| `7B8B` | drapeaux, pas la tension secteur : octet haut `08` circulateur en marche ; octet bas 141-206 (`0x8D`, `0xCD`…) circulateur en marche, 13 (`0x0D`) débit nul | | `08CD` | 🟢 probable | |
+| `7B8B` | bits 6-15 = **commande du débit condenseur en %**, « Cde débit cond. actuel » du menu Info (`08CD` = 35 × 64 + 13, affiché 035 le 30/11 à 20:21) : 33 à 36 % circulateur en marche, 0 à l'arrêt, 100 % pendant la calibration quotidienne (débit de 1 700 à 1 790 L/h) ; bits 0-5 : entier de 12 à 16 (13 au démarrage, 14 ou 15 ensuite, 16 en ECS), sens inconnu ; pas la tension secteur (r = −0,04 avec le compteur électrique) | bits | `08CD` | ✅ sûr (bits 6-15) · ⬜ non décodé (bits 0-5) | |
 
 ## 0x7B8C – 0x7BA7 : horloge et compteurs du jour
 
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
 | `7B8C`–`7B8D` | horloge de la PAC | horloge | | ✅ sûr | |
-| `7B8E` | **chaleur produite chauffage du jour** (kWh, remis à 0 à minuit) ; recoupé par le bilan débit × écart départ-retour | entier | `0005` | 🟢 probable | `pacChaleurChauffageJour` |
+| `7B8E` | **chaleur produite chauffage du jour** (kWh, remis à 0 à minuit et au redémarrage de la PAC : 05/12 à 16:20, comme tous les compteurs du jour) ; recoupé par le bilan débit × écart départ-retour | entier | `0005` | 🟢 probable | `pacChaleurChauffageJour` |
 | `7B8F` | **chaleur produite ECS du jour** | entier | `0003` | 🟢 probable | `pacChaleurEcsJour` |
 | `7B90` | **électricité chauffage du jour** (kWh, tronqué) ; avec `7B91`, égale à 1 kWh près au compteur électrique de l'alimentation de la PAC sur la journée (06/12 : 11 contre 10,98 ; 07/12 : 4 contre 4,03 ; 08/12 : 0 contre 0,04 ; 09/12 : 4 contre 4,77 ; 10/12 : 12 contre 11,94) et 0,8 à 1,2 kWh mesurés par unité le 10/12 : le rendement du jour s'en déduit | entier | `0001` | 🟢 probable | `pacElectriciteChauffageJour` |
 | `7B91` | **électricité ECS du jour** | entier | `0003` | 🟢 probable | `pacElectriciteEcsJour` |
 | `7B92`–`7B95` | compteurs du jour inutilisés (refroidissement, appoint ?) | | `0000` | 🟢 probable | |
-| `7B96` | compteur du jour, remis à 0 à minuit, qui ne monte qu'en chauffage : 7 le 04/12 (un par heure de marche de 02:55 à 08:55), 8 le 10/12 pour 12 kWh de `7B90` ; suit `7B90` la nuit mais prend du retard pendant les longues marches à 17-20 Hz ; ni heures de marche, ni démarrages, ni chaleur moins électricité, aucun dégivrage vu | entier | `0003` | ⬜ non décodé | |
-| `7B97` | compteur du jour qui ne monte que pendant la chauffe du ballon (2 ou 3 par soir, à peu près `7B91`) ; pendant du `7B96` pour l'ECS | entier | `0003` | 🟢 probable | |
+| `7B96` | compteur du jour qui ne monte qu'en chauffage : une partie de l'électricité de `7B90`, sans doute le compresseur sans les auxiliaires : chaque unité vaut 0,83 kWh au compteur électrique + 0,46 kW par heure de compresseur (10 intervalles du 06 au 10/12, écart résiduel 0,13 kWh), quand chaque unité de `7B90` vaut 0,97 kWh quelle que soit la durée de marche (20 intervalles) ; 7 le 04/12, 8 le 10/12 pour 12 de `7B90` ; aucun dégivrage vu | entier | `0003` | 🟢 probable | |
+| `7B97` | compteur du jour qui ne monte que pendant la chauffe du ballon (2 ou 3 par soir pour 2 à 4 de `7B91`) : pendant de `7B96` pour l'ECS | entier | `0003` | 🟢 probable | |
 | `7B98`–`7B9E` | ? | | `0000`, `4000` | ⬜ non décodé | |
 | `7B9F` | 19,8 °C (consigne par défaut) | t10 | `00C6` | 🟢 probable | |
 | `7BA0` | **extérieure arrondie au degré** (pilote l'arrêt du chauffage) | t10 | `0050` = 8,0 | 🟢 probable | `pacTemperatureExterieureMoyenne` |
@@ -159,10 +159,10 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 
 | Adresse | Contenu | Codage | Exemple | Statut | Publié |
 |---|---|---|---|---|---|
-| `7BA8` | octet bas : `21`, `41`, `61` ou `81` (bit 0 et un champ de 3 bits en `0xE0`), qui ne change qu'une à deux fois par jour (autocontrôle de 11:00, chauffe du ballon) ; `21` coïncidait avec « Cde débit cond. actuel 33 % » sur l'écran de la PAC le 03/12, mais `81` (129, depuis le 05/12) exclut un pourcentage ; octet haut 4 ? | h / b | `0441` | ⬜ non décodé | non publié |
+| `7BA8` | octet bas, bits 5-7 = **résultat de la calibration du débit** : commande du circulateur = 32 + ce champ, en % (2 861 relevés sur 2 867 du 30/11 au 10/12 ; champ 1 avec 33 % affiché le 03/12, champ 3 avec 35 % affiché le 30/11) ; refait à chaque calibration : à l'heure de l'autocontrôle (11:03), ou plus tard si le compresseur tourne (04/12 à 19:23), le circulateur passe ~5 min à 100 % ; bit 0 = 1 ; octet haut 4 ? | h / b | `0441` | ✅ sûr (bits 5-7) · ⬜ non décodé (reste) | non publié |
 | `7BA9`–`7BAA` | copie des réglages du circuit 1 (`7943`–`7944`), mise à jour au retour à l'écran d'accueil | | `4CEA 1432` | ✅ sûr | pente, départs mini / maxi |
 | `7BAB`–`7BAC` | copie d'un circuit par défaut | | `4B0F 143C` | 🟢 probable | |
-| `7BAD` | octet haut **heure de l'autocontrôle − 4** (copie de `7AE7`) | h | `0700` | ✅ sûr (haut) | `pacHeureAutocontrole` |
+| `7BAD` | octet haut **heure de l'autocontrôle − 4** (copie de `7AE7`) ; octet bas signé : 0, −5 ou −10, change après certaines calibrations, sens inconnu | h / b | `0700` | ✅ sûr (haut) · ⬜ non décodé (bas) | `pacHeureAutocontrole` |
 | `7BAE` | 130 en permanence : **pas la pression** (la PAC affiche 1,4 à 1,5 bar le 03/12 ; la pression est en `7AB2` / `7ACE`) | entier | `0082` | ⬜ non décodé | |
 | `7BAF`–`7BB2` | ? | | `50C0 0380 25DA 1C00` | ⬜ non décodé | |
 | `7BB3` | bits 3-12 = **temps de réchauffage ECS** en minutes, « Temps réchauffage ECS » du menu Info (`6200` = 64 min, affiché 064 le 30/11 à 20:21) : remis au départ de la chauffe du ballon, +1 par minute de chauffe, puis garde la durée jusqu'à la chauffe suivante (8 chauffes du 30/11 au 09/12, à 1-3 min près de la sortie eau chaude de `7B71`) ; bits 13-15 = 3 | bits | `6200` | ✅ sûr (bits 3-12) · ⬜ non décodé (bits 13-15) | |

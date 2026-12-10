@@ -263,90 +263,57 @@ int main() {
         assert(zone._modeObserve==Zone::INCONNU);
         assert(!satellite.dateUpdates && !boiler.stateUpdates);
     }
-
-    // Kit VisioLed (0x83) : sa réponse échappe souvent à l'écoute. Sans réponse exploitable,
-    // la requête du satellite physique est appliquée, sans état chaudière ni date inventés.
-    for(byte zoneId: {8,9,10}) for(unsigned scenario=0;scenario<7;++scenario) {
-        MqttManager mqtt;Config config;FrisquetRadio radio;Chaudiere boiler;
-        Zone zone(zoneId,mqtt);zone._mqttPret=true;
-        zone.setSource(scenario==4 ? Zone::CONNECT : Zone::SATELLITE_PHYSIQUE);
-        Satellite satellite(radio,config,mqtt,zone,boiler);
-        auto request=makeRequest(0x25);request[0]=0x83;request[1]=zoneId;request[11]+=5*(zoneId-8);
-        radio.reply=makeReply(0x25);radio.reply[0]=zoneId;radio.reply[1]=0x83;
-        if(scenario==1 || scenario==4)radio.reply.clear(); // réponse manquée
-        if(scenario==2)radio.reply[2]^=1; // autre association
-        if(scenario==3)radio.reply.resize(48); // réponse tronquée
-        if(scenario==6){radio.reply.resize(7);radio.reply[5]=0x83;radio.reply[6]=0x02;} // refus
-        assert(satellite.onReceive(request.data(),request.size()));
-        assert(!mqtt.publications);
-        if(scenario==5)radio.cancelObservation(); // observation annulée
+    // Quel que soit l'identifiant chaudière, un mot écrit par le satellite
+    // physique alimente seulement l'ambiance de la zone correspondante.
+    for(byte boilerId : {0x80, 0x83, 0x84}) for(byte zoneId : {8, 9, 10}) {
+        MqttManager mqtt; Config config; FrisquetRadio radio; Chaudiere boiler;
+        Zone zone(zoneId, mqtt); zone.setTemperatureConsigne(19);
+        Satellite satellite(radio, config, mqtt, zone, boiler);
+        satellite.setIdAssociation(0x33);
+        auto request = makeRequest(0x25);
+        request.resize(17);
+        request[0] = boilerId;
+        request[1] = zoneId;
+        request[11] += 5 * (zoneId - 8);
+        request[13] = 1;
+        request[14] = 2;
+        for(unsigned field : {0U, 4U, 11U, 13U, 14U}) {
+            auto incorrect = request;
+            incorrect[field] ^= 0x08;
+            assert(!satellite.onReceive(incorrect.data(), incorrect.size()));
+        }
+        assert(!satellite.onReceive(request.data(), request.size() - 1));
+        assert(satellite.onReceive(request.data(), request.size()));
+        assert(zone._temperatureAmbiante == 20 && zone.getTemperatureConsigne() == 19);
+        assert(zone._modeObserve == Zone::INCONNU && satellite.getIdAssociation() == 0x33);
+        assert(!radio.pending && !satellite.dateUpdates && !boiler.stateUpdates);
+        zone.setSource(Zone::CONNECT);
+        zone.setTemperatureAmbiante(NAN);
+        assert(satellite.onReceive(request.data(), request.size()) && zone._temperatureAmbiante == 20);
+    }
+    // La requête de quatre mots suffit pour le kit, sauf après un refus.
+    for(unsigned scenario = 0; scenario < 4; ++scenario) {
+        MqttManager mqtt; Config config; FrisquetRadio radio; Chaudiere boiler;
+        Zone zone(8, mqtt);
+        Satellite satellite(radio, config, mqtt, zone, boiler);
+        satellite.setIdAssociation(0x33);
+        auto request = makeRequest(0x25);
+        request[0] = scenario == 3 ? 0x80 : 0x83;
+        if(scenario == 1 || scenario == 2) {
+            radio.reply = makeReply(0x25);
+            radio.reply[1] = 0x83;
+            if(scenario == 1) radio.reply.resize(48);
+            else radio.reply[5] = 0x83;
+        }
+        assert(satellite.onReceive(request.data(), request.size()));
         satellite.pollObservation();
-        if(scenario>=4) { // zone Connect, annulation ou refus : rien n'est appliqué
-            assert(!mqtt.publications && zone._modeObserve==Zone::INCONNU && isnan(zone._temperatureAmbiante));
-            continue;
+        if(scenario < 2) {
+            assert(zone._temperatureAmbiante == 20 && zone.getTemperatureConsigne() == 21);
+            assert(zone._modeObserve == Zone::AUTO);
+        } else {
+            assert(isnan(zone._temperatureAmbiante) && zone._modeObserve == Zone::INCONNU);
         }
-        assert(zone._temperatureAmbiante==20.0f && zone.getTemperatureConsigne()==21.0f);
-        assert(zone._modeObserve==Zone::AUTO && zone._mqttEntities.preset.value=="Auto" && mqtt.publications);
-        assert(satellite.getIdAssociation()==1 && satellite.getIdMessage()==2);
-        assert(boiler.stateUpdates==(scenario==0 ? 1U : 0U) && !satellite.dateUpdates);
-        assert(!satellite.onReceive(request.data(),request.size())); // doublon ignoré
+        assert(satellite.getIdAssociation() == 0x33 && !satellite.dateUpdates && !boiler.stateUpdates);
     }
-
-    // Réponse A029 du kit captée seule : état chaudière, date et valeurs de la zone.
-    for(byte zoneId: {8,9,10}) for(unsigned scenario=0;scenario<10;++scenario) {
-        MqttManager mqtt;Config config;FrisquetRadio radio;Chaudiere boiler;
-        Zone zone(zoneId,mqtt);zone._mqttPret=true;
-        zone.setSource(scenario==7 ? Zone::CONNECT : Zone::SATELLITE_PHYSIQUE);
-        Satellite satellite(radio,config,mqtt,zone,boiler);
-        auto reply=makeReply(0x25);reply[0]=zoneId;reply[1]=0x83;
-        const byte date[]={0x26,0x01,0x15,0x10,0x30,0x00};
-        memcpy(reply.data()+11,date,sizeof(date));
-        reply[17]=0x28;
-        for(unsigned z=0;z<3;++z)reply[20+z*10]=190+10*z; // 19, 20 et 21 °C
-        if(scenario==1)reply[1]=0x80; // autre chaudière : comportement inchangé
-        if(scenario==2)reply[0]=zoneId==8 ? 9 : 8; // autre satellite
-        if(scenario==3)reply[4]=0x01; // pas une réponse
-        if(scenario==4)reply[6]=41; // longueur annoncée incohérente
-        if(scenario==5)reply.resize(48); // tronquée
-        if(scenario==6)reply.push_back(0); // trop longue
-        if(scenario==8)satellite.setEcrasement(true);
-        if(scenario==9)satellite._modeVirtuel=true;
-        const bool accepted=scenario==0;
-        assert(satellite.onReponseChaudiere(reply.data(),reply.size())==accepted);
-        if(!accepted) {
-            assert(!mqtt.publications && !boiler.stateUpdates && !satellite.dateUpdates);
-            assert(isnan(zone._temperatureAmbiante) && zone._modeObserve==Zone::INCONNU);
-            continue;
-        }
-        assert(zone._temperatureAmbiante==19.0f+(zoneId-8) && zone.getTemperatureConsigne()==21.0f);
-        assert(zone._modeObserve==Zone::AUTO && mqtt.publications);
-        assert(boiler.stateUpdates==1 && satellite.dateUpdates==1);
-        assert(satellite.getIdAssociation()==1 && satellite.getIdMessage()==2);
-    }
-
-    // Requête courte du kit (17 octets) : le satellite n'écrit que l'ambiance en A02F.
-    for(byte zoneId: {8,9,10}) for(unsigned scenario=0;scenario<8;++scenario) {
-        MqttManager mqtt;Config config;FrisquetRadio radio;Chaudiere boiler;
-        Zone zone(zoneId,mqtt);zone.setSource(Zone::SATELLITE_PHYSIQUE);zone._mqttPret=true;
-        Satellite satellite(radio,config,mqtt,zone,boiler);
-        std::vector<byte> request={0x83,zoneId,1,3,1,FrisquetRadio::INIT,
-            0,0,0,0,0xA0,byte(0x2F+5*(zoneId-8)),0,1,2,0,195}; // 19,5 °C
-        if(scenario==1)request[0]=0x80; // autre chaudière : comportement inchangé
-        if(scenario==2)request[11]=zoneId==8 ? 0x34 : 0x2F; // autre zone
-        if(scenario==3)request[13]=2; // deux mots
-        if(scenario==4)request[14]=3; // longueur incohérente
-        if(scenario==5)request[4]=0x81; // réponse
-        if(scenario==6)request[16]=0; // 0 °C : non plausible
-        if(scenario==7)request[1]=zoneId==8 ? 9 : 8; // autre satellite
-        const bool accepted=scenario==0;
-        assert(satellite.onReceive(request.data(),request.size())==accepted);
-        assert(!radio.pending && !satellite._observationPending);
-        if(!accepted) {
-            assert(!mqtt.publications && isnan(zone._temperatureAmbiante));
-            continue;
-        }
-        assert(zone._temperatureAmbiante==19.5f && mqtt.publications);
-        assert(zone._modeObserve==Zone::INCONNU && !boiler.stateUpdates && !satellite.dateUpdates);
-    }
-    puts("OK : modes, réponses longues et capture ancienne A033 de neuf octets, validation et absence de données chaudière inventées, kit VisioLed 0x83.");
+    puts("OK : observation des zones, ambiance sur un mot et consigne VisioLed sans réponse.");
 }

@@ -3,9 +3,6 @@
 
 namespace BoilerIdentity {
 constexpr uint8_t DEFAULT_ID = 0x80;
-// Kit d'ambiance VisioLed (F3AA41558) des Prestige à régulation LED : il répond au satellite
-// physique sous l'identifiant radio 0x83 (sans rapport avec le type de trame 0x83 d'un refus).
-// Sa réponse suit la requête d'environ 13 ms et échappe souvent à l'observation.
 inline bool visioLed(uint8_t id) { return id == 0x83; }
 inline bool valid(uint8_t id) { return id == 0x80 || visioLed(id) || id == 0x84; }
 inline uint8_t alternate(uint8_t id) { return id == 0x84 ? 0x80 : 0x84; }

@@ -30,7 +30,6 @@ tests/*
 !tests/test_satellite_multizone.py
 !tests/test_satellite_short_replies.py
 !tests/test_satellite_schedule.py
-!tests/test_satellite_reply_routing.py
 !tests/test_boiler_state.py
 !tests/test_monthly_consumption.py
 !tests/monthly-consumption.test.mjs

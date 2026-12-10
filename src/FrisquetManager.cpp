@@ -266,13 +266,6 @@ void FrisquetManager::onRadioReceive()
     } else if (header->idExpediteur == _satelliteZ3.getId() && _cfg.useSatelliteZ3() && !_cfg.useSatelliteVirtualZ3()) {
         info("[RADIO] Traitement données envoi Satellite Z3");
         _satelliteZ3.onReceive(buff, length);
-    } else if (BoilerIdentity::valid(header->idExpediteur) && header->idDestinataire == _satelliteZ1.getId() && _cfg.useSatelliteZ1() && !_cfg.useSatelliteVirtualZ1()) {
-        // Réponse chaudière captée sans la requête du satellite physique.
-        if (_satelliteZ1.onReponseChaudiere(buff, length)) info("[RADIO] Traitement réponse chaudière Satellite Z1");
-    } else if (BoilerIdentity::valid(header->idExpediteur) && header->idDestinataire == _satelliteZ2.getId() && _cfg.useSatelliteZ2() && !_cfg.useSatelliteVirtualZ2()) {
-        if (_satelliteZ2.onReponseChaudiere(buff, length)) info("[RADIO] Traitement réponse chaudière Satellite Z2");
-    } else if (BoilerIdentity::valid(header->idExpediteur) && header->idDestinataire == _satelliteZ3.getId() && _cfg.useSatelliteZ3() && !_cfg.useSatelliteVirtualZ3()) {
-        if (_satelliteZ3.onReponseChaudiere(buff, length)) info("[RADIO] Traitement réponse chaudière Satellite Z3");
     }
 
     if (!_radio.busy()) FrisquetRadio::interruptReceive = false;

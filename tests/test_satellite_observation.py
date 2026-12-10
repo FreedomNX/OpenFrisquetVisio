@@ -60,8 +60,6 @@ with tempfile.TemporaryDirectory(prefix="ofv-zone-replay-") as tmp:
     for signature in [
         "void Satellite::pollObservation(",
         "bool Satellite::applyObservation(",
-        "bool Satellite::appliquerRequeteSeule(",
-        "bool Satellite::onReponseChaudiere(",
     ]:
         methods += extract(sat, signature) + "\n"
     (tmp / "methods.inc").write_text(methods)

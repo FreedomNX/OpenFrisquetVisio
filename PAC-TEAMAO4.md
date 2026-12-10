@@ -131,7 +131,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7B83` | octet haut = **basse pression** du circuit frigorifique, bar relatifs × 10 (à l'arrêt = pression de saturation du R32 à l'extérieure, 0,97 × Psat + 0,33, écart moyen 0,09 bar sur 147 relevés ; 4,5 bar en ECS = évaporation vers −10 °C) ; octet bas 144 fixe à l'arrêt, 42-44 au démarrage, 62-124 à 52 Hz, 206-246 à 20-34 Hz (position du détendeur ?) | h / b | `6120` | 🟢 probable (haut) · ⬜ non décodé (bas) | |
 | `7B84`–`7B89` | ? | | `0000` | ⬜ non décodé | |
 | `7B8A` | **courant absorbé** (A, entier) | entier | `0014` = 20 | 🟢 probable | `pacCourant` |
-| `7B8B` | bits 6-15 = **commande du débit condenseur en %**, « Cde débit cond. actuel » du menu Info (`08CD` = 35 × 64 + 13, affiché 035 le 30/11 à 20:21) : 33 à 36 % circulateur en marche, 0 à l'arrêt, 100 % pendant la calibration quotidienne (débit de 1 700 à 1 790 L/h) ; bits 0-5 : entier de 12 à 16 (13 au démarrage, 14 ou 15 ensuite, 16 en ECS), sens inconnu ; pas la tension secteur (r = −0,04 avec le compteur électrique) | bits | `08CD` | ✅ sûr (bits 6-15) · ⬜ non décodé (bits 0-5) | |
+| `7B8B` | bits 6-15 = **commande du débit condenseur en %**, « Cde débit cond. actuel » du menu Info (`08CD` = 35 × 64 + 13, affiché 035 le 30/11 à 20:21) : 33 à 36 % circulateur en marche, 0 à l'arrêt, 100 % pendant la calibration quotidienne (débit de 1 700 à 1 790 L/h) ; bits 0-5 : entier de 12 à 16 (13 au démarrage, 14 ou 15 ensuite, 16 en ECS), sens inconnu ; pas la tension secteur (r = −0,04 avec le compteur électrique) | bits | `08CD` | ✅ sûr (bits 6-15) · ⬜ non décodé (bits 0-5) | `pacCommandeDebit` |
 
 ## 0x7B8C – 0x7BA7 : horloge et compteurs du jour
 
@@ -165,7 +165,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7BAD` | octet haut **heure de l'autocontrôle − 4** (copie de `7AE7`) ; octet bas signé : 0, −5 ou −10, change après certaines calibrations, sens inconnu | h / b | `0700` | ✅ sûr (haut) · ⬜ non décodé (bas) | `pacHeureAutocontrole` |
 | `7BAE` | 130 en permanence : **pas la pression** (la PAC affiche 1,4 à 1,5 bar le 03/12 ; la pression est en `7AB2` / `7ACE`) | entier | `0082` | ⬜ non décodé | |
 | `7BAF`–`7BB2` | ? | | `50C0 0380 25DA 1C00` | ⬜ non décodé | |
-| `7BB3` | bits 3-12 = **temps de réchauffage ECS** en minutes, « Temps réchauffage ECS » du menu Info (`6200` = 64 min, affiché 064 le 30/11 à 20:21) : remis au départ de la chauffe du ballon, +1 par minute de chauffe, puis garde la durée jusqu'à la chauffe suivante (8 chauffes du 30/11 au 09/12, à 1-3 min près de la sortie eau chaude de `7B71`) ; bits 13-15 = 3 | bits | `6200` | ✅ sûr (bits 3-12) · ⬜ non décodé (bits 13-15) | |
+| `7BB3` | bits 3-12 = **temps de réchauffage ECS** en minutes, « Temps réchauffage ECS » du menu Info (`6200` = 64 min, affiché 064 le 30/11 à 20:21) : remis au départ de la chauffe du ballon, +1 par minute de chauffe, puis garde la durée jusqu'à la chauffe suivante (8 chauffes du 30/11 au 09/12, à 1-3 min près de la sortie eau chaude de `7B71`) ; bits 13-15 = 3 | bits | `6200` | ✅ sûr (bits 3-12) · ⬜ non décodé (bits 13-15) | `pacTempsRechauffageEcs` |
 | `7BB4` | −5,0 °C (= `7954`) | t10 | `FFCE` | 🟢 probable | |
 | `7BB5` | copie de `7955` : octet haut anti courts cycles (min) | h / b | `0A14` | ✅ sûr (haut) | `pacAntiCourtsCycles` |
 | `7BB6` | `0033` constant (« Propreté filtre 3/3 » du menu Info, un quartet par chiffre ? non vérifié) | | `0033` | ⬜ non décodé | |

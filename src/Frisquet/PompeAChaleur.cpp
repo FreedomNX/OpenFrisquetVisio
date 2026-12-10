@@ -36,6 +36,9 @@ const PompeAChaleur::Valeur VALEURS[] = {
     {"pacConsigneDepart", "Consigne de départ", 0x7B7B, D::Dixiemes, 0, "°C", "temperature", "measurement", false},
     {"pacFrequenceCompresseur", "Fréquence compresseur", 0x7B82, D::OctetBas, 0, "Hz", "frequency", "measurement", true},
     {"pacCourant", "Courant absorbé", 0x7B8A, D::Entier, 0, "A", "current", "measurement", true},
+    // 0x7B8B bits 6-15 : « Cde débit cond. actuel » du menu Info (0x08CD = 35 %, affiché 035 le 30/11) ; 100 %
+    // pendant la calibration quotidienne du débit (autocontrôle).
+    {"pacCommandeDebit", "Commande du débit condenseur", 0x7B8B, D::CommandeDebit, 0, "%", nullptr, "measurement", true},
     // 0x7B8C : compteurs du jour en kWh entiers, remis à zéro à minuit (heure de la PAC)
     {"pacChaleurChauffageJour", "Chaleur produite chauffage (jour)", 0x7B8E, D::Entier, 0, "kWh", "energy", "total_increasing", false},
     {"pacChaleurEcsJour", "Chaleur produite ECS (jour)", 0x7B8F, D::Entier, 0, "kWh", "energy", "total_increasing", false},
@@ -45,6 +48,9 @@ const PompeAChaleur::Valeur VALEURS[] = {
     // électrique), 0x7BB9 la production ECS à la minute ; remises à zéro à minuit.
     {"pacMarcheCompresseurJour", "Marche du compresseur (jour)", 0x7BB7, D::Dizaines, 0, "min", "duration", "total_increasing", false},
     {"pacProductionEcsJour", "Production ECS (jour)", 0x7BB9, D::Entier, 0, "min", "duration", "total_increasing", false},
+    // 0x7BB3 bits 3-12 : « Temps réchauffage ECS » du menu Info (0x6200 = 64 min, affiché 064 le 30/11), durée de la
+    // dernière chauffe du ballon, comptée minute par minute pendant la chauffe.
+    {"pacTempsRechauffageEcs", "Temps de réchauffage ECS", 0x7BB3, D::TempsRechauffageEcs, 0, "min", "duration", "measurement", true},
     {"pacTemperatureExterieureMoyenne", "Température extérieure moyenne", 0x7BA0, D::Dixiemes, 0, "°C", "temperature", "measurement", true},
     // 0x7BA9-0x7BAA : copie des réglages du circuit 1 (0x7943-0x7944), mise à jour au retour à l'écran d'accueil.
     {"pacPenteZ1", "Pente Z1", 0x7BA9, D::Pente, 0, nullptr, nullptr, nullptr, true},
@@ -163,8 +169,8 @@ bool PompeAChaleur::etatCompresseur(bool& enMarche) const {
 bool PompeAChaleur::productionEcs() const {
     if (_profil30) return false;
     // 0x7B71 bit 0x04 : sortie eau chaude de la PAC, levée pendant toute la chauffe du ballon (03/12 22:08-22:45)
-    // et jamais en chauffage. Le bit 3 de l'octet haut de 0x7B70 n'est pas l'ECS : il se lève 15 à 20 minutes en
-    // chauffage, ballon sur Stop (04/12 00:33 et 02:18).
+    // et jamais en chauffage. Le bit 3 de l'octet haut de 0x7B70 n'est pas l'ECS : il se lève 10 à 25 minutes au
+    // démarrage en chauffage quand la consigne de départ dépasse le tampon de 14 K ou plus.
     uint16_t sorties, consigne, departs;
     if (mot(0x7B71, sorties) && (sorties & 0x04)) return true;
     if (!mot(0x7B7B, consigne) || !mot(0x7BAA, departs) || consigne == PAS_DE_SONDE || !(departs & 0xFF)) return false;
@@ -191,6 +197,8 @@ String PompeAChaleur::texte(const Valeur& v) const {
         case D::HeureAutocontrole:
             snprintf(b, sizeof(b), "%02u:00", static_cast<unsigned>(((w >> 8) + 4) % 24));
             return b;
+        case D::CommandeDebit: return String(w >> 6);
+        case D::TempsRechauffageEcs: return String((w >> 3) & 0x3FF);
         case D::ProductionEcs: return productionEcs() ? "ON" : "OFF";
         case D::PuissanceThermique: {
             uint16_t depart, retour;

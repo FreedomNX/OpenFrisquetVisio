@@ -253,11 +253,12 @@ void verifierStatutChaudiereConnect() {
                     if (adresse == 0x7BA8 && octets == 40) {
                         // 0x7BA8 octet bas 0x21 (non décodé, pas publié) ; 0x7BA9 = 0x4CEA (pente 1,4) ; 0x7BAA : départ mini
                         // 20 / maxi 50 °C ; 0x7BAD octet haut 7 (autocontrôle 11:00) ; 0x7BB5 octet haut 10 (anti
-                        // courts cycles, min) ; 0x7BB7 = 11, 0x7BB9 = 57.
+                        // courts cycles, min) ; 0x7BB7 = 11, 0x7BB9 = 57 ; 0x7BB3 = 0x6200 (réchauffage ECS 64 min).
                         reception[8] = 0x21; reception[9] = 0x4C; reception[10] = 0xEA;
                         reception[7 + 2 * 5] = 0x07; reception[7 + 2 * 0x0D] = 0x0A;
                         reception[7 + 2 * 2] = 0x14; reception[8 + 2 * 2] = 0x32;
                         reception[8 + 2 * 0x0F] = 11; reception[8 + 2 * 0x11] = 57;
+                        reception[7 + 2 * 0x0B] = 0x62;
                     }
                     if (adresse == 0x7B8C && octets == 56) reception[8 + 2 * 0x1B] = 0x6E; // 0x7BA7 ignoré
                     if (adresse == 0x7ABA && octets == 56) {
@@ -321,6 +322,9 @@ void verifierStatutChaudiereConnect() {
             // 0x7BB7 = 11 dizaines de minutes de marche, 0x7BB9 = 57 minutes de production ECS.
             assert(publications.at("frisquet/pac/pacMarcheCompresseurJour") == "110");
             assert(publications.at("frisquet/pac/pacProductionEcsJour") == "57");
+            // Valeurs du menu Info : 0x7BB3 = 0x6200 → 64 min ; 0x7B8B = 0x08CD → commande du débit 35 %.
+            assert(publications.at("frisquet/pac/pacTempsRechauffageEcs") == "64");
+            assert(publications.at("frisquet/pac/pacCommandeDebit") == "35");
             // Réglages lus dans la copie 0x7BA8 (décodés sur l'écran de la PAC le 03/12).
             assert(!publications.count("frisquet/pac/pacCommandeCirculateur"));
             assert(publications.at("frisquet/pac/pacPenteZ1") == "1.4");

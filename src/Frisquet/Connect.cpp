@@ -46,7 +46,6 @@ bool Connect::envoyerZone(Zone& zone) {
     }
     if(envoi.tentative != zone.tentative()) {
         envoi.tentative = zone.tentative();
-        envoi.essais = 0;
         envoi.relaye = false;
         memset(envoi.messagesFenetre, 0, sizeof(envoi.messagesFenetre));
     }
@@ -1197,20 +1196,28 @@ void Connect::envoiZones() {
         || (getConfig().useSatelliteZ3() && getConfig().useSatelliteVirtualZ3() && RadioSchedule::satelliteWindow(heure, 3))) return;
     Zone* zones[] = {&_zone1, &_zone2, &_zone3};
     const bool actives[] = {getConfig().useZone1(), getConfig().useZone2(), getConfig().useZone3()};
+    Zone* eligible[3] = {};
+    Zone* premiere = nullptr;
     for(uint8_t i = 0; i < 3; ++i) {
-        const uint8_t index = (_prochaineZone + i) % 3;
-        Zone& zone = *zones[index];
-        if(!actives[index] || zone.getSource() != Zone::CONNECT || !zone.enAttente()) continue;
-        if(zone.dansFenetreEmission() && envoyerZone(zone)) {
+        Zone* zone = zones[i];
+        if(!actives[i] || zone->getSource() != Zone::CONNECT || !zone->dansFenetreEmission()) continue;
+        eligible[i] = zone;
+        if(!premiere || zone->ordreCommande() < premiere->ordreCommande()) premiere = zone;
+    }
+    if(!premiere) return;
+    if(!_zoneDuReveil || _reveilReserve != premiere->ouvertureCommande()) {
+        _zoneDuReveil = premiere;
+        _reveilReserve = premiere->ouvertureCommande();
+        _revisionDuReveil = premiere->revisionCommande();
+        premiere->remettreCommandeEnFile();
+    }
+    for(Zone* zone : eligible) {
+        if(!zone) continue;
+        if(zone != _zoneDuReveil || zone->revisionCommande() != _revisionDuReveil) {
+            zone->reporterFenetre();
+        } else if(zone->dansFenetreEmission() && envoyerZone(*zone)) {
             _aDejaEmis = true;
             _lastEnvoiZone = millis();
-            auto& envoi = _envois[index];
-            _prochaineZone = index;
-            if(++envoi.essais == Envoi::essaisParTour) {
-                envoi.essais = 0;
-                _prochaineZone = (index + 1) % 3;
-            }
-            return;
         }
     }
 }

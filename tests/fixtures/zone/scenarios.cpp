@@ -1231,20 +1231,20 @@ void verifierPartageRadio() {
     avancer(banc, 110816);
     assert(emissions.size() == 3 && emissions.back()[4] == ID_ZONE_1);
     avancer(banc, 111224);
-    assert(emissions.size() == 4 && emissions.back()[4] == ID_ZONE_2);
+    assert(emissions.size() == 4 && emissions.back()[4] == ID_ZONE_1);
     const auto& tx = emissions.back();
-    Trame accuse = {0x80, ID_ZONE_2, 0x12, tx[3], 0xFE, 0x17};
+    Trame accuse = {0x80, ID_ZONE_1, 0x12, tx[3], 0xFE, 0x17};
     accuse.insert(accuse.end(), tx.begin() + 14, tx.end());
     observer(banc, accuse);
     avancer(banc, 111632);
-    assert(emissions.size() == 5 && emissions.back()[4] == ID_ZONE_1);
+    assert(emissions.size() == 4 && banc.z2.tentative() == 1);
     avancer(banc, 253999);
-    assert(emissions.size() == 5);
+    assert(emissions.size() == 4);
     banc.radio.suspend(FrisquetRadio::Pause::HttpOta, true);
     avancer(banc, 254000);
     banc.radio.suspend(FrisquetRadio::Pause::HttpOta, false);
     avancer(banc, 274000);
-    assert(emissions.size() == 5);
+    assert(emissions.size() == 4);
     banc.z1.setTemperatureReduit(18);
     assert(banc.z1.demande().reduit == 18);
 }
@@ -1362,7 +1362,7 @@ void verifierChangementCycleToutesZones() {
     }
 }
 
-void verifierFenetresSimultanees() {
+void verifierOrdreCommandes() {
     Banc banc;
     preparerConnect(banc);
     banc.config.useZone2(true);
@@ -1379,15 +1379,29 @@ void verifierFenetresSimultanees() {
     observer(banc, statut(ID_ZONE_2));
     avancer(banc, 58000);
     observer(banc, statut(ID_ZONE_3));
-    assert(banc.z1.appliquerConsigne(21) && banc.z2.appliquerConsigne(22) && banc.z3.appliquerConsigne(23));
+    // Trois demandes à la même milliseconde, en ordre différent des numéros de zone.
+    assert(banc.z2.appliquerConsigne(22) && banc.z1.appliquerConsigne(21) && banc.z3.appliquerConsigne(23));
     avancer(banc, 109999);
     assert(emissions.empty());
     for(uint32_t delta = 110000; delta < 130000; delta += 408) avancer(banc, delta);
     avancer(banc, 130000);
     assert(emissions.size() == 50);
-    for(size_t i = 0; i < emissions.size(); ++i) {
-        assert(emissions[i][4] == ID_ZONE_1 + (i / 3) % 3);
-    }
+    for(const auto& trame : emissions) assert(trame[4] == ID_ZONE_2);
+    assert(banc.z1.tentative() == 1 && banc.z3.tentative() == 1);
+
+    // Sans réponse de Z2, les demandes suivantes ont tout de même leur tour.
+    avancer(banc, 254000);
+    assert(emissions.size() == 51 && emissions.back()[4] == ID_ZONE_1);
+    const Zone::BlocZone bloc = banc.z1.blocDemande();
+    assert(banc.z1.reconnaitreReglages(reinterpret_cast<const byte*>(&bloc), sizeof(bloc)));
+    // Une demande qui arrive après l'accusé respecte aussi la réservation du réveil.
+    assert(banc.z1.appliquerConsigne(24));
+    avancer(banc, 255000);
+    assert(emissions.size() == 51);
+    avancer(banc, 398000);
+    assert(emissions.size() == 52 && emissions.back()[4] == ID_ZONE_3);
+    avancer(banc, 542000);
+    assert(emissions.size() == 53 && emissions.back()[4] == ID_ZONE_2);
 }
 
 void verifierAccuseIntermediaire() {
@@ -1669,7 +1683,7 @@ int main(int argc, char** argv) {
     verifierAccuseIntermediaire();
     verifierCycleSansNouveauStatut();
     verifierChangementCycleToutesZones();
-    verifierFenetresSimultanees();
+    verifierOrdreCommandes();
     verifierSynchronisation();
     verifierTemperatureFumeesNonRenseignee();
     verifierRepriseConsommation();

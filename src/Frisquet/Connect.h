@@ -105,15 +105,15 @@ class Connect : public FrisquetDevice {
         bool recevoirConfirmation(const FrisquetRadio::RadioTrameHeader& entete, const byte* donnees, size_t taille);
         enum class EtatEnvoi : uint8_t { Initial, Incomplet, ProgrammeInconnu, ErreurRadio, Emis };
         struct Envoi {
-            static constexpr uint8_t essaisParTour = 3;
             EtatEnvoi etat = EtatEnvoi::Initial;
             uint32_t revision = 0, generationRadio = 0;
             byte messages[32] = {};
             byte messagesFenetre[32] = {};
-            byte tentative = 0, essais = 0;
+            byte tentative = 0;
             bool relaye = false;
         } _envois[3];
-        uint8_t _prochaineZone = 0;
+        Zone* _zoneDuReveil = nullptr;
+        uint32_t _reveilReserve = 0, _revisionDuReveil = 0;
         bool _aDejaEmis = false;
         uint32_t _lastRecuperationTemperatures = 0;
         uint32_t _lastRecuperationModeECS = 0;

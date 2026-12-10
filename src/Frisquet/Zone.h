@@ -121,6 +121,10 @@ class Zone {
         void oublierStatut() { _statutConnu = false; }
         bool correspondAssociationSatellite(byte association) const { return _statutConnu && _associationSatellite == association; }
         uint8_t tentative() const { return _tentative; }
+        uint32_t ouvertureCommande() const { return _ouverture; }
+        uint64_t ordreCommande() const { return _ordreCommande; }
+        void remettreCommandeEnFile();
+        void reporterFenetre();
         bool dansFenetreEmission() const;
         bool reserveRadioCommande() const;
         bool enAttente() const { return _livraison == Livraison::Attente; }
@@ -177,7 +181,8 @@ class Zone {
         byte _associationSatellite = 0;
         uint32_t _ouverture = 0, _debutPeriode = 0;
         uint32_t _revisionCommande = 0, _dernierSuivi = 0;
-        bool planifierFenetre(uint32_t maintenant);
+        uint64_t _ordreCommande = 0;
+        bool planifierFenetre(uint32_t maintenant, bool passerFenetre = false);
         void demarrerCommande();
         uint8_t champModifie(Objet objet);
         float valeurObjet(const Reglages& reglages) const;

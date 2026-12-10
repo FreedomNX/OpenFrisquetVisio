@@ -96,12 +96,10 @@ Pour commander les satellites Frisquet physiques, le Connect émulé utilise les
 réveils fixes de l’horloge chaudière à `02:14`, `04:38`, `07:02` et `09:26`
 dans chaque cycle de dix minutes. Toutes les zones partagent une fenêtre de
 dix secondes avant à dix secondes après chaque réveil, fin exclue. Le Connect
-traite les zones à tour de rôle, par séries de trois essais. Après chaque
-émission, il laisse 408 ms d’écoute avant le prochain essai. Il revient aux
-zones restées sans réponse tant que la fenêtre est ouverte. Avec une seule
-zone en attente, elle utilise toute la fenêtre. Si la fenêtre se ferme, les
-commandes encore en attente reprennent au réveil suivant, dans la limite de
-cinq fenêtres par commande. Au démarrage, les commandes attendent la synchronisation de l’heure
+réserve chaque réveil à une seule zone, dans l’ordre des demandes. Après chaque
+émission, il laisse 408 ms d’écoute avant un éventuel réessai dans la même
+fenêtre. Une demande sans réponse repasse en fin de file, dans la limite de
+cinq fenêtres qui lui sont attribuées. Au démarrage, les commandes attendent la synchronisation de l’heure
 chaudière. Le Connect diffère ses lectures autour des réveils. La lecture
 horaire du mode ECS est prévue à `HH:07:30`.
 
@@ -784,4 +782,4 @@ Mais bon, si ça marche, vous pouvez toujours m’offrir un café ☕ 😉
 **Année :** 2025  
 **Plateforme :** ESP32 (Heltec V3/V4/V4.3, SX1262 ; LilyGo LoRa32 V2.1, SX1276)\
 **Compatibilité :** Home Assistant, MQTT, Frisquet Chaudière série Eco Radio Visio  
-**Version :** 26.12.09.1641
+**Version :** 26.12.10.0835

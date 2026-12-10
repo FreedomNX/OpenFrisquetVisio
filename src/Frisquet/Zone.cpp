@@ -11,6 +11,7 @@ namespace {
 constexpr uint32_t dureeEmission = 2 * RadioSchedule::physicalWakeMargin;
 constexpr uint32_t finConfirmation = dureeEmission + 5;
 constexpr uint32_t attenteHorloge = 610000;
+uint64_t dernierOrdreCommande = 0;
 
 String nomPreset(Zone::MODE_ZONE mode, byte options) {
     if(mode == Zone::MODE_ZONE::AUTO) {
@@ -815,14 +816,14 @@ void Zone::actualiserDecouverte() {
     mqtt().publishAvailability(_mqttEntities.mode, pilotageDisponible());
 }
 
-bool Zone::planifierFenetre(uint32_t maintenant) {
+bool Zone::planifierFenetre(uint32_t maintenant, bool passerFenetre) {
     if(timeStatus() == timeNotSet) return false;
     const uint32_t heure = RadioSchedule::clockSeconds();
     const uint32_t cycle = heure - heure % 600;
     _ouverture = cycle + 600 + RadioSchedule::physicalWakeCenter(0) - RadioSchedule::physicalWakeMargin;
     for(uint8_t reveil = 0; reveil < RadioSchedule::physicalWakeCount; ++reveil) {
         const uint32_t ouverture = cycle + RadioSchedule::physicalWakeCenter(reveil) - RadioSchedule::physicalWakeMargin;
-        if(heure < ouverture + dureeEmission) {
+        if(heure < ouverture + (passerFenetre ? 0 : dureeEmission)) {
             _ouverture = ouverture;
             break;
         }
@@ -845,6 +846,17 @@ bool Zone::reserveRadioCommande() const {
         && ecoule < static_cast<int32_t>(finConfirmation);
 }
 
+void Zone::remettreCommandeEnFile() {
+    _ordreCommande = ++dernierOrdreCommande;
+}
+
+void Zone::reporterFenetre() {
+    // Une fenêtre attribuée à une autre zone ne compte pas comme un essai.
+    --_tentative;
+    planifierFenetre(millis(), true);
+    publishMqtt();
+}
+
 void Zone::demarrerCommande() {
     _livraison = Livraison::Attente;
     _fenetrePlanifiee = false;
@@ -852,6 +864,7 @@ void Zone::demarrerCommande() {
     _dernierSuivi = _debutPeriode = millis();
     planifierFenetre(_debutPeriode);
     ++_revisionCommande;
+    remettreCommandeEnFile();
 }
 
 bool Zone::reessayer() {

@@ -1,4 +1,5 @@
 #include "OFVNetworkManager.h"
+#include <esp_idf_version.h>
 
 void OFVNetworkManager::begin(const Options& opts) {
   _opts = opts;
@@ -170,15 +171,25 @@ void OFVNetworkManager::requestReconnectNow() {
 }
 
 String OFVNetworkManager::reasonToString(uint8_t reason) {
+  // ESP-IDF 6 retire les anciens noms des codes 802.11 4, 6 et 7.
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+  constexpr auto assocExpire = WIFI_REASON_DISASSOC_DUE_TO_INACTIVITY;
+  constexpr auto notAuthed = WIFI_REASON_CLASS2_FRAME_FROM_NONAUTH_STA;
+  constexpr auto notAssoced = WIFI_REASON_CLASS3_FRAME_FROM_NONASSOC_STA;
+#else
+  constexpr auto assocExpire = WIFI_REASON_ASSOC_EXPIRE;
+  constexpr auto notAuthed = WIFI_REASON_NOT_AUTHED;
+  constexpr auto notAssoced = WIFI_REASON_NOT_ASSOCED;
+#endif
   // Principaux codes (esp_wifi_types.h)
   switch (reason) {
     case WIFI_REASON_UNSPECIFIED: return "unspecified";
     case WIFI_REASON_AUTH_EXPIRE: return "auth expire";
     case WIFI_REASON_AUTH_LEAVE: return "auth leave";
-    case WIFI_REASON_ASSOC_EXPIRE: return "assoc expire";
+    case assocExpire: return "assoc expire";
     case WIFI_REASON_ASSOC_TOOMANY: return "too many associations";
-    case WIFI_REASON_NOT_AUTHED: return "not authed";
-    case WIFI_REASON_NOT_ASSOCED: return "not associated";
+    case notAuthed: return "not authed";
+    case notAssoced: return "not associated";
     case WIFI_REASON_ASSOC_LEAVE: return "assoc leave";
     case WIFI_REASON_ASSOC_NOT_AUTHED: return "assoc not authed";
     case WIFI_REASON_DISASSOC_PWRCAP_BAD: return "disassoc powercap bad";

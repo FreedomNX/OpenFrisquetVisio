@@ -14,7 +14,7 @@ class PompeAChaleur {
 public:
     enum class Decodage : uint8_t { Dixiemes, Entier, OctetHaut, OctetBas, BitHaut, BitBas, Centiemes, ModeEcs,
                                     PuissanceThermique, Dizaines, ProductionEcs, Pente,
-                                    HeureAutocontrole };
+                                    HeureAutocontrole, CommandeDebit, TempsRechauffageEcs };
 
     struct Valeur {
         const char* id;

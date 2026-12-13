@@ -550,8 +550,11 @@ bilans), sans preuve directe. Détail mot par mot : [`PAC-TEAMAO4.md`](PAC-TEAMA
 | `pacTemperatureTampon` (« T tampon » du menu Info) | `0x7B78` | sûr |
 | `pacPenteZ1`, `pacDepartMiniZ1`, `pacDepartMaxiZ1` | `0x7BA9`–`0x7BAA` (copie de `0x7943`–`0x7944`) | sûr |
 | `pacHeureAutocontrole`, `pacAntiCourtsCycles` | `0x7BAD`, `0x7BB5` octets hauts | sûr |
+| `pacCommandeDebit` (« Cde débit cond. actuel » du menu Info, %) | `0x7B8B` bits 6-15 | sûr |
+| `pacTempsRechauffageEcs` (« Temps réchauffage ECS » du menu Info, min) | `0x7BB3` bits 3-12 | sûr |
 | `pacEcsEnCours` (production ECS en cours) | `0x7B71` bit `0x04`, ou `0x7B7B` au-dessus du départ maxi | probable |
-| `pacConsigneTampon` (loi d'eau), `pacConsigneDepart` | `0x7B77`, `0x7B7B` | probable |
+| `pacConsigneTampon` (« Consigne T tampon » du menu Info) | `0x7B77` | sûr |
+| `pacConsigneDepart` | `0x7B7B` | probable |
 | `pacTemperatureRetour`, `pacPuissanceThermique` (débit × écart tampon-retour) | `0x7B7D` | probable |
 | `pacFrequenceCompresseur` (Hz), `pacCourant` (A) | `0x7B82` octet bas, `0x7B8A` | probable |
 | énergies du jour : chaleur et électricité, chauffage et ECS (kWh entiers, remis à 0 à minuit) | `0x7B8E`–`0x7B91` | probable |

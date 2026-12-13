@@ -4,6 +4,11 @@
 
 ### Ajouts
 
+- Sur pompe à chaleur, en diagnostic : la commande du débit condenseur en %
+  (`0x7B8B`) et le temps de réchauffage ECS en minutes (`0x7BB3`), deux valeurs du
+  menu Info de la PAC retrouvées en mémoire. La carte `PAC-TEAMAO4.md` décrit aussi
+  la calibration quotidienne du débit (autocontrôle), la date de la prochaine
+  antilégionelle et le recoupement des compteurs d'électricité du jour.
 - Écran OLED et navigation par PRG sur les Heltec V4 et V4.3, avec les mêmes
   réglages et pages que sur la V3.
 - Sur pompe à chaleur, en diagnostic : la pente du circuit 1, l'heure de

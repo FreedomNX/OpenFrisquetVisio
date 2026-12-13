@@ -557,7 +557,7 @@ bilans), sans preuve directe. Détail mot par mot : [`PAC-TEAMAO4.md`](PAC-TEAMA
 | `pacConsigneDepart` | `0x7B7B` | probable |
 | `pacTemperatureRetour`, `pacPuissanceThermique` (débit × écart tampon-retour) | `0x7B7D` | probable |
 | `pacFrequenceCompresseur` (Hz), `pacCourant` (A) | `0x7B82` octet bas, `0x7B8A` | probable |
-| énergies du jour : chaleur et électricité, chauffage et ECS (kWh entiers, remis à 0 à minuit) | `0x7B8E`–`0x7B91` | probable |
+| énergies du jour : chaleur et électricité, chauffage et ECS (kWh entiers, remis à 0 à minuit) | `0x7B8E`–`0x7B90`, `0x7B97` | probable |
 | `pacMarcheCompresseurJour`, `pacProductionEcsJour` (min) | `0x7BB7`, `0x7BB9` | probable |
 | `pacTemperatureExterieureMoyenne` | `0x7BA0` | probable |
 | `pacDemandeChauffeZ1` | `0x7AB3` bit 6 de l'octet haut | probable |

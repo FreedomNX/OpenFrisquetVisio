@@ -1,7 +1,7 @@
 # Carte mémoire d'une pompe à chaleur Frisquet (TEAMAO 4 SWELL)
 
 Relevé sur une **TEAMAO 4 SWELL 8 kW** (régulation Eco Radio System Visio, firmware PAC
-**36.05.0111**, identifiant radio **0x84**), du 30/11 au 10/12/2026, par écoute de la box Connect,
+**36.05.0111**, identifiant radio **0x84**), du 30/11 au 12/12/2026, par écoute de la box Connect,
 lectures au nom du satellite, lectures du module en Connect actif toutes les 60 s (depuis le 03/12),
 essais (consigne, ambiante, mode, mode ECS, réglages des menus Mise en service et SAV) et recoupements
 avec l'écran de la PAC, le cloud Frisquet, un compteur électrique sur l'alimentation de la PAC et une
@@ -28,11 +28,11 @@ sonde posée sur le départ chauffage. 523 mots lus, 139 ont bougé au moins une
 |---|---|
 | ✅ sûr | 27 |
 | ✅ sûr en partie (un octet ou des bits), le reste probable ou non décodé | 10 |
-| 🟢 probable | 67 |
-| ⬜ non décodé | 26 |
+| 🟢 probable | 66 |
+| ⬜ non décodé | 27 |
 
 **Encore inconnus parmi les mots qui bougent** : octet bas de `7AB3`, `7B81` octet haut, `7B82` octet
-haut, `7B83` octet bas, `7B8B` bits 0-5, `7BAD` octet bas, `7BAE`, `7BBB`. Relevés à 60 s du Connect
+haut, `7B83` octet bas, `7B8B` bits 0-5, `7B91`, `7BAD` octet bas, `7BAE`, `7BBB`. Relevés à 60 s du Connect
 actif depuis le 03/12 au soir.
 **Pas encore localisés** : influence d'ambiance (absente en « extérieure seule »),
 dégivrage en cours, appoint en cours, calibration en cours (aucun bit propre dans les blocs relus : seule la
@@ -140,11 +140,11 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7B8C`–`7B8D` | horloge de la PAC | horloge | | ✅ sûr | |
 | `7B8E` | **chaleur produite chauffage du jour** (kWh, remis à 0 à minuit et au redémarrage de la PAC : 05/12 à 16:20, comme tous les compteurs du jour) ; recoupé par le bilan débit × écart départ-retour | entier | `0005` | 🟢 probable | `pacChaleurChauffageJour` |
 | `7B8F` | **chaleur produite ECS du jour** | entier | `0003` | 🟢 probable | `pacChaleurEcsJour` |
-| `7B90` | **électricité chauffage du jour** (kWh, tronqué) ; avec `7B91`, égale à 1 kWh près au compteur électrique de l'alimentation de la PAC sur la journée (06/12 : 11 contre 10,98 ; 07/12 : 4 contre 4,03 ; 08/12 : 0 contre 0,04 ; 09/12 : 4 contre 4,77 ; 10/12 : 12 contre 11,94) et 0,8 à 1,2 kWh mesurés par unité le 10/12 : le rendement du jour s'en déduit | entier | `0001` | 🟢 probable | `pacElectriciteChauffageJour` |
-| `7B91` | **électricité ECS du jour** | entier | `0003` | 🟢 probable | `pacElectriciteEcsJour` |
+| `7B90` | **électricité chauffage du jour** (kWh, tronqué) : à 1,3 kWh près du compteur électrique de l'alimentation de la PAC, hors chauffe du ballon (04/12 : 10 contre 11,25 ; 06/12 : 9 contre 8,48 ; 09/12 : 2 contre 2,52 ; 10/12 : 12 contre 11,99), 0,8 à 1,2 kWh mesurés par unité | entier | `0001` | 🟢 probable | `pacElectriciteChauffageJour` |
+| `7B91` | compteur du jour qui ne monte que pendant la chauffe du ballon, mais pas l'électricité ECS : 1 pour 2,44 kWh mesurés le 10/12, 1 pour 2,37 le 11/12, 2 pour 3,25 le 12/12, 4 pour 3,93 le 07/12 | entier | `0002` | ⬜ non décodé | |
 | `7B92`–`7B95` | compteurs du jour inutilisés (refroidissement, appoint ?) | | `0000` | 🟢 probable | |
 | `7B96` | compteur du jour qui ne monte qu'en chauffage : une partie de l'électricité de `7B90`, sans doute le compresseur sans les auxiliaires : chaque unité vaut 0,83 kWh au compteur électrique + 0,46 kW par heure de compresseur (10 intervalles du 06 au 10/12, écart résiduel 0,13 kWh), quand chaque unité de `7B90` vaut 0,97 kWh quelle que soit la durée de marche (20 intervalles) ; 7 le 04/12, 8 le 10/12 pour 12 de `7B90` ; aucun dégivrage vu | entier | `0003` | 🟢 probable | |
-| `7B97` | compteur du jour qui ne monte que pendant la chauffe du ballon (2 ou 3 par soir pour 2 à 4 de `7B91`) : pendant de `7B96` pour l'ECS | entier | `0003` | 🟢 probable | |
+| `7B97` | **électricité ECS du jour** (kWh, tronqué) : égale à la partie entière du compteur électrique de l'alimentation de la PAC pendant la chauffe du ballon, 8 soirs sur 8 du 04 au 12/12 (3 pour 4,10 ; 3 pour 3,91 ; 2 pour 2,62 ; 3 pour 3,93 ; 2 pour 2,25 ; 2 pour 2,44 ; 2 pour 2,37 ; 3 pour 3,25 kWh) ; chaque unité k est franchie quand le compteur électrique est entre k − 0,1 et k + 0,4 kWh. Ce n'est pas le pendant de `7B96`, qui reste loin du compteur électrique en chauffage (3 pour 7,45 kWh le 06/12) | entier | `0003` | 🟢 probable | `pacElectriciteEcsJour` |
 | `7B98`–`7B9E` | ? | | `0000`, `4000` | ⬜ non décodé | |
 | `7B9F` | 19,8 °C (consigne par défaut) | t10 | `00C6` | 🟢 probable | |
 | `7BA0` | **extérieure arrondie au degré** (pilote l'arrêt du chauffage) | t10 | `0050` = 8,0 | 🟢 probable | `pacTemperatureExterieureMoyenne` |

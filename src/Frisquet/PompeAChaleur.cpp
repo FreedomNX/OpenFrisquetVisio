@@ -43,7 +43,9 @@ const PompeAChaleur::Valeur VALEURS[] = {
     {"pacChaleurChauffageJour", "Chaleur produite chauffage (jour)", 0x7B8E, D::Entier, 0, "kWh", "energy", "total_increasing", false},
     {"pacChaleurEcsJour", "Chaleur produite ECS (jour)", 0x7B8F, D::Entier, 0, "kWh", "energy", "total_increasing", false},
     {"pacElectriciteChauffageJour", "Électricité chauffage (jour)", 0x7B90, D::Entier, 0, "kWh", "energy", "total_increasing", false},
-    {"pacElectriciteEcsJour", "Électricité ECS (jour)", 0x7B91, D::Entier, 0, "kWh", "energy", "total_increasing", false},
+    // Électricité ECS : 0x7B97 suit le compteur électrique de la PAC pendant la chauffe du ballon (8 soirs sur 8),
+    // 0x7B91 non (1 kWh pour 2,4 mesurés).
+    {"pacElectriciteEcsJour", "Électricité ECS (jour)", 0x7B97, D::Entier, 0, "kWh", "energy", "total_increasing", false},
     // Durées du jour en minutes : 0x7BB7 compte la marche du compresseur par dizaines de minutes (recoupé avec la prise
     // électrique), 0x7BB9 la production ECS à la minute ; remises à zéro à minuit.
     {"pacMarcheCompresseurJour", "Marche du compresseur (jour)", 0x7BB7, D::Dizaines, 0, "min", "duration", "total_increasing", false},

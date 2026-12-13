@@ -82,6 +82,9 @@
 
 ### Corrections
 
+- Sur pompe à chaleur, « Électricité ECS (jour) » lit `0x7B97`, qui suit le
+  compteur électrique de la PAC pendant la chauffe du ballon (8 soirs sur 8) ;
+  `0x7B91` restait souvent en dessous (1 kWh pour 2,4 kWh mesurés).
 - Sur PAC, le Connect actif vérifie la version avant de lire les blocs
   `0x7B70`, `0x7B8C` et `0x7BA8`, validés sur les firmwares `36.xx`.
   Sur `30.xx`, le mode ECS reprend le format gaz à `0xA0FC` (`00A8` = Stop),

@@ -260,7 +260,11 @@ void verifierStatutChaudiereConnect() {
                         reception[8 + 2 * 0x0F] = 11; reception[8 + 2 * 0x11] = 57;
                         reception[7 + 2 * 0x0B] = 0x62;
                     }
-                    if (adresse == 0x7B8C && octets == 56) reception[8 + 2 * 0x1B] = 0x6E; // 0x7BA7 ignoré
+                    if (adresse == 0x7B8C && octets == 56) {
+                        reception[8 + 2 * 0x1B] = 0x6E; // 0x7BA7 ignoré
+                        // 0x7B91 = 1 (non décodé), 0x7B97 = 2 : électricité ECS du jour.
+                        reception[8 + 2 * 5] = 1; reception[8 + 2 * 0x0B] = 2;
+                    }
                     if (adresse == 0x7ABA && octets == 56) {
                         // Bloc Information de la PAC : consignes de départ Z1-Z3 (0x7ABD-0x7ABF) 22,5 / 27,0 / 24,5,
                         // départs Z1-Z3 (0x7AC6-0x7AC8) 24,0 / 26,0 / 25,0 °C, propres à chaque zone ; pression
@@ -321,6 +325,7 @@ void verifierStatutChaudiereConnect() {
             assert(publications.at("frisquet/pac/pacPuissanceThermique") == "3526");
             // 0x7BB7 = 11 dizaines de minutes de marche, 0x7BB9 = 57 minutes de production ECS.
             assert(publications.at("frisquet/pac/pacMarcheCompresseurJour") == "110");
+            assert(publications.at("frisquet/pac/pacElectriciteEcsJour") == "2");
             assert(publications.at("frisquet/pac/pacProductionEcsJour") == "57");
             // Valeurs du menu Info : 0x7BB3 = 0x6200 → 64 min ; 0x7B8B = 0x08CD → commande du débit 35 %.
             assert(publications.at("frisquet/pac/pacTempsRechauffageEcs") == "64");

@@ -74,7 +74,7 @@ jobs:
     needs: version
     runs-on: ubuntu-24.04
     env:
-      OPENFRISQUETVISIO_VERSION: ${{ needs.version.outputs.version }}
+      OPENFRISIO_VERSION: ${{ needs.version.outputs.version }}
     strategy:
       fail-fast: false
       matrix:

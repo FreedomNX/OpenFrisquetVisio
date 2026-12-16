@@ -184,7 +184,7 @@ void LocalScreen::render(uint32_t now) {
         const String age = !radio.hasValidReception() ? "RX : aucune trame" :
             String("RX il y a ") + String((now - radio.lastValidReceptionMs()) / 1000) + " s";
         line(39, age);
-        line(51, String(OPENFRISQUETVISIO_VERSION));
+        line(51, String(OPENFRISIO_VERSION));
     }
     _lastRender = now;
     _dirty = false;

@@ -45,7 +45,7 @@ struct String : std::string {
     "fitsBytes", "isValidHostname", "isValidWifiPassword", "isValidMqttBaseTopic")) + r'''
 int main() {
     const std::string a31(31, 'a'), a32(32, 'a'), hex64(64, 'F');
-    assert(isValidHostname("open-frisquet-visio") && isValidHostname("esp32-device"));
+    assert(isValidHostname("openfrisio") && isValidHostname("esp32-device"));
     assert(isValidHostname(a31.c_str()) && !isValidHostname(a32.c_str()));
     assert(!isValidHostname("") && !isValidHostname("-heltec") && !isValidHostname("heltec-"));
     assert(!isValidHostname("mon_heltec") && !isValidHostname("mon heltec") && !isValidHostname("chaudière"));

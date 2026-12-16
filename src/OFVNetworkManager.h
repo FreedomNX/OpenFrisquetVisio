@@ -7,7 +7,7 @@ class OFVNetworkManager {
 public:
   struct Options {
     // Identification & accès
-    String hostname = "open-frisquet-visio";
+    String hostname = "openfrisio";
     String ssid;
     String password;
 

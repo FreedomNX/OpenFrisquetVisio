@@ -20,6 +20,7 @@ STATIC_ASSETS = (
     ("MEMORY_HTML", "memory.html", "text/html; charset=utf-8"),
     ("RADIO_LOGS_HTML", "radio-logs.html", "text/html; charset=utf-8"),
     ("LOGO_PNG", "logo.png", "image/png"),
+    ("FAVICON_PNG", "favicon.png", "image/png"),
 )
 
 # login.html porte {{LOGIN_ERROR}}, que le serveur remplit à chaque refus de connexion.
@@ -28,13 +29,13 @@ RAW_ASSETS = (
     ("LOGIN_HTML", "login.html"),
 )
 
-VERSION_PLACEHOLDER = "{{OPENFRISQUETVISIO_VERSION}}"
+VERSION_PLACEHOLDER = "{{OPENFRISIO_VERSION}}"
 PLACEHOLDER = re.compile(r"\{\{[A-Z_]+\}\}")
 
 
 def firmware_version(env):
     """Version posée dans l’environnement de build par tools/version.py."""
-    version = env.get("OPENFRISQUETVISIO_VERSION")
+    version = env.get("OPENFRISIO_VERSION")
     if version is None:
         raise SystemExit(
             "tools/version.py doit tourner avant generate_web_assets.py :"

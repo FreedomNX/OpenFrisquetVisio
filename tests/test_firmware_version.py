@@ -9,17 +9,14 @@ ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / 'tools/version.py').read_text()
 
 
-def run_version(root, version, legacy_version=None):
+def run_version(root, version):
     env = {}
     namespace = {'__file__': str(root / 'tools/version.py'), 'env': env,
                  'Import': lambda name: None}
     with patch.dict(os.environ):
         os.environ.pop('OPENFRISIO_VERSION', None)
-        os.environ.pop('OPENFRISQUETVISIO_VERSION', None)
         if version is not None:
             os.environ['OPENFRISIO_VERSION'] = version
-        if legacy_version is not None:
-            os.environ['OPENFRISQUETVISIO_VERSION'] = legacy_version
         exec(compile(source, 'tools/version.py', 'exec'), namespace)
     return env['OPENFRISIO_VERSION']
 
@@ -30,7 +27,6 @@ with tempfile.TemporaryDirectory(prefix='ofv-version-') as directory:
     readme = root / 'README.md'
     header = root / 'src/Version.h'
     readme.write_text('Firmware\n**Version :** ancienne\n')
-    assert run_version(root, None, legacy_version='26.12.16') == '26.12.16'
     for version in ('26.11.03', '26.10.27.1007', '26.10.22.1250'):
         # Separate matrix jobs must embed exactly the same supplied version.
         for _ in range(4):

@@ -83,7 +83,7 @@ static JsonArray availability(JsonDocument& doc, const MqttEntity& e) {
 }
 
 int main() {
-    const String deviceTopic = "frisquet/openFrisquetVisio/availability";
+    const String deviceTopic = "frisquet/openFrisio/availability";
     {
         // No registered device: plain connection, no will.
         Client net; MqttManager mqtt(net); mqtt.begin(MqttManager::Options{});
@@ -94,7 +94,7 @@ int main() {
     }
 
     Client net; MqttManager mqtt(net); mqtt.begin(MqttManager::Options{});
-    MqttDevice device; device.deviceId = "openFrisquetVisio"; device.baseTopic = "frisquet";
+    MqttDevice device; device.deviceId = "openFrisio"; device.baseTopic = "frisquet";
     mqtt.registerDevice(device);
     assert(device.availabilityTopic.full == deviceTopic);
 

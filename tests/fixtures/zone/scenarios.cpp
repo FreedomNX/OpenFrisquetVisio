@@ -13,7 +13,7 @@
 const char* monterStockageHistorique() { return "."; }
 
 namespace {
-const char* const decouverte = "homeassistant/climate/openFrisquetVisio/thermostatZ1/config";
+const char* const decouverte = "homeassistant/climate/openFrisio/thermostatZ1/config";
 using Trame = std::vector<byte>;
 
 JsonDocument lireJson(const String& message) {
@@ -51,7 +51,7 @@ struct Banc {
         tempsMs = 0;
         heureConnue = false;
         heureChaudiere = 0;
-        appareil.deviceId = "openFrisquetVisio";
+        appareil.deviceId = "openFrisio";
         appareil.baseTopic = "frisquet";
         mqtt.registerDevice(appareil);
     }
@@ -412,7 +412,7 @@ const char* const ENTITES_GAZ[] = {"temperatureCDC", "temperatureFumees", "puiss
     "consommationAnnuelleECS"};
 
 String configuration(const char* composant, const char* id) {
-    return String("homeassistant/") + composant + "/openFrisquetVisio/" + id + "/config";
+    return String("homeassistant/") + composant + "/openFrisio/" + id + "/config";
 }
 
 // Entités de la machine : noms, options ECS, entités gaz déclarées (chaudière) ou retirées (PAC).
@@ -1129,13 +1129,13 @@ void verifierRepriseConnect() {
     restauree.begin();
     assert(restauree.nonConfirmee() && !restauree.enAttente());
     assert(restauree.getTemperatureConsigne() == 20 && restauree.demande().consigne == 21);
-    const auto bouton = lireJson(publications.at("homeassistant/button/openFrisquetVisio/reessayerCommandeZ1/config"));
+    const auto bouton = lireJson(publications.at("homeassistant/button/openFrisio/reessayerCommandeZ1/config"));
     assert(bouton["availability_mode"] == "all");
     assert(bouton["availability"][0]["topic"] == banc.appareil.availabilityTopic.full);
     assert(bouton["availability"][1]["topic"] == "frisquet/z1/commande");
     assert(strstr(bouton["availability"][1]["value_template"].as<const char*>(), "Modification non confirmée"));
 
-    const auto capteur = lireJson(publications.at("homeassistant/sensor/openFrisquetVisio/suiviCommandeZ1/config"));
+    const auto capteur = lireJson(publications.at("homeassistant/sensor/openFrisio/suiviCommandeZ1/config"));
     assert(capteur["state_topic"] == "frisquet/z1/commande");
     assert(capteur["json_attributes_topic"] == "frisquet/z1/commande");
     restauree.publishMqtt();
@@ -1526,7 +1526,7 @@ void verifierStatistiquesConsommation() {
     const String ecs = "frisquet/chaudiere/consommationECS";
     const String releve = chauffage + "/releve", releveEcs = ecs + "/releve";
     for (const char* id : {"consommationChauffage", "consommationECS"}) {
-        const auto config = lireJson(publications.at(String("homeassistant/sensor/openFrisquetVisio/") + id + "/config"));
+        const auto config = lireJson(publications.at(String("homeassistant/sensor/openFrisio/") + id + "/config"));
         const String sujet = String("frisquet/chaudiere/") + id + "/releve";
         assert(config["state_topic"] == sujet.c_str() && config["json_attributes_topic"] == sujet.c_str());
         assert(config["state_class"] == "total" && config["unit_of_measurement"] == "kWh");

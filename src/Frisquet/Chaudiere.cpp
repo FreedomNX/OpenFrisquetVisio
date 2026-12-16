@@ -6,7 +6,7 @@
 void Chaudiere::begin(std::function<void(const String&)> modeEcsCommandCb) {
     info("[CHAUDIERE][MQTT] Initialisation des entités.");
 
-    MqttDevice* device = _mqtt.getDevice("openFrisquetVisio");
+    MqttDevice* device = _mqtt.getDevice("openFrisio");
     _device = device;
     _profilPac = estPac();
     nommer();

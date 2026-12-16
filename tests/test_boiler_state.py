@@ -124,7 +124,7 @@ struct Topics {
 struct MqttDevice {struct {bool erased=false;void erase(const String&){erased=true;}} entities;};
 struct MqttEntity {
     String id="modeFonctionnement";MqttDevice* device=nullptr;
-    String discoveryTopic(){assert(device);return "homeassistant/sensor/openFrisquetVisio/modeFonctionnement/config";}
+    String discoveryTopic(){assert(device);return "homeassistant/sensor/openFrisio/modeFonctionnement/config";}
 };
 struct MqttManager {
     Topics _removedDiscoveryTopics;bool registered=false,online=false;unsigned published=0;
@@ -132,7 +132,7 @@ struct MqttManager {
     void registerDevice(MqttDevice&){registered=true;}
     bool publishRaw(const String& topic,const String& value,int qos,bool retain){
         if(!online)return false;
-        assert(topic=="homeassistant/sensor/openFrisquetVisio/modeFonctionnement/config");
+        assert(topic=="homeassistant/sensor/openFrisio/modeFonctionnement/config");
         assert(value=="" && qos==0 && retain);++published;return true;
     }
 ''' + removal + '\nvoid reconnect(){online=true;' + cleanup + r'''}

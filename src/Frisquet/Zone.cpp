@@ -112,7 +112,7 @@ void Zone::begin() {
     loadConfig();
 
     // Device commun
-    MqttDevice* device = mqtt().getDevice("openFrisquetVisio");
+    MqttDevice* device = mqtt().getDevice("openFrisio");
 
     // SELECT: Mode zone
     _mqttEntities.mode.id = "modeChauffageZ" + String(getNumeroZone());
@@ -794,7 +794,7 @@ void Zone::actualiserDecouverte() {
     presets += "\"Confort\",\"Réduit\",\"Hors Gel\",\"Boost\"]";
     _mqttEntities.mode.setRaw("options", presets);
 
-    auto* device = mqtt().getDevice("openFrisquetVisio");
+    auto* device = mqtt().getDevice("openFrisio");
     const String root = MqttManager::compose({device->baseTopic, "z" + String(getNumeroZone())});
     _mqttEntities.thermostat.extraFields.erase("preset_mode_command_topic");
     _mqttEntities.thermostat.extraFields.erase("preset_mode_state_topic");

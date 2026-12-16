@@ -48,7 +48,7 @@ struct MqttEntity {
     String discoveryTopic() const;
 };
 struct MqttDevice {
-    String deviceId="openFrisquetVisio";
+    String deviceId="openFrisio";
     MqttTopic availabilityTopic;
     String payloadNotAvailable="offline";
     std::map<String,MqttEntity*> entities;
@@ -94,7 +94,7 @@ int main() {
                            "temperatureAmbianteZ3", "temperatureExterieure"}) {
         std::map<String,String> retained;
         const String root="homeassistant/";
-        const String suffix=String("/openFrisquetVisio/")+id+"/config";
+        const String suffix=String("/openFrisio/")+id+"/config";
         const String sensor=root+"sensor"+suffix, number=root+"number"+suffix;
         retained[sensor]="old sensor"; retained[number]="old number";
         retained["unrelated/config"]="keep";
@@ -136,13 +136,13 @@ int main() {
         manager.registerEntity(device,gas);
         assert(manager._removedDiscoveryTopics.empty() && device.entities.at("temperatureCDC")==&gas);
         manager._mqtt.allowConnect=true; manager.reconnect();
-        assert(retained.at("homeassistant/sensor/openFrisquetVisio/temperatureCDC/config")=="config");
+        assert(retained.at("homeassistant/sensor/openFrisio/temperatureCDC/config")=="config");
     }
     // Custom discovery domains must also be preserved by the cleanup overload.
     std::map<String,String> retained; Manager manager(retained); MqttDevice device;
     MqttEntity custom; custom.id="temperature"; custom.domain="custom"; custom.component="number";
     manager.removeEntityDiscovery(device,custom,"sensor");
-    assert(manager._removedDiscoveryTopics[0]=="custom/sensor/openFrisquetVisio/temperature/config");
+    assert(manager._removedDiscoveryTopics[0]=="custom/sensor/openFrisio/temperature/config");
     puts("OK: sensor/number cleanup in both directions, offline boot, reconnect, active registry/state preserved");
 }
 '''

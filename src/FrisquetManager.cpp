@@ -95,7 +95,7 @@ void FrisquetManager::begin()
         _satelliteZ3.begin(_cfg.useSatelliteVirtualZ3());
     }
 
-    _mqtt.publishAvailability(*_mqtt.getDevice("openFrisquetVisio"), true);
+    _mqtt.publishAvailability(*_mqtt.getDevice("openFrisio"), true);
 
     _radio.onReceive([]()
                      {
@@ -188,8 +188,7 @@ void FrisquetManager::initMqtt()
     info("[MQTT] Initialisation du device MQTT.");
 
     // Device commun
-    // Identifiant stable pour conserver les entités et les topics MQTT existants.
-    _device.deviceId = "openFrisquetVisio";
+    _device.deviceId = "openFrisio";
     _device.name = "OpenFrisio";
     _device.model = "OpenFrisio";
     _device.manufacturer = "FreedomNX Lab";

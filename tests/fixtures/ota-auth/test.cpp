@@ -8,7 +8,7 @@ struct Config {
     const String &portalPassword() { return password; }
 };
 struct NetworkManager {
-    String hostname() { return "openfrisquetvisio"; }
+    String hostname() { return "openfrisio"; }
 };
 struct App {
     OTA _ota;
@@ -98,7 +98,7 @@ int main() {
         App app;
         app._cfg.password = password;
         app.initOta(); app._ota.loop();
-        assert(ArduinoOTA.started && ArduinoOTA.hostname == "openfrisquetvisio");
+        assert(ArduinoOTA.started && ArduinoOTA.hostname == "openfrisio");
         assert(ArduinoOTA.passwordAtBegin == password && ArduinoOTA.handled == 1);
         reserve(app._radio);
         ArduinoOTA.start();

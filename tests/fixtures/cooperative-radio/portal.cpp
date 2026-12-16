@@ -298,10 +298,10 @@ int main(int argc, char **argv) {
         reserve(accepted);
         accepted._srv.args = {{"displayEnabled", "false"}, {"displayBrightness", "255"},
                               {"displayTimeout", "0"}, {"displayFlip", "true"}, {"displayAutoCycle", "true"},
-                              {"wifiHostname", "open-frisquet-visio"}, {"wifiSsid", "MaBox"},
+                              {"wifiHostname", "openfrisio"}, {"wifiSsid", "MaBox"},
                               {"wifiPass", ""}, {"mqttBaseTopic", "maison/frisquet"}};
         accepted.handlePostConfig();
-        assert(accepted._frisquetManager.cfg.wifi.hostname == "open-frisquet-visio" &&
+        assert(accepted._frisquetManager.cfg.wifi.hostname == "openfrisio" &&
                accepted._frisquetManager.cfg.mqtt.baseTopic == "maison/frisquet");
         assert(accepted._srv.status == 200 && accepted.reboots == 1 &&
                accepted._frisquetManager.cfg.saves == 1);

@@ -28,7 +28,7 @@ private:
 
   // AP fallback
   bool _apRunning = false;
-  String _apSsid = "OpenFrisquetVisio-Setup";
+  String _apSsid = "OpenFrisio-Setup";
   String _apPass = "frisquetconfig";
 
   static constexpr uint32_t SESSION_DURATION_MS = 12UL * 60 * 60 * 1000;

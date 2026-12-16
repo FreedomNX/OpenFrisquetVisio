@@ -11,7 +11,7 @@
 class MqttManager {
 public:
   struct Options {
-    String clientId = "OpenFrisquetVisio";
+    String clientId = "OpenFrisio";
     String host = "192.168.1.10";
     uint16_t port = 1883;
     String username;

@@ -309,6 +309,6 @@ test('les réglages et la mémoire passent leurs libellés en PAC selon l’API'
   assert.deepEqual(requetes, ['/api/status']);
   reponse({ json: async () => ({ heatPump: true }) });
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(titres.map(element => element.textContent), ['OpenFrisquetVisio – Mémoire PAC',
-    'OpenFrisquetVisio – Mémoire PAC', 'Utilise l\'association Connect pour interroger la mémoire de la PAC.']);
+  assert.deepEqual(titres.map(element => element.textContent), ['OpenFrisio – Mémoire PAC',
+    'OpenFrisio – Mémoire PAC', 'Utilise l\'association Connect pour interroger la mémoire de la PAC.']);
 });

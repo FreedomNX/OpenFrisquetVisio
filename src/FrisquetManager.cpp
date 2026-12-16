@@ -183,12 +183,13 @@ void FrisquetManager::initMqtt()
     info("[MQTT] Initialisation du device MQTT.");
 
     // Device commun
+    // Identifiant stable pour conserver les entités et les topics MQTT existants.
     _device.deviceId = "openFrisquetVisio";
-    _device.name = "OpenFrisquetVisio";
-    _device.model = "OpenFrisquetVisio";
+    _device.name = "OpenFrisio";
+    _device.model = "OpenFrisio";
     _device.manufacturer = "FreedomNX Lab";
     _device.baseTopic = _cfg.getMQTTOptions().baseTopic;
-    _device.swVersion = OPENFRISQUETVISIO_VERSION;
+    _device.swVersion = OPENFRISIO_VERSION;
     _mqtt.registerDevice(_device);
 }
 

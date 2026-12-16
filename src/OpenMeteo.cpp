@@ -88,7 +88,7 @@ bool OpenMeteo::fetch(Result& result) {
         + "&longitude=" + String(_longitude, 6)
         + "&current=temperature_2m&temperature_unit=celsius&timeformat=unixtime";
     if (!http.begin(client, url)) { result.failure = Failure::Begin; return false; }
-    http.setUserAgent("OpenFrisquetVisio");
+    http.setUserAgent("OpenFrisio");
     result.httpCode = http.GET();
     if (result.httpCode <= 0) {
         result.failure = Failure::Transport;

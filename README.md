@@ -1,11 +1,11 @@
-# 🧠 OpenFrisquetVisio
+# 🧠 OpenFrisio
 
 Émulation du module **Frisquet Connect**, d'une **sonde extérieure** ou d'un **satellite d'ambiance** sur base **Heltec ESP32 WiFi LoRa 32 V3/V4/V4.3 (SX1262)** ou **LilyGo/TTGO LoRa32 V2.1 (SX1276, 868 MHz)**.
 Ce projet permet à un ESP32 de dialoguer directement avec votre chaudière Frisquet,  
 de récupérer les informations en temps réel et de les exposer à **Home Assistant via MQTT**.
 
 Les notes intégrées au code sont décrites dans [CHANGELOG.md](CHANGELOG.md).
-L'[historique des versions publiées](https://github.com/FreedomNX/OpenFrisquetVisio/releases/latest/download/CHANGELOG.md)
+L'[historique des versions publiées](https://github.com/FreedomNX/OpenFrisio/releases/latest/download/CHANGELOG.md)
 est généré automatiquement et joint aux releases.
 
 Les échanges avec la chaudière utilisent le mode **FSK à 868,96 MHz** des puces
@@ -209,7 +209,7 @@ lecture `A02E` observée peut fournir le même statut.
 Les pages du portail se trouvent dans le dossier **`web/`**. Lors d'une compilation
 PlatformIO, le script `tools/generate_web_assets.py` les transforme en ressources
 C++ stockées dans le firmware : il y remplace le marqueur
-`{{OPENFRISQUETVISIO_VERSION}}` par la version du firmware, c’est-à-dire la date
+`{{OPENFRISIO_VERSION}}` par la version du firmware, c’est-à-dire la date
 et l’heure de compilation au format `AA.MM.JJ.HHmm`, puis les compresse en gzip.
 Cette version s’affiche en bas des pages.
 
@@ -377,7 +377,7 @@ mise à jour**. Aucune commande de préparation de release n'est nécessaire.
 Après validation, la CI sélectionne les nouvelles notes par rapport à la dernière
 release de cette branche. Elle les place dans les notes de release et ajoute
 l'entrée versionnée à l'historique précédent. Le `CHANGELOG.md` généré est joint
-aux binaires : [télécharger l'historique publié](https://github.com/FreedomNX/OpenFrisquetVisio/releases/latest/download/CHANGELOG.md).
+aux binaires : [télécharger l'historique publié](https://github.com/FreedomNX/OpenFrisio/releases/latest/download/CHANGELOG.md).
 Le fichier `changelog-source.md`, également joint, conserve la source utilisée pour
 éviter de republier les mêmes notes. Une version sans nouvelle note est tout de
 même publiée avec une indication explicite.
@@ -421,7 +421,7 @@ La prévisualisation locale ne modifie pas la source et n'écrit rien sur GitHub
 Les firmwares de release et leur historique ne sont publiés que par la CI, après
 validation des tests et des quatre cartes.
 
-Les fichiers sont accessibles dans [Releases](https://github.com/FreedomNX/OpenFrisquetVisio/releases) :
+Les fichiers sont accessibles dans [Releases](https://github.com/FreedomNX/OpenFrisio/releases) :
 
 | Carte | Binaire |
 |---|---|
@@ -439,7 +439,7 @@ carte vierge, utiliser la procédure PlatformIO ci-dessus.
 
 ### Variante LilyGo/TTGO LoRa32 V2.1 (SX1276)
 
-Le support reprend le brochage de la [PR #20 de Julien Hammer](https://github.com/FreedomNX/OpenFrisquetVisio/pull/20), adapté à RadioLib 7.8.1 et à la gestion actuelle de réception. Il cible la LoRa32 V2.1 avec **SX1276 en 868 MHz** ; les autres cartes LilyGo peuvent avoir un brochage différent.
+Le support reprend le brochage de la [PR #20 de Julien Hammer](https://github.com/FreedomNX/OpenFrisio/pull/20), adapté à RadioLib 7.8.1 et à la gestion actuelle de réception. Il cible la LoRa32 V2.1 avec **SX1276 en 868 MHz** ; les autres cartes LilyGo peuvent avoir un brochage différent.
 
 L'environnement `ttgo_lora32_v21` est défini dans [platformio.ini](platformio.ini).
 Il partage les réglages communs et remplace la carte, les dépendances Heltec et
@@ -468,7 +468,7 @@ Compilation et tests du traitement FIFO validés ; association et échanges radi
 
 ### 3️⃣ Configuration via le portail web
 
-1. Se connecter au WiFi créé : `OpenFrisquetVisio-Setup`, mot de passe `frisquetconfig`
+1. Se connecter au WiFi créé : `OpenFrisio-Setup`, mot de passe `frisquetconfig`
 2. Ouvrir un navigateur sur `http://192.168.4.1`
 3. Saisir le mot de passe du portail : `admin` par défaut, sans identifiant
 4. Renseigner :
@@ -687,7 +687,7 @@ chaudière. Sur ce kit, le NetworkID change à chaque initialisation radio. Si
 vous annulez, le satellite peut rester sur le nouveau réseau sans réponse de
 la chaudière. Le code affiché par le satellite pendant la synchronisation est
 distinct du NetworkID. L'ESP32 écoute l'annonce du kit et ne s'associe pas.
-[Retour et captures VisioLed](https://github.com/FreedomNX/OpenFrisquetVisio/issues/101)
+[Retour et captures VisioLed](https://github.com/FreedomNX/OpenFrisio/issues/101)
 
 **Autres installations.**
 

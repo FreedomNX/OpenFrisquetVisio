@@ -136,7 +136,7 @@ def synchronize(current, published, baseline):
 
 def download_history(repo):
     def read(url):
-        request = Request(url, headers={"User-Agent": "OpenFrisquetVisio-changelog"})
+        request = Request(url, headers={"User-Agent": "OpenFrisio-changelog"})
         with urlopen(request, timeout=30) as response:
             return response.read().decode("utf-8")
 
@@ -288,7 +288,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check", help="Vérifier les notes rédigées dans le dépôt")
     command = commands.add_parser("sync", help="Reprendre l'historique publié dans le fichier du dépôt")
-    command.add_argument("--repo", default="FreedomNX/OpenFrisquetVisio")
+    command.add_argument("--repo", default="FreedomNX/OpenFrisio")
     command.add_argument("--archive", type=Path, help="Historique publié déjà téléchargé (avec --baseline)")
     command.add_argument("--baseline", type=Path, help="Source publiée déjà téléchargée (avec --archive)")
     command = commands.add_parser("ci", help="Choisir la version commune des quatre firmwares")

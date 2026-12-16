@@ -24,7 +24,7 @@ STATIC_FILENAMES = {
     "THEME_CSS": "theme.css", "THEME_JS": "theme.js", "SESSION_JS": "session.js", "INDEX_HTML": "index.html",
     "SETTINGS_HTML": "settings.html", "PROGRAMMING_HTML": "programming.html",
     "LOGS_HTML": "logs.html", "MEMORY_HTML": "memory.html",
-    "RADIO_LOGS_HTML": "radio-logs.html", "LOGO_PNG": "logo.png",
+    "RADIO_LOGS_HTML": "radio-logs.html", "LOGO_PNG": "logo.png", "FAVICON_PNG": "favicon.png",
 }
 
 STATIC_ASSET = re.compile(
@@ -46,7 +46,7 @@ def served_bytes(filename, content_type):
     source = (ROOT / "web" / filename).read_bytes()
     if "charset=" not in content_type:
         return source
-    return source.decode("utf-8").replace("{{OPENFRISQUETVISIO_VERSION}}", VERSION).encode("utf-8")
+    return source.decode("utf-8").replace("{{OPENFRISIO_VERSION}}", VERSION).encode("utf-8")
 
 
 with tempfile.TemporaryDirectory() as temp:
@@ -73,6 +73,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert body[4:8] == bytes(4), symbol
 
     assert static_assets["LOGO_PNG"][2] == "image/png"
+    assert static_assets["FAVICON_PNG"][2] == "image/png"
     assert VERSION in gzip.decompress(static_assets["INDEX_HTML"][0]).decode("utf-8")
 
     raw_assets = RAW_ASSET.findall(header)
@@ -90,7 +91,7 @@ with tempfile.TemporaryDirectory() as temp:
                     str(include_dir / "check.cpp")], check=True)
 
     # Out of order in platformio.ini: version.py has not set the version yet.
-    assert firmware_version({"OPENFRISQUETVISIO_VERSION": VERSION}) == VERSION
+    assert firmware_version({"OPENFRISIO_VERSION": VERSION}) == VERSION
     try:
         firmware_version({})
         raise AssertionError("missing version accepted")

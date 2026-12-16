@@ -374,6 +374,7 @@ void Portal::begin(bool startApFallbackIfNoWifi) {
   });
   // Renvoie les pages vers /login quand l’API répond 401. Sans donnée privée.
   _srv.on("/session.js", HTTP_GET, [this] { sendStaticAsset(WebAssets::SESSION_JS); });
+  _srv.on("/favicon.png", HTTP_GET, [this] { sendStaticAsset(WebAssets::FAVICON_PNG); });
   _srv.on("/login", HTTP_GET, [this] { handleLoginPage(); });
   _srv.on("/login", HTTP_POST, [this] { handleLogin(); });
   onAuthenticated("/logout", HTTP_POST, &Portal::handleLogout);
@@ -731,7 +732,7 @@ void Portal::handleDashboard() {
   json = "{\"ok\":true,";
   json += "\"developerMode\":" + String(cfg.developerMode() ? "true" : "false") + ",";
   json += "\"defaultPortalPassword\":" + String(cfg.portalPassword() == "admin" ? "true" : "false") + ",";
-  json += "\"version\":\"" + jsonEscape(String(OPENFRISQUETVISIO_VERSION)) + "\",";
+  json += "\"version\":\"" + jsonEscape(String(OPENFRISIO_VERSION)) + "\",";
   json += "\"uptimeSec\":" + String(millis() / 1000) + ",";
   json += "\"connectivity\":{";
   json += "\"wifiConnected\":" + String(WiFi.isConnected() ? "true" : "false") + ",";

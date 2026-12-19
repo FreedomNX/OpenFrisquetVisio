@@ -121,7 +121,7 @@ Lue par le Connect actif (bloc Information `0x7ABA`) ; la box d'une PAC ne lit q
 | `7B79` | **ballon ECS** | t10 | `020D` = 52,5 | ✅ sûr | température ECS (entité commune) |
 | `7B7A` | ? | | `0000` | ⬜ non décodé | |
 | `7B7B` | **consigne de départ** : = `7B77` en chauffage, 65,0 en ECS, 5,0 circuit arrêté | t10 | `00E7` | 🟢 probable | `pacConsigneDepart` |
-| `7B7C` | sonde d'eau côté PAC (≈ départ, +0,3 K) | t10 | `00FA` | 🟢 probable | |
+| `7B7C` | sonde d'eau côté PAC (≈ départ, +0,3 K) | t10 | `00FA` = 25,0 | 🟢 probable | `pacTemperatureDepart` |
 | `7B7D` | **retour d'eau du condenseur** : en marche, débit × (`7B78` − `7B7D`) × 1,163 intégré sur la journée = compteur `7B8E` (5,8 contre 6 kWh le 01/12) ; à l'arrêt, écart de 0,3 K | t10 | `00D7` = 21,5 | 🟢 probable | `pacTemperatureRetour`, `pacPuissanceThermique` (calculée) |
 | `7B7E` | **liquide frigorigène côté module intérieur** : égal à l'eau du condenseur en marche, retombe vers 20 °C (température du local) dans l'heure qui suit l'arrêt | t10 | `00FF` | 🟢 probable | |
 | `7B7F` | deux températures en °C entiers, proches l'une de l'autre : **refoulement du compresseur** (63-68 au démarrage, 86-91 en chauffage vers 47 °C d'eau, 99 / 102 en ECS), perdent ~35 K dans l'heure qui suit l'arrêt | h / b | `262A` = 38 / 42 | 🟢 probable | |

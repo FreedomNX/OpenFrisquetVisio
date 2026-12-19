@@ -306,6 +306,7 @@ void verifierStatutChaudiereConnect() {
             // départ (bloc Information). Le ballon (0x7B79) donne la température ECS commune.
             assert(publications.at("frisquet/pac/pacTemperatureTampon") == "24.6");
             assert(publications.at("frisquet/pac/pacConsigneTampon") == "23.1");
+            assert(publications.at("frisquet/pac/pacTemperatureDepart") == "25.0"); // 0x7B7C = 0x00FA
             assert(banc.z1.getTemperatureDepart() == 24.0f && banc.z1.getTemperatureConsigneDepart() == 22.5f);
             assert(banc.z2.getTemperatureDepart() == 26.0f && banc.z2.getTemperatureConsigneDepart() == 27.0f);
             assert(banc.z3.getTemperatureDepart() == 25.0f && banc.z3.getTemperatureConsigneDepart() == 24.5f);
@@ -336,6 +337,7 @@ void verifierStatutChaudiereConnect() {
             assert(json.find("\"pacModeEcs\":\"Stop\"") != std::string::npos);
             assert(json.find("\"pacDebitCondenseur\":978") != std::string::npos);
             assert(json.find("\"pacTemperatureTampon\":24.6") != std::string::npos);
+            assert(json.find("\"pacTemperatureDepart\":25.0") != std::string::npos);
             assert(json.find("\"pacConsigneTampon\":23.1") != std::string::npos);
             assert(banc.chaudiere.estPac());
             // État 0x29 (fonctionnement) et compresseur en marche dans 0x7B70.
@@ -374,10 +376,10 @@ void verifierStatutChaudiereConnect() {
                 assert(publications.at("frisquet/pac/pacEcsEnCours") == "OFF");
                 assert(publications.at("frisquet/pac/pacCompresseur") == "ON");
             }
-            // Bloc Information (0x7ABA) : tampon de la PAC (champ « corps de chauffe »), sans grandeurs gaz ;
-            // pression comme sur chaudière ; l'ancienne entité « Température départ PAC » (0x7B78, = tampon)
-            // n'est plus publiée.
-            assert(!publications.count("frisquet/pac/pacTemperatureDepart"));
+            // Le départ PAC (0x7B7C) reste distinct du tampon (0x7B78).
+            assert(publications.at("frisquet/pac/pacTemperatureDepart") == "36.0");
+            assert(publications.at("frisquet/pac/pacTemperatureTampon") == "36.3");
+            // Bloc Information (0x7ABA) : pression comme sur chaudière, sans grandeurs gaz.
             assert(publications.at("frisquet/chaudiere/pression") == "1.40");
             for (const auto& p : publications) {
                 assert(p.first.find("frisquet/chaudiere/temperatureCDC") != 0);
@@ -428,9 +430,14 @@ void verifierEntitesMachine(bool pac) {
     if (pac) {
         assert(!publications.at(configuration("sensor", "pacTemperatureTampon")).empty());
         assert(!publications.at(configuration("sensor", "pacConsigneTampon")).empty());
+        const auto depart = lireJson(publications.at(configuration("sensor", "pacTemperatureDepart")));
+        assert(depart["uniq_id"] == "openFrisio_pacTemperatureDepart");
+        assert(depart["name"] == "Température départ PAC");
+        assert(depart["state_topic"] == "frisquet/pac/pacTemperatureDepart");
+        assert(depart["unit_of_measurement"] == "°C" && depart["device_class"] == "temperature");
+        assert(depart["state_class"] == "measurement");
         assert(publications.at(configuration("sensor", "pacTemperatureBallonEcs")).empty());
         assert(publications.at(configuration("sensor", "pacConsigneEauZ1")).empty());
-        assert(publications.at(configuration("sensor", "pacTemperatureDepart")).empty());
     }
     assert(lireJson(publications.at(configuration("sensor", "etatChaudiere")))["name"]
         == (pac ? "État PAC" : "État chaudière"));
@@ -470,7 +477,7 @@ void verifierProfilPac() {
         assert(isnan(banc.chaudiere.getTemperatureCDC()) && isnan(banc.chaudiere.getTemperatureFumees()));
         assert(isnan(banc.chaudiere.getPuissanceInstantaneeECS()) && std::fabs(banc.chaudiere.getPression() - 1.3f) < 1e-4f);
         assert(banc.chaudiere.getModeFonctionnementRaw() == 0xFFFF);
-        // Le départ de la PAC est publié depuis 0x7B78 (lu toutes les 3 min), pas depuis ce bloc.
+        // Le départ de la PAC est publié depuis 0x7B7C, pas depuis ce bloc.
         assert(!publications.count("frisquet/pac/pacTemperatureDepart"));
         assert(publications.at("frisquet/chaudiere/temperatureECS") == "52.50");
         assert(!publications.count("frisquet/chaudiere/pression") || publications.at("frisquet/chaudiere/pression") == "1.30");
@@ -482,7 +489,10 @@ void verifierProfilPac() {
             reception = {0x7E, 0x84, 0xAC, id, 0x81, 3, octets};
             reception.resize(7 + octets, 0);
             if (octets == 56) mot(7 + 2 * 27, dernierMot);
-            if (adresse == 0x7B70) reception[7] = 0x03;  // compresseur et circulateur
+            if (adresse == 0x7B70 && octets >= 26) {
+                reception[7] = 0x03;  // compresseur et circulateur
+                mot(7 + 2 * 12, 0xFFEB); // 0x7B7C : −2,1 °C
+            }
             return banc.connect.onReceive(demande.data(), demande.size());
         };
         assert(lecturePac(0x58, 0x7B8C, 56, 110));
@@ -496,9 +506,11 @@ void verifierProfilPac() {
         bool compresseur = true;
         assert(!pac.etatCompresseur(compresseur) && isnan(pac.temperatureTampon()));
         assert(!publications.count("frisquet/pac/pacCompresseur"));
+        assert(!publications.count("frisquet/pac/pacTemperatureDepart"));
         // La bonne taille est décodée.
         assert(lecturePac(0x54, 0x7B70, 56));
         assert(publications.at("frisquet/pac/pacCompresseur") == "ON");
+        assert(publications.at("frisquet/pac/pacTemperatureDepart") == "-2.1");
         // Broker redémarré sans persistance : à la reconnexion, toutes les valeurs connues sont republiées,
         // même celles d'un autre bloc que celui reçu.
         courtierDisponible = false;
@@ -507,6 +519,7 @@ void verifierProfilPac() {
         publications.clear();
         assert(lecturePac(0x56, 0x7B8C, 56));
         assert(publications.at("frisquet/pac/pacCompresseur") == "ON");
+        assert(publications.at("frisquet/pac/pacTemperatureDepart") == "-2.1");
 
         MqttManager::Options options;
         options.host = "broker";
@@ -525,6 +538,8 @@ void verifierProfilPac() {
         const byte tamponNegatif[] = {0xFF, 0xEC};
         pac.appliquer(0x7B70, etatArret, 1);
         pac.appliquer(0x7B78, sansSonde, 1);
+        pac.appliquer(0x7B7C, sansSonde, 1);
+        assert(publications.at("frisquet/pac/pacTemperatureDepart") == "None");
         assert(pac.etatCompresseur(compresseur) && !compresseur);
         assert(isnan(pac.temperatureTampon()));
         assert(publications.at("frisquet/pac/pacCompresseur") == "OFF");
@@ -678,6 +693,7 @@ void verifierModeEcsPacActif(bool formatGaz) {
         banc.chaudiere.appliquerProfil();
         assert(publications.at(configuration("binary_sensor", "pacCompresseur")).empty());
         assert(publications.at(configuration("sensor", "pacConsigneTampon")).empty());
+        assert(publications.at(configuration("sensor", "pacTemperatureDepart")).empty());
         assert(publications.at(configuration("sensor", "pacModeEcs")).empty());
         assert(!publications.at(configuration("select", "modeECS")).empty());
         assert(!publications.at(configuration("sensor", "pacTemperatureTampon")).empty());

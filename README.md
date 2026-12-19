@@ -556,6 +556,7 @@ bilans), sans preuve directe. Détail mot par mot : [`PAC-TEAMAO4.md`](PAC-TEAMA
 | `pacEcsEnCours` (production ECS en cours) | `0x7B71` bit `0x04`, ou `0x7B7B` au-dessus du départ maxi | probable |
 | `pacConsigneTampon` (« Consigne T tampon » du menu Info) | `0x7B77` | sûr |
 | `pacConsigneDepart` | `0x7B7B` | probable |
+| `pacTemperatureDepart` (départ d'eau côté PAC, en °C) | `0x7B7C` | probable |
 | `pacTemperatureRetour`, `pacPuissanceThermique` (débit × écart tampon-retour) | `0x7B7D` | probable |
 | `pacFrequenceCompresseur` (Hz), `pacCourant` (A) | `0x7B82` octet bas, `0x7B8A` | probable |
 | énergies du jour : chaleur et électricité, chauffage et ECS (kWh entiers, remis à 0 à minuit) | `0x7B8E`–`0x7B91` | probable |
